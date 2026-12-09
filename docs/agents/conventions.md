@@ -279,6 +279,7 @@ bump is not done until the same branch updates `THIRD_PARTY_NOTICES.md` and any 
 comment naming the old version, and rebuilds generated files that depend on it (`make icons`
 after lucide-static). A bump of zizmor in `tool/requirements-lint.txt` also changes its pin in
 `tool/requirements-lint.in` and `version:` of zizmor-action in `security.yml` (`make docs-check`
-fails until all three agree). A lockfile is written with the npm in `packageManager`, which is the npm
+fails until all three agree); zizmor-action runs only the zizmor versions it knows, so a newer
+zizmor can need a newer zizmor-action in the same pull request. A lockfile is written with the npm in `packageManager`, which is the npm
 that the Node in `.nvmrc` bundles. When a bump moves a pinned override with it (the website's
 `playwright-core` follows `@playwright/test`), the override changes in the same commit.
