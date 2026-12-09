@@ -16,8 +16,8 @@ permissions:
 concurrency:
   # A new push to a pull request cancels its run in progress; pushes to a branch take turns, and
   # GitHub keeps one waiting run per group, cancelling an older one. Each push to main has a group
-  # of its own, so none of its runs is cancelled unstarted: the push check of commit messages
-  # covers only that push's commits (`before..sha`), so a cancelled run would leave one unchecked.
+  # of its own, so a newer push never cancels its run unstarted: the push check of commit messages
+  # covers only that push's commits, so a cancelled run would leave them unchecked.
   group: ci-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -74,7 +74,10 @@ jobs:
           if [ "$GITHUB_REF" != refs/heads/main ]; then
             # A branch: every commit of its own, from where it leaves main. A merge of main brings
             # main's commits into before..sha, and main's own runs check those.
-            from=$(git merge-base origin/main "$AFTER")
+            from=$(git merge-base origin/main "$AFTER") || {
+              echo "::error::$GITHUB_REF has no history in common with main, so its own commits cannot be told apart; check their messages with commitlint by hand."
+              exit 1
+            }
             if [ "$from" = "$AFTER" ]; then
               echo "The branch has no commits of its own."
               exit 0
@@ -82,9 +85,19 @@ jobs:
           elif git merge-base --is-ancestor "$BEFORE" "$AFTER" 2>/dev/null; then
             from=$BEFORE
           else
-            # A force-push can leave `before` outside the new history; check the head commit then.
-            npx --no-install commitlint --last --verbose
-            exit 0
+            # A force-push leaves `before` outside the new history, and the checkout may not have
+            # it. Fetch it by its SHA and check every commit since the two histories part. GitHub
+            # serves an old commit only while a ref still reaches it; without it, stop rather than
+            # pass commits nobody checked.
+            git fetch --quiet --no-tags origin "$BEFORE" || true
+            from=$(git merge-base "$BEFORE" "$AFTER") || {
+              echo "::error::main was force-pushed from $BEFORE, and the new history cannot be compared with it; check the new commits' messages with commitlint by hand."
+              exit 1
+            }
+            if [ "$from" = "$AFTER" ]; then
+              echo "main moved back to an earlier commit."
+              exit 0
+            fi
           fi
           npx --no-install commitlint --from "$from" --to "$AFTER" --verbose
       - name: Formatting (Python, shell, Markdown, YAML, JSON)
