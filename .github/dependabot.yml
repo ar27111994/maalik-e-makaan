@@ -41,6 +41,13 @@ updates:
     groups:
       tooling:
         update-types: [minor, patch]
+    # lucide-static stays at 1.73.0: every release from 1.74.0 to 1.89.0 (checked
+    # on 9 December 2026) ships a font/lucide.ttf whose GSUB table fontTools
+    # cannot read, so make icons cannot subset it (#131). Lift this when a
+    # release's font reads (make icons, then make icons-check).
+    ignore:
+      - dependency-name: lucide-static
+        versions: [">= 1.74.0"]
     cooldown:
       default-days: 7
 

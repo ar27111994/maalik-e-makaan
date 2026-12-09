@@ -201,11 +201,11 @@ Root `package.json` (development only):
 
 | Package                         | Version | Licence |
 | ------------------------------- | ------- | ------- |
-| @commitlint/cli                 | 21.2.4  | MIT     |
-| @commitlint/config-conventional | 21.2.4  | MIT     |
-| lefthook                        | 2.2.2   | MIT     |
+| @commitlint/cli                 | 21.3.0  | MIT     |
+| @commitlint/config-conventional | 21.3.0  | MIT     |
+| lefthook                        | 2.2.4   | MIT     |
 | lucide-static                   | 1.73.0  | ISC     |
-| markdownlint-cli2               | 0.24.1  | MIT     |
+| markdownlint-cli2               | 0.24.2  | MIT     |
 | prettier                        | 3.10.1  | MIT     |
 
 Browser UAT (`app/uat/package.json`, development only; `docs/uat.md`):
