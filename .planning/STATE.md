@@ -1066,15 +1066,18 @@ the owner of the area named. Checked against the code on 2026-11-08 (documentati
   `make icons` cannot subset it (#131, replaced by #136). `.github/dependabot.yml` ignores
   1.74.0 and later. Lift it when a release's font reads, or when fontTools reads these
   fonts: run `make icons`, then `make icons-check`.
-- Dart: `test` stays at 1.31.1. test 1.32.0 needs test_api 0.7.14, and the flutter_test of the
-  Flutter that `FLUTTER_VERSION` in ci.yml names pins 0.7.12, so `.github/dependabot.yml` ignores
-  test 1.32.0 and later until that pin moves. CI's `flutter pub get` re-resolves quietly, so a
-  lockfile pub cannot satisfy still passes CI; `flutter pub get --enforce-lockfile` in CI would
-  catch it (not yet done: it changes every Flutter job). Dependabot resolves with a newer Flutter
-  than CI's: its lockfile in #105 named test 1.32.0 and test_api 0.7.14 despite the ignore, and
-  the batch of 22 November kept 1.31.1 again. Flutter 3.50.0 and 3.50.1 (stable, 11 and 20
-  November) pin test_api 0.7.14, so moving `FLUTTER_VERSION` to 3.50 lifts this; that is its
-  own change, with the analyzer, the goldens and every Flutter job.
+- Dart: `test` stays at 1.31.1, and very_good_analysis at 11.0.0. test 1.32.0 needs test_api 0.7.14,
+  and the flutter_test of the Flutter that `FLUTTER_VERSION` in ci.yml names pins 0.7.12, so
+  `.github/dependabot.yml` ignores test 1.32.0 and later until that pin moves. CI's
+  `flutter pub get` re-resolves quietly, so a lockfile pub cannot satisfy still passes CI;
+  `flutter pub get --enforce-lockfile` in CI would catch it (not yet done: it changes every Flutter
+  job). Dependabot resolves with a newer Flutter than CI's: its lockfile in #105 named test 1.32.0
+  and test_api 0.7.14 despite the ignore, and the batch of 22 November kept 1.31.1 again. Flutter
+  3.50.0 and 3.50.1 (stable, 11 and 20 November) pin test_api 0.7.14, so moving `FLUTTER_VERSION` to
+  3.50 lifts this; that is its own change, with the analyzer, the goldens and every Flutter job.
+  very_good_analysis stays at 11.0.0 for the same move: 11.1.0 (1 December 2026) needs Dart 3.14.0,
+  and Flutter 3.47.9 ships Dart 3.13.7, so pub refused it in CI (#141); `.github/dependabot.yml`
+  ignores 11.1.0 and later. Flutter 3.50.1 ships Dart 3.14.0, so the move lifts both holds.
 - Release: one rate limit of Maven Central can stop a release's Android build, as it stopped
   release 1.4.2's first attempt (22 November 2026, Current Position). The Release workflow's
   `artefacts` job restores no Gradle cache, so every release build fetches each Gradle plugin and
