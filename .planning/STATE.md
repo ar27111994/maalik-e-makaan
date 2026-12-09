@@ -7,8 +7,37 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 
 # Project State: Maalik-e-Makaan
 
-## Current Position (2026-11-23)
+## Current Position (2026-12-09)
 
+- **AWS Activate's credits were applied by 9 December 2026**, reported by the owner that day with
+  a screenshot of the AWS account's Billing, Credits page: $25,000 in all, $24,868.12 left after
+  $131.88 used. NVIDIA Inception's $15,000 runs to 30 November 2028 and MongoDB for Startups'
+  $5,000 to 31 August 2028; a third credit, not on the screenshot, holds the rest. The application
+  is the one whose provider asked for three changes on 12 November 2026 (Waiting on the owner,
+  below). Nothing in the project runs on AWS, so whatever used the $131.88 is outside it; the
+  agent asked the owner what it is. What the credits pay for is the owner's decision
+  (`docs/owner-actions.md`, Smaller choices, item 5); the agent proposes a second, locked copy of
+  the weekly encrypted backup in S3 in Mumbai. Neither the account's nor the credits' IDs are kept
+  in the repository.
+- **One commit on `main` breaks the commit-message rules: 6dc2e6f**, #124's squash merge of
+  9 December 2026, has a 102-character body line, over commitlint's 100. The agent wrote that
+  message when it merged, and nothing checked it: no pull request run sees a squash message, and
+  on `main` CI checked each push's `before..sha`, but GitHub cancelled 6dc2e6f's waiting CI run
+  unstarted when #128 landed five seconds later (a concurrency group keeps one waiting run), so
+  the next run checked `6dc2e6f..a02832f`. It came to light when #138's branch merged `main`: a
+  push to a branch also checked `before..sha`, so it met main's 6dc2e6f and failed Repository
+  hygiene. History on `main` is not rewritten. CI now checks a branch's own commits, the ones
+  `main` does not reach; gives each run on `main` a concurrency group of its own, so no other run
+  cancels or replaces it; and after a force-push to `main` checks every commit the old head does
+  not reach, or fails and asks for a check by hand, as it does for a push that creates `main`.
+  `docs/agents/conventions.md` says to check a squash message with commitlint before merging; a
+  machine check of it before it lands is listed in `docs/agents/quality-bar.md`, Still to reach.
+  `tool/github/test_ci_commit_messages.py` replays the step in workspaces built as
+  actions/checkout builds them (29 tests, 18 of which run it). On the old `ci.yml` 15 of them
+  fail, among them a branch that merges such a `main`, a branch whose bad commit came in an
+  earlier push, a branch's first push and a force-push to `main`; each of 29 deliberate
+  breakages of the new step, such as reading a local `main` or taking `AFTER` from the old head,
+  fails at least one.
 - **The reply to the State Bank's draft Open Banking Regulations was sent on 23 November 2026**,
   reported by the owner that day: by e-mail, as a PDF signed by the owner as AR LABS's chief
   executive and sole director, a week before comments closed on 30 November. The agent drafted it
@@ -1051,15 +1080,23 @@ the owner of the area named. Checked against the code on 2026-11-08 (documentati
   `.github/dependabot.yml` ignores both until a release that accepts 18, or a replacement plugin,
   lifts it; then take the two together and run the lint suite against stylelint 18's removed
   rules and options.
-- Dart: `test` stays at 1.31.1. test 1.32.0 needs test_api 0.7.14, and the flutter_test of the
-  Flutter that `FLUTTER_VERSION` in ci.yml names pins 0.7.12, so `.github/dependabot.yml` ignores
-  test 1.32.0 and later until that pin moves. CI's `flutter pub get` re-resolves quietly, so a
-  lockfile pub cannot satisfy still passes CI; `flutter pub get --enforce-lockfile` in CI would
-  catch it (not yet done: it changes every Flutter job). Dependabot resolves with a newer Flutter
-  than CI's: its lockfile in #105 named test 1.32.0 and test_api 0.7.14 despite the ignore, and
-  the batch of 22 November kept 1.31.1 again. Flutter 3.50.0 and 3.50.1 (stable, 11 and 20
-  November) pin test_api 0.7.14, so moving `FLUTTER_VERSION` to 3.50 lifts this; that is its
-  own change, with the analyzer, the goldens and every Flutter job.
+- Tooling: lucide-static stays at 1.73.0. Every release from 1.74.0 to 1.89.0 (checked 9
+  December 2026) ships a `font/lucide.ttf` whose GSUB table fontTools cannot read, so
+  `make icons` cannot subset it (#131, replaced by #136). `.github/dependabot.yml` ignores
+  1.74.0 and later. Lift it when a release's font reads, or when fontTools reads these
+  fonts: run `make icons`, then `make icons-check`.
+- Dart: `test` stays at 1.31.1, and very_good_analysis at 11.0.0. test 1.32.0 needs test_api 0.7.14,
+  and the flutter_test of the Flutter that `FLUTTER_VERSION` in ci.yml names pins 0.7.12, so
+  `.github/dependabot.yml` ignores test 1.32.0 and later until that pin moves. CI's
+  `flutter pub get` re-resolves quietly, so a lockfile pub cannot satisfy still passes CI;
+  `flutter pub get --enforce-lockfile` in CI would catch it (not yet done: it changes every Flutter
+  job). Dependabot resolves with a newer Flutter than CI's: its lockfile in #105 named test 1.32.0
+  and test_api 0.7.14 despite the ignore, and the batch of 22 November kept 1.31.1 again. Flutter
+  3.50.0 and 3.50.1 (stable, 11 and 20 November) pin test_api 0.7.14, so moving `FLUTTER_VERSION` to
+  3.50 lifts this; that is its own change, with the analyzer, the goldens and every Flutter job.
+  very_good_analysis stays at 11.0.0 for the same move: 11.1.0 (1 December 2026) needs Dart 3.14.0,
+  and Flutter 3.47.9 ships Dart 3.13.7, so pub refused it in CI (#141); `.github/dependabot.yml`
+  ignores 11.1.0 and later. Flutter 3.50.1 ships Dart 3.14.0, so the move lifts both holds.
 - Release: one rate limit of Maven Central can stop a release's Android build, as it stopped
   release 1.4.2's first attempt (22 November 2026, Current Position). The Release workflow's
   `artefacts` job restores no Gradle cache, so every release build fetches each Gradle plugin and

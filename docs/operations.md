@@ -870,8 +870,9 @@ variable at all (Moving again).
     16:19 UTC that day). The AWS Activate application: the three changes its provider asked for
     on 12 November 2026 (the website and the web app on the company's own domain, an e-mail
     address on it, the company's name on the website) are met, and a reply with the pitch deck at
-    1.3.1 was drafted for the owner on 15 November 2026. Still the owner's: sending that reply,
-    and the website on LinkedIn and on the D-U-N-S record.
+    1.3.1 was drafted for the owner on 15 November 2026. The application went through: its credits
+    were applied by 9 December 2026 (`.planning/STATE.md`). Still the owner's: the website on
+    LinkedIn and on the D-U-N-S record.
 11. **Search Console. Done on 15 November 2026, as the owner reported** (screenshots): a Domain
     property for `mmakaan.app` (a TXT record at Dynadot); the sitemap
     `https://mmakaan.app/sitemap-index.xml` submitted and read the same day, status Success, 42

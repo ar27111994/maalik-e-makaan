@@ -162,37 +162,37 @@ Their locked transitive packages are MIT (`@supabase/auth-js`,
 
 | Package          | Version | Licence      |
 | ---------------- | ------- | ------------ |
-| astro            | 7.4.12  | MIT          |
+| astro            | 7.4.14  | MIT          |
 | @astrojs/mdx     | 8.1.6   | MIT          |
-| @astrojs/sitemap | 3.7.5   | MIT          |
-| subset-font      | 2.9.0   | BSD-3-Clause |
+| @astrojs/sitemap | 3.7.7   | MIT          |
+| subset-font      | 2.10.0  | BSD-3-Clause |
 
 Development only:
 
 | Package                   | Version | Licence    |
 | ------------------------- | ------- | ---------- |
 | @astrojs/check            | 0.9.12  | MIT        |
-| @axe-core/playwright      | 4.14.0  | MPL-2.0    |
+| @axe-core/playwright      | 4.14.1  | MPL-2.0    |
 | @eslint/js                | 10.0.1  | MIT        |
 | @lhci/cli                 | 0.16.1  | Apache-2.0 |
-| @playwright/test          | 1.65.1  | Apache-2.0 |
-| @types/node               | 22.20.5 | MIT        |
-| eslint                    | 10.15.0 | MIT        |
-| eslint-plugin-astro       | 3.2.1   | MIT        |
+| @playwright/test          | 1.65.2  | Apache-2.0 |
+| @types/node               | 22.20.7 | MIT        |
+| eslint                    | 10.16.0 | MIT        |
+| eslint-plugin-astro       | 3.2.3   | MIT        |
 | eslint-plugin-jsx-a11y    | 6.10.2  | MIT        |
-| fast-check                | 4.10.2  | MIT        |
-| globals                   | 17.14.0 | MIT        |
+| fast-check                | 4.11.0  | MIT        |
+| globals                   | 17.15.0 | MIT        |
 | parse5                    | 8.1.1   | MIT        |
-| postcss-html              | 2.0.0   | MIT        |
+| postcss-html              | 2.0.1   | MIT        |
 | prettier                  | 3.10.1  | MIT        |
 | prettier-plugin-astro     | 1.1.2   | MIT        |
-| sharp                     | 0.35.5  | Apache-2.0 |
+| sharp                     | 0.35.6  | Apache-2.0 |
 | stylelint                 | 17.16.0 | MIT        |
 | stylelint-config-standard | 40.0.0  | MIT        |
 | stylelint-use-logical     | 2.1.3   | CC0-1.0    |
 | typescript                | 6.0.3   | Apache-2.0 |
-| typescript-eslint         | 8.72.2  | MIT        |
-| vitest                    | 5.1.0   | MIT        |
+| typescript-eslint         | 8.74.0  | MIT        |
+| vitest                    | 5.1.2   | MIT        |
 | yaml                      | 2.9.1   | ISC        |
 
 ## Repository tooling
@@ -201,20 +201,20 @@ Root `package.json` (development only):
 
 | Package                         | Version | Licence |
 | ------------------------------- | ------- | ------- |
-| @commitlint/cli                 | 21.2.4  | MIT     |
-| @commitlint/config-conventional | 21.2.4  | MIT     |
-| lefthook                        | 2.2.2   | MIT     |
+| @commitlint/cli                 | 21.3.0  | MIT     |
+| @commitlint/config-conventional | 21.3.0  | MIT     |
+| lefthook                        | 2.2.4   | MIT     |
 | lucide-static                   | 1.73.0  | ISC     |
-| markdownlint-cli2               | 0.24.1  | MIT     |
+| markdownlint-cli2               | 0.24.2  | MIT     |
 | prettier                        | 3.10.1  | MIT     |
 
 Browser UAT (`app/uat/package.json`, development only; `docs/uat.md`):
 
 | Package          | Version | Licence    |
 | ---------------- | ------- | ---------- |
-| @playwright/test | 1.65.1  | Apache-2.0 |
+| @playwright/test | 1.65.2  | Apache-2.0 |
 
-It installs `playwright` and `playwright-core` 1.65.1 (Apache-2.0) and, at run time, a Chromium
+It installs `playwright` and `playwright-core` 1.65.2 (Apache-2.0) and, at run time, a Chromium
 build for testing; none of it is distributed.
 
 Python (`tool/requirements.txt`, `tool/requirements-lint.txt`,
@@ -241,14 +241,14 @@ Locked transitive Python packages: click 8.5.0 (BSD-3-Clause), mypy-extensions
 
 ## Copyleft
 
-| Package                                     | Licence           | Where                                        | What it asks of us                      |
-| ------------------------------------------- | ----------------- | -------------------------------------------- | --------------------------------------- |
-| dbus 0.8.0                                  | MPL-2.0           | App, Linux desktop only                      | See below                               |
-| lightningcss 1.33.0 (and platform binaries) | MPL-2.0           | Website build (through Astro and Vite)       | Nothing: not distributed                |
-| axe-core 4.14.0, @axe-core/playwright       | MPL-2.0           | Website tests                                | Nothing: not distributed                |
-| @img/sharp-libvips-\* 1.3.4                 | LGPL-3.0-or-later | Website build (optional binaries of `sharp`) | Nothing: not distributed                |
-| pathspec 1.1.1                              | MPL-2.0           | Python formatter (through black)             | Nothing: not distributed                |
-| ShellCheck 0.11.0                           | GPL-3.0           | Shell lint (through shellcheck-py)           | Nothing: run as a tool, not distributed |
+| Package                                          | Licence           | Where                                                                                                              | What it asks of us                      |
+| ------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| dbus 0.8.0                                       | MPL-2.0           | App, Linux desktop only                                                                                            | See below                               |
+| lightningcss 1.33.0 (and platform binaries)      | MPL-2.0           | Website build (through Astro and Vite)                                                                             | Nothing: not distributed                |
+| axe-core 4.14.0 and 4.14.1, @axe-core/playwright | MPL-2.0           | Website tests and lint (4.14.0 through Lighthouse and eslint-plugin-jsx-a11y, 4.14.1 through @axe-core/playwright) | Nothing: not distributed                |
+| @img/sharp-libvips-\* 1.3.5                      | LGPL-3.0-or-later | Website build (optional binaries of `sharp`)                                                                       | Nothing: not distributed                |
+| pathspec 1.1.1                                   | MPL-2.0           | Python formatter (through black)                                                                                   | Nothing: not distributed                |
+| ShellCheck 0.11.0                                | GPL-3.0           | Shell lint (through shellcheck-py)                                                                                 | Nothing: run as a tool, not distributed |
 
 The copyleft only applies when the code is distributed. Everything in the
 table except dbus runs on developer machines and in CI, and none of it ends up
