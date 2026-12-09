@@ -406,6 +406,13 @@ In the product, where no agent feature is built yet, the foundations an agent wo
   project or an external service, and a hook that formats and lints a file after an agent edits
   it.
 - A CI check that commits on agent branches carry the trailers that name the agent and its session.
+- A machine check of a squash merge's message before it lands on `main`. Today whoever merges
+  runs `npx --no-install commitlint < message.txt` by hand ([conventions](conventions.md)), and CI
+  on `main` finds a bad message only once it is there to stay. GitHub's default squash body turns
+  each commit's header into a bullet, two characters longer, so it can run past commitlint's body
+  limit even when every commit passes. And a pull request of one commit takes that commit's
+  header, not the pull request's title, as its squash title, with the pull request's number added,
+  so a header the title check never reads can run past commitlint's header limit on `main`.
 - A CI notice when a pull request changes a test, a coverage threshold, a mutant or a formal
   baseline together with the code they judge.
 - A short record in `.planning/` of rejected approaches and recurring agent mistakes.

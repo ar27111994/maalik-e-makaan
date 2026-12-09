@@ -19,6 +19,25 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   (`docs/owner-actions.md`, Smaller choices, item 5); the agent proposes a second, locked copy of
   the weekly encrypted backup in S3 in Mumbai. Neither the account's nor the credits' IDs are kept
   in the repository.
+- **One commit on `main` breaks the commit-message rules: 6dc2e6f**, #124's squash merge of
+  9 December 2026, has a 102-character body line, over commitlint's 100. The agent wrote that
+  message when it merged, and nothing checked it: no pull request run sees a squash message, and
+  on `main` CI checked each push's `before..sha`, but GitHub cancelled 6dc2e6f's waiting CI run
+  unstarted when #128 landed five seconds later (a concurrency group keeps one waiting run), so
+  the next run checked `6dc2e6f..a02832f`. It came to light when #138's branch merged `main`: a
+  push to a branch also checked `before..sha`, so it met main's 6dc2e6f and failed Repository
+  hygiene. History on `main` is not rewritten. CI now checks a branch's own commits, the ones
+  `main` does not reach; gives each run on `main` a concurrency group of its own, so no other run
+  cancels or replaces it; and after a force-push to `main` checks every commit the old head does
+  not reach, or fails and asks for a check by hand, as it does for a push that creates `main`.
+  `docs/agents/conventions.md` says to check a squash message with commitlint before merging; a
+  machine check of it before it lands is listed in `docs/agents/quality-bar.md`, Still to reach.
+  `tool/github/test_ci_commit_messages.py` replays the step in workspaces built as
+  actions/checkout builds them (29 tests, 18 of which run it). On the old `ci.yml` 15 of them
+  fail, among them a branch that merges such a `main`, a branch whose bad commit came in an
+  earlier push, a branch's first push and a force-push to `main`; each of 29 deliberate
+  breakages of the new step, such as reading a local `main` or taking `AFTER` from the old head,
+  fails at least one.
 - **The reply to the State Bank's draft Open Banking Regulations was sent on 23 November 2026**,
   reported by the owner that day: by e-mail, as a PDF signed by the owner as AR LABS's chief
   executive and sole director, a week before comments closed on 30 November. The agent drafted it

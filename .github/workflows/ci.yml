@@ -14,7 +14,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # A new push to a pull request cancels its run in progress; pushes to a branch take turns, and
+  # GitHub keeps one waiting run per group, replacing an older one. Each run on main has a group of
+  # its own, so no other run, a manual one included, cancels or replaces it: the push check of
+  # commit messages covers only that push's commits, so a lost run would leave them unchecked.
+  group: ci-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -62,17 +66,49 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: npx --no-install commitlint --from "$BASE" --to "$HEAD" --verbose
       - name: Commit messages follow the conventions (push)
-        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        if: github.event_name == 'push'
         env:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: |
-          # A force-push can leave `before` outside the new history; check the head commit then.
-          if git merge-base --is-ancestor "$BEFORE" "$AFTER" 2>/dev/null; then
-            npx --no-install commitlint --from "$BEFORE" --to "$AFTER" --verbose
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            # A branch: every commit of its own, the ones main does not reach. A merge of main
+            # brings main's commits into before..sha, and main's own runs check those. The full
+            # name, as a tag called origin/main would win over the short one.
+            base=$(git merge-base refs/remotes/origin/main "$AFTER") || {
+              echo "::error::$GITHUB_REF has no history in common with main, so its own commits cannot be told apart; check their messages with commitlint by hand."
+              exit 1
+            }
+            if [ "$base" = "$AFTER" ]; then
+              echo "The branch has no commits of its own."
+              exit 0
+            fi
+            from=refs/remotes/origin/main
+          elif [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
+            # A push that creates main (after an admin deleted it) has no earlier commit to count
+            # from, so stop rather than pass commits nobody checked.
+            echo "::error::This push created main, so none of its commits has been checked; check their messages with commitlint by hand."
+            exit 1
+          elif git merge-base --is-ancestor "$BEFORE" "$AFTER" 2>/dev/null; then
+            from=$BEFORE
           else
-            npx --no-install commitlint --last --verbose
+            # A force-push leaves `before` outside the new history, and the checkout may not have
+            # it. Fetch it by its SHA, which GitHub has kept serving after no branch reaches it,
+            # and check every commit of the new history that the old head does not reach. If it
+            # cannot be fetched, or the histories share nothing, stop rather than pass commits
+            # nobody checked.
+            git fetch --quiet --no-tags origin "$BEFORE" || true
+            base=$(git merge-base "$BEFORE" "$AFTER") || {
+              echo "::error::main was force-pushed from $BEFORE, and the new history cannot be compared with it; check the new commits' messages with commitlint by hand."
+              exit 1
+            }
+            if [ "$base" = "$AFTER" ]; then
+              echo "main moved back to an earlier commit."
+              exit 0
+            fi
+            from=$BEFORE
           fi
+          npx --no-install commitlint --from "$from" --to "$AFTER" --verbose
       - name: Formatting (Python, shell, Markdown, YAML, JSON)
         run: make format-check-repo
       - name: Lint (make lint)
