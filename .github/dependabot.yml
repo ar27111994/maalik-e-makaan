@@ -124,9 +124,14 @@ updates:
     # FLUTTER_VERSION in ci.yml names pins test_api 0.7.12: pub resolves test back
     # to 1.31.1, so Dependabot's lockfile would name a version CI never runs (#97).
     # Moving FLUTTER_VERSION to a Flutter whose flutter_test accepts it lifts this.
+    # very_good_analysis 11.1.0 needs Dart 3.14.0 (its SDK constraint, ^3.14.0),
+    # and that Flutter ships Dart 3.13.7, so pub refuses it (#141). Flutter 3.50
+    # ships Dart 3.14.0 and lifts both.
     ignore:
       - dependency-name: test
         versions: [">= 1.32.0"]
+      - dependency-name: very_good_analysis
+        versions: [">= 11.1.0"]
     cooldown:
       default-days: 7
 
