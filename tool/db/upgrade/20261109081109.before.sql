@@ -10,6 +10,12 @@
 --   November's fee  is voided                           -> note kept
 --   a manual charge noted 'Late fee' by a member        -> note kept
 --   October's rent  noted 'Paid late' by a member       -> note kept
+--
+-- The lease's insert trigger bills it up to app.today_pkt(), so the file pins
+-- that date to 12 November 2026 for its own transaction: run on a later date,
+-- the trigger would also bill the months since, and the check would fail.
+select set_config('app.today_override', '2026-11-12', true);
+
 insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-4000-8000-0000000c0001', 'owner-d6@example.com', now());
 insert into public.portfolios (id, name, created_by) values

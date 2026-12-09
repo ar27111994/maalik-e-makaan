@@ -320,14 +320,16 @@ when any of the three differs from `.release-please-manifest.json`.
 
 `overrides` in `package.json`:
 
-| Override                                     | Why                                                                                       |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `eslint-plugin-jsx-a11y` → `eslint: $eslint` | its 6.10.2 peer range stops at ESLint 9; it runs on ESLint 10 (checked by the lint suite) |
-| `minimatch@>=10.0.0 <11.0.1` → 11.0.3        | GHSA-g3hv-75wg-m249 in the minimatch 10 that typescript-eslint asks for                   |
-| `basic-ftp` → 6.2.4                          | advisories in the basic-ftp 5 that Lighthouse CI's proxy agent asks for                   |
-| `playwright-core` → 1.65.1                   | keeps `@axe-core/playwright` on the same Playwright as the tests and their browser        |
+| Override                                     | Why                                                                                                                                                                                                                                                |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eslint-plugin-jsx-a11y` → `eslint: $eslint` | its 6.10.2 peer range stops at ESLint 9; it runs on ESLint 10 (checked by the lint suite)                                                                                                                                                          |
+| `minimatch@>=10.0.0 <11.0.10` → 11.0.12      | GHSA-g3hv-75wg-m249 in the minimatch 10 that typescript-eslint asks for, and four later advisories in minimatch 7.4 to 11.0.9                                                                                                                      |
+| `basic-ftp` → 6.2.4                          | advisories in the basic-ftp 5 that Lighthouse CI's proxy agent asks for                                                                                                                                                                            |
+| `playwright-core` → 1.65.1                   | keeps `@axe-core/playwright` on the same Playwright as the tests and their browser                                                                                                                                                                 |
+| `@lhci/cli` → `chrome-launcher: 1.2.3`       | Lighthouse CI asks for chrome-launcher 0.13, whose `rimraf` 3 brings `glob` 7 (GHSA-c6wh-w8c3-cv3g, not fixed in 7); it calls only `Launcher.getInstallations()`, which 1.2.3, Lighthouse's own, keeps, loaded as an ES module through `require()` |
 
 Lighthouse CI 0.16.1 pins `lighthouse` 13.6.0 and asks for `uuid` ^14.0.3 itself, its Sentry
-11.12.0 asks for `glob` ^14.0.3, and ESLint 10.15.0 and `@eslint/config-array` 0.23.6 ask for
-`minimatch` ^11.0.5, so none of them needs an override. `npm audit` reports no vulnerabilities
-with these overrides.
+11.12.0 asks for `glob` ^14.0.3, and ESLint 10.15.0 asks for `cross-spawn` ^7.0.6, so none of
+them needs an override: the lockfile holds `glob` 14.0.9 and `cross-spawn` 7.1.2, past the
+advisories against `glob` up to 14.0.5 and `cross-spawn` before 7.1.1. `npm audit` reports no vulnerabilities
+with these overrides, and neither does the OSV scan (Security workflow).
