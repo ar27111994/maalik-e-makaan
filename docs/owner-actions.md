@@ -1,6 +1,6 @@
 # Owner actions
 
-Up to date as of 23 November 2026.
+Up to date as of 9 December 2026.
 
 Everything waiting on you, the owner: what only you can do, and the decisions only you can make.
 Each item says what to do, when it is done and what to tell the agent. Never send a password, a key,
@@ -10,7 +10,7 @@ actions](release-readiness.md#owner-actions) keeps the history.
 
 ## At a glance
 
-- **This week, by 30 November:** [ask lawyers for a
+- **Due by 30 November, and not yet recorded as done:** [ask lawyers for a
   quote](#ask-lawyers-for-a-fixed-fee-quote-this-month); [chase the D-U-N-S
   number](#chase-the-d-u-n-s-number-now); [agree the glossary and shortlist
   editors](#agree-the-glossary-and-shortlist-editors-by-30-november); [check the mark against
@@ -36,7 +36,9 @@ actions](release-readiness.md#owner-actions) keeps the history.
 - **Also:** [optional](#optional), [not sure if done](#not-sure-if-done), [standing
   rules](#standing-rules), [recently done](#recently-done).
 
-## This week (by 30 November 2026)
+## Due by 30 November 2026
+
+Nothing records these as done. Tell the agent which are, with the date.
 
 ### Ask lawyers for a fixed-fee quote (this month)
 
@@ -107,7 +109,7 @@ answers, and that the shortlist is ready (no names needed).
 
 **Why:** a roof that makes an M is a known property-logo idea, and the agent could not reach the
 sites to check whether the twin gables looks like another property app's icon or a registered mark.
-The website shows the mark from the next release, and the store listings will carry it
+The apps and the website have shown it since release 1.5.0, and the store listings will carry it
 ([details](roadmap/app-icon.md#risks)).
 
 1. Open the app icons of makaan.com, Zameen, Graana, Agency21 and Lamudi side by side with the twin
@@ -356,6 +358,16 @@ the public security score, counts the last three
    before 15 November (you said on 14 November that nobody used the app yet). The agent then removes
    them from the app and tells you which two addresses to delete in Auth
    ([details](operations.md#moving-the-addresses-the-order-2026-11), after step 13).
+5. **What the AWS credits pay for.** AR LABS's AWS account holds $25,000 of credits ([recently
+   done](#recently-done)), and nothing in the project runs on AWS yet. Proposed: a second copy of
+   the weekly backup in Amazon S3 in Mumbai, the database's region, kept as long as GitHub keeps
+   its copy (90 days) and locked so that nobody, not even someone holding a stolen GitHub token, can
+   delete it sooner. The backups are already encrypted to your key, so Amazon would hold only what
+   it cannot read. You would make the bucket and a role the Backup workflow takes on without a
+   stored key; the agent writes the steps, the workflow change and the privacy page's line, in
+   English and Urdu. A later candidate is Amazon Bedrock, when you choose the [AI
+   providers](#later-decisions-not-due-yet), if a credit's terms cover it: each credit lists the
+   services it pays for (Billing, Credits).
 
 ### Proposals P-01 and P-02
 
@@ -501,11 +513,6 @@ afterwards the plan's new name.
 
 Nothing in the project waits on these.
 
-- **Send the AWS Activate reply.** The provider's three requests are met. The reply was drafted on
-  15 November 2026, in that day's conversation, with the deck from <https://mmakaan.app/company/>;
-  ask the agent for a fresh draft if you cannot find it. Send it from a separate mailbox made for
-  the application, not by sharing the company mailbox's login (the agent's advice). Tell the agent
-  the date, and any answer, without staff names.
 - **Check v1.4.0 to v1.4.2 as well**, after 1.4.3:
   [SECURITY.md's](../SECURITY.md#checking-a-download) command, with each release's own tag commit
   for `--source-digest`.
@@ -571,6 +578,11 @@ DNS record, a Vercel project or an Auth setting.
 
 ## Recently done
 
+- 9 December 2026: AWS Activate's credits applied to AR LABS's AWS account (your screenshot of
+  Billing, Credits): $25,000 in all, of which $24,868.12 was left after $131.88 had been used.
+  NVIDIA Inception's $15,000 runs to 30 November 2028 and MongoDB for Startups' $5,000 to
+  31 August 2028; the screenshot did not show the third credit, which holds the rest. Nothing in
+  the project runs on AWS yet: [what the credits pay for](#smaller-choices) is yours to decide.
 - 23 November 2026: the reply to the State Bank's draft open-banking rules sent by e-mail, the PDF
   signed by you as chief executive and sole director ([what it
   asked](roadmap/open-banking.md#what-is-true-now)); and the app icon's mark chosen, the twin gables

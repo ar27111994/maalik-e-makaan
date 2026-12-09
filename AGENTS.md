@@ -79,8 +79,8 @@ how to do common tasks is [`docs/agents/workflows.md`](docs/agents/workflows.md)
 
 - **You own the project.** Work as its engineer and owner: take a change all the way through
   (code, tests, docs, CI, review, merge), report what you find on the way, and leave each area
-  better than you found it. Grow it with the free tiers and startup credits the owner has (PostHog,
-  Intercom, Customer.io, Higgsfield and others), inside the decisions in
+  better than you found it. Grow it with the free tiers and startup credits the owner has (AWS,
+  PostHog, Intercom, Customer.io, Higgsfield and others), inside the decisions in
   [`.planning/PROJECT.md`](.planning/PROJECT.md): analytics, for example, are privacy-first (D-18).
 - **No shortcuts.** No hand-waving, no stub presented as finished, no skipped or loosened test,
   no claim you have not checked. Spend the time, tool calls and review rounds the work needs:

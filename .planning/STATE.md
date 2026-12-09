@@ -7,8 +7,18 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 
 # Project State: Maalik-e-Makaan
 
-## Current Position (2026-11-23)
+## Current Position (2026-12-09)
 
+- **AWS Activate's credits were applied by 9 December 2026**, reported by the owner that day with
+  a screenshot of the AWS account's Billing, Credits page: $25,000 in all, $24,868.12 left after
+  $131.88 used. NVIDIA Inception's $15,000 runs to 30 November 2028 and MongoDB for Startups'
+  $5,000 to 31 August 2028; a third credit, not on the screenshot, holds the rest. The application
+  is the one whose provider asked for three changes on 12 November 2026 (Waiting on the owner,
+  below). Nothing in the project runs on AWS, so whatever used the $131.88 is outside it; the
+  agent asked the owner what it is. What the credits pay for is the owner's decision
+  (`docs/owner-actions.md`, Smaller choices, item 5); the agent proposes a second, locked copy of
+  the weekly encrypted backup in S3 in Mumbai. Neither the account's nor the credits' IDs are kept
+  in the repository.
 - **The reply to the State Bank's draft Open Banking Regulations was sent on 23 November 2026**,
   reported by the owner that day: by e-mail, as a PDF signed by the owner as AR LABS's chief
   executive and sole director, a week before comments closed on 30 November. The agent drafted it
