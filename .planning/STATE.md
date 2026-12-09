@@ -958,6 +958,17 @@ the owner of the area named. Checked against the code on 2026-11-08 (documentati
 
 ### Open
 
+- Tests: two pgTAP tests fail from about 9 December 2027, found on 9 December 2026 by running
+  `make test-db` with the server's clock faked (libfaketime): they pass on 15 November and
+  7 December 2027 and fail on 10 December 2027, 15 January, 29 February and 1 March 2028.
+  `09_jobs_guards` test 20 ("notifications run once a day") runs the daily job as of 3 November
+  2026, and `private.cleanup(now())`, which the job calls, deletes `private.job_runs` rows more
+  than 400 days old by the real clock, the day's own included, so the next run sends the day's
+  notifications again. `15_concurrency_findings` test 60 (the orphaned-file sweep) fails from the
+  same day; its mechanism is not traced yet. A fix is either the job cleaning up relative to its
+  `p_as_of` (a new migration) or tests that do not depend on the clock; due before December 2027.
+  The same run found the upgrade check `tool/db/upgrade/20261109081109` failing from 1 December
+  2026, fixed by pinning `app.today_override` (`tool/db/upgrade_test.sh`).
 - Owner: a sign-out that cannot reach the server leaves that session valid on it (refresh tokens
   do not expire by time; `supabase/config.toml` sets no `[auth.sessions]` time-box or inactivity
   timeout), so a copy of it in a phone backup can still sign in; the privacy page says so. A
