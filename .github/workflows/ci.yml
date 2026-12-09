@@ -82,13 +82,18 @@ jobs:
               echo "The branch has no commits of its own."
               exit 0
             fi
+          elif [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
+            # A push that creates main (after an admin deleted it) has no earlier commit to count
+            # from, so stop rather than pass commits nobody checked.
+            echo "::error::This push created main, so none of its commits has been checked; check their messages with commitlint by hand."
+            exit 1
           elif git merge-base --is-ancestor "$BEFORE" "$AFTER" 2>/dev/null; then
             from=$BEFORE
           else
             # A force-push leaves `before` outside the new history, and the checkout may not have
-            # it. Fetch it by its SHA and check every commit since the two histories part. GitHub
-            # serves an old commit only while a ref still reaches it; without it, stop rather than
-            # pass commits nobody checked.
+            # it. Fetch it by its SHA, which GitHub has kept serving after no branch reaches it,
+            # and check every commit since the two histories part. If it cannot be fetched, or
+            # the histories share nothing, stop rather than pass commits nobody checked.
             git fetch --quiet --no-tags origin "$BEFORE" || true
             from=$(git merge-base "$BEFORE" "$AFTER") || {
               echo "::error::main was force-pushed from $BEFORE, and the new history cannot be compared with it; check the new commits' messages with commitlint by hand."

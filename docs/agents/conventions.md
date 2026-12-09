@@ -22,11 +22,12 @@ human version; `.planning/PROJECT.md` (<!-- docs:decision-range from .planning/P
     merge of `main` brings in are not checked again;
   - on a push to `main`, that push's commits (`before..sha`). After a force-push it checks every
     commit since the old and new histories part, and if GitHub no longer serves the old head, the
-    job fails and asks for a check by hand.
+    job fails and asks for a check by hand, as it does for a push that creates `main`.
 - Each push to `main` has a CI run of its own, which a newer push never cancels. That run is the
   only check of the push's squash message, and the next push checks only its own commits. So
   re-run a run on `main` that failed before the check or was cancelled, and keep GitHub's skip
-  markers (`[skip ci]`, `[no ci]`, a `skip-checks: true` trailer) out of a squash message,
+  markers (`[skip ci]`, `[ci skip]`, `[no ci]`, `[skip actions]`, `[actions skip]`, and a
+  `skip-checks: true` or `skip-checks:true` trailer) out of a squash message,
   including the branch commit messages GitHub copies into it: with one, GitHub starts no run at
   all.
 - A squash merge writes a message no pull request run sees, and once it is on `main` it stays,

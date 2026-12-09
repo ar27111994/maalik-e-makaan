@@ -6,9 +6,9 @@ actions/checkout (fetch-depth: 0) builds one from a scratch repository that stan
 branch checks every commit of its own, from where it leaves main, and not main's commits that a
 merge of main brings in; main checks each push's commits, and after a force-push every commit
 since the old and new histories part. The concurrency tests evaluate the workflow's
-`concurrency` expressions for pull requests, branch pushes and pushes to main: a newer push
-never cancels a run on main unstarted, or that push's commits would go unchecked (#124's squash
-commit, 6dc2e6f, did).
+`concurrency` expressions for pull requests, branch pushes, pushes to main and the other runs
+on main: no other run cancels a push's run on main, or that push's commits would go unchecked
+(#124's squash commit, 6dc2e6f, did).
 """
 
 from __future__ import annotations
@@ -53,7 +53,8 @@ def push_step() -> dict[str, Any]:
 # --- GitHub's expression syntax ----------------------------------------------------------------
 
 _TOKEN = re.compile(
-    r"\s*(?:(\|\||&&|==|!=|\(|\))|'((?:[^']|'')*)'|(-?\d+(?:\.\d+)?)(?![\w.])|([A-Za-z_][\w.-]*))"
+    r"\s*(?:(\|\||&&|==|!=|\(|\))|'((?:[^']|'')*)'|(-?\d+(?:\.\d+)?)(?![\w.])"
+    r"|([A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*)(?![\w.-]))"  # a path: names joined by single dots
 )
 _LITERALS = {"true": True, "false": False, "null": None}
 
@@ -235,7 +236,8 @@ class ExpressionTest(unittest.TestCase):
     def test_what_it_cannot_read_is_an_error(self) -> None:
         context = {"github": {"sha": "abc"}}
         broken = ("(github.sha", "github.sha ||", "github.sha)", "github.sha ? 1", "!github.sha")
-        for expression in (*broken, "flase", "env.X", "contains(github.sha, 'a')"):
+        malformed = ("github..sha", "github.sha.", "github.event..before", "github.-x")
+        for expression in (*broken, *malformed, "flase", "env.X", "contains(github.sha, 'a')"):
             with self.assertRaises(ValueError, msg=expression):
                 evaluate(expression, context)
 
@@ -283,6 +285,30 @@ class ConcurrencyTest(unittest.TestCase):
         pull, _ = self.render(event("pull_request", "refs/pull/7/merge", "a" * 40, 7))
         self.assertEqual(len({main, branch, pull}), 3)
 
+    def test_no_other_run_on_main_cancels_a_push_s_run(self) -> None:
+        # Every event the workflow runs on, at main's head: a run that lands in a push's group
+        # must not cancel it in progress, or that push's commits go unchecked.
+        sha = "a" * 40
+        push, _ = self.render(event("push", "refs/heads/main", sha))
+        triggers = workflow()
+        triggers = triggers.get("on", triggers.get(True))  # YAML 1.1 reads `on` as true
+        at_main = {
+            "push": event("push", "refs/heads/main", sha),
+            "pull_request": event("pull_request", "refs/pull/7/merge", sha, 7),
+            "merge_group": event(
+                "merge_group", f"refs/heads/gh-readonly-queue/main/pr-7-{sha}", sha
+            ),
+            "workflow_dispatch": event("workflow_dispatch", "refs/heads/main", sha),
+        }
+        self.assertLessEqual(set(triggers), set(at_main), "a new trigger needs a case here")
+        shared = []
+        for name in triggers:
+            group, cancel = self.render(at_main[name])
+            if group == push:
+                shared.append(name)
+                self.assertEqual(cancel, "false", name)
+        self.assertIn("workflow_dispatch", shared)
+
 
 class PushConditionTest(unittest.TestCase):
     """The step's `if:` and how it is run, without running it."""
@@ -310,6 +336,20 @@ class PushConditionTest(unittest.TestCase):
         self.assertNotIn("shell", step)
         self.assertNotIn("working-directory", step)
         self.assertEqual(workflow()["defaults"]["run"]["shell"], "bash")
+
+    def test_the_job_builds_the_workspace_push_check_test_builds(self) -> None:
+        """PushCheckTest builds the workspace as actions/checkout with fetch-depth: 0 builds it in
+        the workspace root (every branch under refs/remotes/origin/, with all its history), and
+        links node_modules as `npm ci` leaves it before the step runs."""
+        steps = workflow()["jobs"]["hygiene"]["steps"]
+        checkout = steps[0]
+        self.assertTrue(checkout["uses"].startswith("actions/checkout@"), checkout)
+        options = checkout.get("with", {})
+        self.assertEqual(str(options.get("fetch-depth")), "0")
+        for key in ("repository", "ref", "path"):
+            self.assertNotIn(key, options)
+        names = [step.get("name") or step.get("run") for step in steps]
+        self.assertLess(names.index("npm ci"), names.index(PUSH_STEP))
 
 
 @unittest.skipIf(GIT is None or BASH is None, "needs git and bash")
@@ -339,7 +379,8 @@ class PushCheckTest(unittest.TestCase):
             "GIT_CONFIG_NOSYSTEM": "1",
         }
         self.git("init", "-q", "-b", "main")
-        # As GitHub does while a ref still reaches it: serve a commit by its SHA.
+        # GitHub serves a commit by its SHA after a force-push leaves no branch on it, until it
+        # collects it. Protocol v2 serves any commit it has; this makes protocol v0 do the same.
         self.git("config", "uploadpack.allowAnySHA1InWant", "true")
         shutil.copy(ROOT / "commitlint.config.mjs", self.origin)
         (self.origin / ".gitignore").write_text("node_modules\n", encoding="utf-8")
@@ -473,6 +514,17 @@ class PushCheckTest(unittest.TestCase):
     def test_main_checks_the_commits_of_each_push(self) -> None:
         self.assert_fails_on(self.push("refs/heads/main", self.start, self.bad), "android group")
         self.assert_passes(self.push("refs/heads/main", self.bad, self.main))
+        # A push of several commits (an admin's direct push), the bad one below the tip.
+        self.git("checkout", "-q", "main")
+        self.commit("fix(app): a long body", "x" * 101)
+        top = self.commit("fix(app): a later commit")
+        self.assert_fails_on(self.push("refs/heads/main", self.main, top), "a long body")
+
+    def test_a_push_that_creates_main_stops_and_says_why(self) -> None:
+        done = self.push("refs/heads/main", ZERO, self.main)
+        self.assertNotEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("This push created main", done.stdout)
+        self.assertNotIn("force-pushed", done.stdout + done.stderr)
 
     def test_main_checks_a_merged_branch_s_commits(self) -> None:
         self.git("checkout", "-q", "claude/x")
@@ -496,7 +548,18 @@ class PushCheckTest(unittest.TestCase):
         self.assert_fails_on(self.push("refs/heads/main", self.main, still_bad), "android group")
 
     def test_a_force_push_from_a_commit_that_cannot_be_fetched_stops_and_says_why(self) -> None:
-        done = self.push("refs/heads/main", "f" * 40, self.main)
+        # Over a history whose messages are all good, so only the stop can fail the step.
+        good = self.rewrite_main("Gradle wrapper 9.9.2, and the Android Gradle plugin 9.5.3.")
+        done = self.push("refs/heads/main", "f" * 40, good)
+        self.assertNotEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("cannot be compared with it", done.stdout)
+
+    def test_a_force_push_from_a_collected_commit_stops_and_says_why(self) -> None:
+        good = self.rewrite_main("Gradle wrapper 9.9.2, and the Android Gradle plugin 9.5.3.")
+        self.git("update-ref", "refs/heads/main", good)
+        self.git("reflog", "expire", "--expire=now", "--all")
+        self.git("gc", "-q", "--prune=now")
+        done = self.push("refs/heads/main", self.main, good)
         self.assertNotEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("cannot be compared with it", done.stdout)
 
