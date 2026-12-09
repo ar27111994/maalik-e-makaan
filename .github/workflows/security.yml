@@ -122,7 +122,7 @@ jobs:
         id: zizmor
         with:
           # Equal to zizmor's pin in tool/requirements-lint.txt; make docs-check checks it.
-          version: 1.32.0
+          version: 1.33.1
       - name: Fail on any zizmor finding
         env:
           SARIF: ${{ steps.zizmor.outputs.output-file }}

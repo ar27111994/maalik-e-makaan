@@ -222,16 +222,16 @@ Python (`tool/requirements.txt`, `tool/requirements-lint.txt`,
 
 | Package              | Version   | Licence                                                          |
 | -------------------- | --------- | ---------------------------------------------------------------- |
-| fonttools            | 4.68.0    | MIT                                                              |
-| PyYAML               | 6.0.3     | MIT                                                              |
+| fonttools            | 4.69.1    | MIT                                                              |
+| PyYAML               | 6.0.4     | MIT                                                              |
 | black                | 26.10.1   | MIT                                                              |
-| ruff                 | 0.17.5    | MIT                                                              |
+| ruff                 | 0.17.6    | MIT                                                              |
 | shellcheck-py        | 0.11.0.1  | MIT wrapper; the ShellCheck 0.11.0 binary it installs is GPL-3.0 |
 | shfmt-py             | 4.2.0     | MIT AND BSD-3-Clause (shfmt 3.14.1)                              |
-| squawk-cli           | 2.71.0    | Apache-2.0 OR MIT                                                |
+| squawk-cli           | 2.74.0    | Apache-2.0 OR MIT                                                |
 | editorconfig-checker | 3.11.1    | MIT                                                              |
 | actionlint-py        | 1.7.12.25 | MIT                                                              |
-| zizmor               | 1.32.0    | MIT                                                              |
+| zizmor               | 1.33.1    | MIT                                                              |
 | z3-solver            | 5.4.1.0   | MIT                                                              |
 | tzdata               | 2026.6    | Apache-2.0 (the IANA 2026f data it carries is public domain)     |
 
