@@ -162,37 +162,37 @@ Their locked transitive packages are MIT (`@supabase/auth-js`,
 
 | Package          | Version | Licence      |
 | ---------------- | ------- | ------------ |
-| astro            | 7.4.12  | MIT          |
+| astro            | 7.4.14  | MIT          |
 | @astrojs/mdx     | 8.1.6   | MIT          |
-| @astrojs/sitemap | 3.7.5   | MIT          |
-| subset-font      | 2.9.0   | BSD-3-Clause |
+| @astrojs/sitemap | 3.7.7   | MIT          |
+| subset-font      | 2.10.0  | BSD-3-Clause |
 
 Development only:
 
 | Package                   | Version | Licence    |
 | ------------------------- | ------- | ---------- |
 | @astrojs/check            | 0.9.12  | MIT        |
-| @axe-core/playwright      | 4.14.0  | MPL-2.0    |
+| @axe-core/playwright      | 4.14.1  | MPL-2.0    |
 | @eslint/js                | 10.0.1  | MIT        |
 | @lhci/cli                 | 0.16.1  | Apache-2.0 |
-| @playwright/test          | 1.65.1  | Apache-2.0 |
-| @types/node               | 22.20.5 | MIT        |
-| eslint                    | 10.15.0 | MIT        |
-| eslint-plugin-astro       | 3.2.1   | MIT        |
+| @playwright/test          | 1.65.2  | Apache-2.0 |
+| @types/node               | 22.20.7 | MIT        |
+| eslint                    | 10.16.0 | MIT        |
+| eslint-plugin-astro       | 3.2.3   | MIT        |
 | eslint-plugin-jsx-a11y    | 6.10.2  | MIT        |
-| fast-check                | 4.10.2  | MIT        |
-| globals                   | 17.14.0 | MIT        |
+| fast-check                | 4.11.0  | MIT        |
+| globals                   | 17.15.0 | MIT        |
 | parse5                    | 8.1.1   | MIT        |
-| postcss-html              | 2.0.0   | MIT        |
+| postcss-html              | 2.0.1   | MIT        |
 | prettier                  | 3.10.1  | MIT        |
 | prettier-plugin-astro     | 1.1.2   | MIT        |
-| sharp                     | 0.35.5  | Apache-2.0 |
+| sharp                     | 0.35.6  | Apache-2.0 |
 | stylelint                 | 17.16.0 | MIT        |
 | stylelint-config-standard | 40.0.0  | MIT        |
 | stylelint-use-logical     | 2.1.3   | CC0-1.0    |
 | typescript                | 6.0.3   | Apache-2.0 |
-| typescript-eslint         | 8.72.2  | MIT        |
-| vitest                    | 5.1.0   | MIT        |
+| typescript-eslint         | 8.74.0  | MIT        |
+| vitest                    | 5.1.2   | MIT        |
 | yaml                      | 2.9.1   | ISC        |
 
 ## Repository tooling

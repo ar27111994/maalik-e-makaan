@@ -35,7 +35,7 @@ npm run preview        # serve dist/ the way Vercel does (headers, redirects, 40
 `website` job. The deck comes before the build because the company page links to its PDF, which
 is not kept in the repository, and the link check fails without it.
 
-Playwright is pinned to 1.65.1 and uses its own Chromium build (159, build 1255), installed in CI
+Playwright is pinned to 1.65.2 and uses its own Chromium build (159, build 1255), installed in CI
 by `npx playwright install --with-deps chromium`. The development environment's
 `PLAYWRIGHT_BROWSERS_PATH` holds an older build (1243, from Playwright 1.63.0) until it is
 re-provisioned; run there with `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`. Set
@@ -325,11 +325,11 @@ when any of the three differs from `.release-please-manifest.json`.
 | `eslint-plugin-jsx-a11y` → `eslint: $eslint` | its 6.10.2 peer range stops at ESLint 9; it runs on ESLint 10 (checked by the lint suite)                                                                                                                                                          |
 | `minimatch@>=10.0.0 <11.0.10` → 11.0.12      | GHSA-g3hv-75wg-m249 in the minimatch 10 that typescript-eslint asks for, and four later advisories in minimatch 7.4 to 11.0.9                                                                                                                      |
 | `basic-ftp` → 6.2.4                          | advisories in the basic-ftp 5 that Lighthouse CI's proxy agent asks for                                                                                                                                                                            |
-| `playwright-core` → 1.65.1                   | keeps `@axe-core/playwright` on the same Playwright as the tests and their browser                                                                                                                                                                 |
+| `playwright-core` → 1.65.2                   | keeps `@axe-core/playwright` on the same Playwright as the tests and their browser                                                                                                                                                                 |
 | `@lhci/cli` → `chrome-launcher: 1.2.3`       | Lighthouse CI asks for chrome-launcher 0.13, whose `rimraf` 3 brings `glob` 7 (GHSA-c6wh-w8c3-cv3g, not fixed in 7); it calls only `Launcher.getInstallations()`, which 1.2.3, Lighthouse's own, keeps, loaded as an ES module through `require()` |
 
 Lighthouse CI 0.16.1 pins `lighthouse` 13.6.0 and asks for `uuid` ^14.0.3 itself, its Sentry
-11.12.0 asks for `glob` ^14.0.3, and ESLint 10.15.0 asks for `cross-spawn` ^7.0.6, so none of
+11.12.0 asks for `glob` ^14.0.3, and ESLint 10.16.0 asks for `cross-spawn` ^7.0.6, so none of
 them needs an override: the lockfile holds `glob` 14.0.9 and `cross-spawn` 7.1.2, past the
 advisories against `glob` up to 14.0.5 and `cross-spawn` before 7.1.1. `npm audit` reports no vulnerabilities
 with these overrides, and neither does the OSV scan (Security workflow).
