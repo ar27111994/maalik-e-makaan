@@ -10,6 +10,11 @@
 # are applied, each in one transaction as the Supabase CLI applies it; then
 # <version>.after.sql runs and raises if a row is not as expected.
 #
+# The checks run on any date, so a .before.sql whose rows depend on today's
+# date (a lease's insert trigger bills it up to app.today_pkt(), for example)
+# pins it for its own transaction first:
+#   select set_config('app.today_override', '<date>', true);
+#
 # A migration that refuses to run on some rows may also have
 # <version>.race.sql: a write, on the rows of <version>.before.sql, that the
 # migration must refuse when another session commits it while the migration
