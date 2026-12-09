@@ -3,12 +3,13 @@
 The step "Commit messages follow the conventions (push)" is read from .github/workflows/ci.yml,
 with its `env:`, and run as GitHub runs it: bash -e -o pipefail, in a workspace built the way
 actions/checkout (fetch-depth: 0) builds one from a scratch repository that stands for GitHub. A
-branch checks every commit of its own, from where it leaves main, and not main's commits that a
-merge of main brings in; main checks each push's commits, and after a force-push every commit
-since the old and new histories part. The concurrency tests evaluate the workflow's
-`concurrency` expressions for pull requests, branch pushes, pushes to main and the other runs
-on main: no other run cancels a push's run on main, or that push's commits would go unchecked
-(#124's squash commit, 6dc2e6f, did).
+branch checks every commit of its own, the ones main does not reach (origin/main..sha), and not
+main's commits that a merge of main brings in; main checks each push's commits (before..sha),
+and after a force-push every commit of the new history that the old head does not reach. The
+concurrency tests evaluate the workflow's `concurrency` expressions for pull requests, branch
+pushes, pushes to main and the other runs on main: each run on main has a group of its own, so
+no other run cancels or replaces a push's run while it waits, or that push's commits would go
+unchecked (#124's squash commit, 6dc2e6f, did).
 """
 
 from __future__ import annotations
@@ -272,7 +273,11 @@ class ConcurrencyTest(unittest.TestCase):
         second, _ = self.render(event("push", "refs/heads/main", "b" * 40))
         # main moved back to a commit it has had before
         again, _ = self.render(event("push", "refs/heads/main", "a" * 40))
-        self.assertEqual(len({first, second, again}), 3)
+        # Manual runs on main, at a SHA a push has too: none waits for, cancels or replaces
+        # another, or a push's run.
+        manual, _ = self.render(event("workflow_dispatch", "refs/heads/main", "a" * 40))
+        manual_again, _ = self.render(event("workflow_dispatch", "refs/heads/main", "a" * 40))
+        self.assertEqual(len({first, second, again, manual, manual_again}), 5)
         self.assertEqual(cancel, "false")
 
     def test_pushes_to_a_branch_share_a_group_and_take_turns(self) -> None:
@@ -488,6 +493,12 @@ class PushCheckTest(unittest.TestCase):
         self.assertIn(subject, done.stdout + done.stderr)
         self.assertIn("body-max-line-length", done.stdout + done.stderr)
 
+    def assert_stops(self, done: subprocess.CompletedProcess[str], reason: str) -> None:
+        # Run with a commitlint that passes everything: only the step's own stop fails it, not
+        # commitlint or git refusing a range the step should never have handed on.
+        self.assertNotEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn(reason, done.stdout)
+
     def merge_main_into_branch(self) -> str:
         self.git("checkout", "-q", "claude/x")
         self.git("merge", "-q", "--no-edit", "main")
@@ -532,9 +543,17 @@ class PushCheckTest(unittest.TestCase):
     def test_a_branch_with_no_history_in_common_with_main_fails_and_says_why(self) -> None:
         tree = self.git("rev-parse", f"{self.start}^{{tree}}")
         orphan = self.git("commit-tree", "-m", "fix(app): an orphan", tree)
-        done = self.push("refs/heads/claude/z", ZERO, orphan)
-        self.assertNotEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertIn("has no history in common with main", done.stdout)
+        done = self.push("refs/heads/claude/z", ZERO, orphan, commitlint_passes=True)
+        self.assert_stops(done, "has no history in common with main")
+
+    def test_a_tag_called_origin_main_does_not_stand_in_for_main(self) -> None:
+        # Git reads a short name as a tag before a remote branch, and the checkout fetches tags.
+        merged = self.merge_main_into_branch()
+        self.git("tag", "origin/main", self.start)
+        self.assert_passes(self.push("refs/heads/claude/x", self.branch, merged))
+        own = self.commit("fix(app): a long body", "x" * 101)
+        self.git("tag", "-f", "origin/main", own)
+        self.assert_fails_on(self.push("refs/heads/claude/x", merged, own), "a long body")
 
     def test_main_checks_the_commits_of_each_push(self) -> None:
         self.assert_fails_on(self.push("refs/heads/main", self.start, self.bad), "android group")
@@ -546,9 +565,8 @@ class PushCheckTest(unittest.TestCase):
         self.assert_fails_on(self.push("refs/heads/main", self.main, top), "a long body")
 
     def test_a_push_that_creates_main_stops_and_says_why(self) -> None:
-        done = self.push("refs/heads/main", ZERO, self.main)
-        self.assertNotEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertIn("This push created main", done.stdout)
+        done = self.push("refs/heads/main", ZERO, self.main, commitlint_passes=True)
+        self.assert_stops(done, "This push created main")
         self.assertNotIn("force-pushed", done.stdout + done.stderr)
 
     def test_main_checks_a_merged_branch_s_commits(self) -> None:
@@ -609,12 +627,6 @@ class PushCheckTest(unittest.TestCase):
         self.assert_passes(self.push("refs/heads/main", self.main, reworded))
         still_bad = self.rewrite_main("x" * 101)
         self.assert_fails_on(self.push("refs/heads/main", self.main, still_bad), "android group")
-
-    def assert_stops(self, done: subprocess.CompletedProcess[str], reason: str) -> None:
-        # Run with a commitlint that passes everything: only the step's own stop fails it, not
-        # commitlint or git refusing a range the step should never have handed on.
-        self.assertNotEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertIn(reason, done.stdout)
 
     def test_a_force_push_from_a_commit_that_cannot_be_fetched_stops_and_says_why(self) -> None:
         good = self.rewrite_main("Gradle wrapper 9.9.2, and the Android Gradle plugin 9.5.3.")

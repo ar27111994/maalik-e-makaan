@@ -73,8 +73,9 @@ jobs:
         run: |
           if [ "$GITHUB_REF" != refs/heads/main ]; then
             # A branch: every commit of its own, the ones main does not reach. A merge of main
-            # brings main's commits into before..sha, and main's own runs check those.
-            base=$(git merge-base origin/main "$AFTER") || {
+            # brings main's commits into before..sha, and main's own runs check those. The full
+            # name, as a tag called origin/main would win over the short one.
+            base=$(git merge-base refs/remotes/origin/main "$AFTER") || {
               echo "::error::$GITHUB_REF has no history in common with main, so its own commits cannot be told apart; check their messages with commitlint by hand."
               exit 1
             }
@@ -82,7 +83,7 @@ jobs:
               echo "The branch has no commits of its own."
               exit 0
             fi
-            from=origin/main
+            from=refs/remotes/origin/main
           elif [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
             # A push that creates main (after an admin deleted it) has no earlier commit to count
             # from, so stop rather than pass commits nobody checked.

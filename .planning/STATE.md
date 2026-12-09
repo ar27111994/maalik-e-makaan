@@ -33,9 +33,9 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   `docs/agents/conventions.md` says to check a squash message with commitlint before merging; a
   machine check of it before it lands is listed in `docs/agents/quality-bar.md`, Still to reach.
   `tool/github/test_ci_commit_messages.py` replays the step in workspaces built as
-  actions/checkout builds them (28 tests, 17 of which run it). On the old `ci.yml` 14 of them
+  actions/checkout builds them (29 tests, 18 of which run it). On the old `ci.yml` 15 of them
   fail, among them a branch that merges such a `main`, a branch whose bad commit came in an
-  earlier push, a branch's first push and a force-push to `main`; each of 25 deliberate
+  earlier push, a branch's first push and a force-push to `main`; each of 29 deliberate
   breakages of the new step, such as reading a local `main` or taking `AFTER` from the old head,
   fails at least one.
 - **The reply to the State Bank's draft Open Banking Regulations was sent on 23 November 2026**,

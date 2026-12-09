@@ -19,7 +19,8 @@ human version; `.planning/PROJECT.md` (<!-- docs:decision-range from .planning/P
   - on a pull request, the pull request's commits (`base..head`);
   - on a push to a `claude/` branch (the only branches besides `main` whose pushes start CI),
     every commit of the branch's own, the ones `main` does not reach (`origin/main..sha`); the
-    commits of `main` that a merge of `main` brings in are not checked again;
+    commits of `main` that a merge of `main` brings in are not checked again, and a branch with no
+    history in common with `main` fails the job, which asks for a check by hand;
   - on a push to `main`, that push's commits (`before..sha`). After a force-push it checks every
     commit of the new history that the old head does not reach, and if GitHub no longer serves
     the old head, or the two histories share nothing, the job fails and asks for a check by hand,
