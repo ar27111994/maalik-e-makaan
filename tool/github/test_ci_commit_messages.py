@@ -13,6 +13,7 @@ on main: no other run cancels a push's run on main, or that push's commits would
 
 from __future__ import annotations
 
+import itertools
 import math
 import os
 import re
@@ -200,10 +201,19 @@ def interpolate(template: str, context: dict[str, Any]) -> str:
     return re.sub(r"\$\{\{(.*?)\}\}", render, template)
 
 
+_RUN_IDS = itertools.count(48407180492)  # each event is a new run, with a run ID of its own
+
+
 def event(
     name: str, ref: str, sha: str, pull_request: int | None = None, before: str | None = None
 ) -> dict[str, Any]:
-    github: dict[str, Any] = {"event_name": name, "ref": ref, "sha": sha, "event": {}}
+    github: dict[str, Any] = {
+        "event_name": name,
+        "ref": ref,
+        "sha": sha,
+        "run_id": str(next(_RUN_IDS)),
+        "event": {},
+    }
     if pull_request is not None:
         github["event"]["pull_request"] = {"number": pull_request}
     if before is not None:
@@ -257,10 +267,12 @@ class ConcurrencyTest(unittest.TestCase):
         rendered = str(cancel).lower() if isinstance(cancel, bool) else interpolate(cancel, context)
         return interpolate(self.group, context).casefold(), rendered
 
-    def test_each_push_to_main_has_a_group_of_its_own(self) -> None:
+    def test_each_run_on_main_has_a_group_of_its_own(self) -> None:
         first, cancel = self.render(event("push", "refs/heads/main", "a" * 40))
         second, _ = self.render(event("push", "refs/heads/main", "b" * 40))
-        self.assertNotEqual(first, second)
+        # main moved back to a commit it has had before
+        again, _ = self.render(event("push", "refs/heads/main", "a" * 40))
+        self.assertEqual(len({first, second, again}), 3)
         self.assertEqual(cancel, "false")
 
     def test_pushes_to_a_branch_share_a_group_and_take_turns(self) -> None:
@@ -270,6 +282,10 @@ class ConcurrencyTest(unittest.TestCase):
         self.assertEqual(cancel, "false")
         other, _ = self.render(event("push", "refs/heads/claude/y", "a" * 40))
         self.assertNotEqual(first, other)
+        # A manual run on the branch takes its turn too.
+        manual, cancel = self.render(event("workflow_dispatch", "refs/heads/claude/x", "a" * 40))
+        self.assertEqual(manual, first)
+        self.assertEqual(cancel, "false")
 
     def test_a_pull_request_cancels_its_own_older_run(self) -> None:
         first, cancel = self.render(event("pull_request", "refs/pull/7/merge", "a" * 40, 7))
@@ -285,9 +301,10 @@ class ConcurrencyTest(unittest.TestCase):
         pull, _ = self.render(event("pull_request", "refs/pull/7/merge", "a" * 40, 7))
         self.assertEqual(len({main, branch, pull}), 3)
 
-    def test_no_other_run_on_main_cancels_a_push_s_run(self) -> None:
-        # Every event the workflow runs on, at main's head: a run that lands in a push's group
-        # must not cancel it in progress, or that push's commits go unchecked.
+    def test_no_other_run_on_main_shares_a_push_s_group(self) -> None:
+        # Every event the workflow runs on, at main's head. A run in a push's group could replace
+        # its run while it waits, whatever cancel-in-progress says, and leave its commits
+        # unchecked.
         sha = "a" * 40
         push, _ = self.render(event("push", "refs/heads/main", sha))
         triggers = workflow()
@@ -301,13 +318,9 @@ class ConcurrencyTest(unittest.TestCase):
             "workflow_dispatch": event("workflow_dispatch", "refs/heads/main", sha),
         }
         self.assertLessEqual(set(triggers), set(at_main), "a new trigger needs a case here")
-        shared = []
         for name in triggers:
-            group, cancel = self.render(at_main[name])
-            if group == push:
-                shared.append(name)
-                self.assertEqual(cancel, "false", name)
-        self.assertIn("workflow_dispatch", shared)
+            group, _ = self.render(at_main[name])
+            self.assertNotEqual(group, push, name)
 
 
 class PushConditionTest(unittest.TestCase):
@@ -322,6 +335,8 @@ class PushConditionTest(unittest.TestCase):
         self.assertTrue(
             evaluate(condition, event("push", "refs/heads/main", "b" * 40, None, "a" * 40))
         )
+        # A push that creates main reaches the step, which stops and asks for a check by hand.
+        self.assertTrue(evaluate(condition, event("push", "refs/heads/main", "b" * 40, None, ZERO)))
         for other in (
             event("pull_request", "refs/pull/7/merge", "a" * 40, 7),
             event("merge_group", "refs/heads/gh-readonly-queue/main/pr-7-" + "c" * 40, "a" * 40),
@@ -409,13 +424,17 @@ class PushCheckTest(unittest.TestCase):
         self.git("commit", "-q", "--allow-empty", *message)
         return self.git("rev-parse", "HEAD")
 
-    def push(self, ref: str, before: str, after: str) -> subprocess.CompletedProcess[str]:
+    def push(
+        self, ref: str, before: str, after: str, commitlint_passes: bool = False
+    ) -> subprocess.CompletedProcess[str]:
         """Run the step as GitHub would for a push of `after` to `ref`.
 
         The push moves the branch in the scratch repository. The step then runs in a new
         workspace built as actions/checkout with fetch-depth: 0 builds one: every branch under
         refs/remotes/origin/, and one local branch, the pushed one. Its environment is the step's
         `env:` from ci.yml, rendered for this push, with nothing inherited from a real GitHub run.
+        With `commitlint_passes`, the workspace's commitlint passes every message, so a failure
+        can only be the step's own stop.
         """
         branch = ref.removeprefix("refs/heads/")
         self.git("checkout", "-q", "--detach", after)
@@ -441,7 +460,13 @@ class PushCheckTest(unittest.TestCase):
             f"refs/remotes/origin/{branch}",
             cwd=self.workspace,
         )
-        (self.workspace / "node_modules").symlink_to(ROOT / "node_modules")
+        if commitlint_passes:
+            stub = self.workspace / "node_modules" / ".bin" / "commitlint"
+            stub.parent.mkdir(parents=True)
+            stub.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            stub.chmod(0o755)
+        else:
+            (self.workspace / "node_modules").symlink_to(ROOT / "node_modules")
         context = event("push", ref, after, None, before)
         step_env = {
             key: interpolate(str(value), context) for key, value in push_step()["env"].items()
@@ -534,6 +559,44 @@ class PushCheckTest(unittest.TestCase):
         merge = self.git("rev-parse", "HEAD")
         self.assert_fails_on(self.push("refs/heads/main", self.main, merge), "a long body")
 
+    def siblings(self) -> tuple[str, str]:
+        """Two commits off start, both with a body line too long, as an admin's direct push to
+        main could bring them."""
+        self.git("checkout", "-q", "--detach", self.start)
+        left = self.commit("fix(app): a left sibling", "x" * 101)
+        self.git("checkout", "-q", "--detach", self.start)
+        right = self.commit("fix(app): a right sibling", "y" * 101)
+        return left, right
+
+    def merge(self, first: str, second: str) -> str:
+        self.git("checkout", "-q", "--detach", first)
+        self.git("merge", "-q", "--no-ff", "-m", "Merge branch 'sibling'", second)
+        return self.git("rev-parse", "HEAD")
+
+    def test_a_branch_is_not_held_to_commits_main_reaches_through_two_merge_bases(self) -> None:
+        # main and the branch each merge the same two siblings, so they have two best common
+        # ancestors. One merge base leaves the other sibling in base..sha; the branch's own
+        # commits are those main does not reach.
+        left, right = self.siblings()
+        self.git("update-ref", "refs/heads/main", self.merge(left, right))
+        self.merge(right, left)
+        top = self.commit("fix(app): a commit after the merge")
+        self.assert_passes(self.push("refs/heads/claude/x", ZERO, top))
+        bad = self.commit("fix(app): a bad commit after the merge", "z" * 101)
+        self.assert_fails_on(self.push("refs/heads/claude/x", top, bad), "a bad commit after")
+
+    def test_a_force_push_is_not_held_to_commits_the_old_head_reaches_through_two_merge_bases(
+        self,
+    ) -> None:
+        left, right = self.siblings()
+        old = self.merge(left, right)
+        self.git("update-ref", "refs/heads/main", old)
+        self.merge(right, left)
+        top = self.commit("fix(app): a commit after the merge")
+        self.assert_passes(self.push("refs/heads/main", old, top))
+        bad = self.commit("fix(app): a bad commit after the merge", "z" * 101)
+        self.assert_fails_on(self.push("refs/heads/main", old, bad), "a bad commit after")
+
     def rewrite_main(self, body: str | None) -> str:
         """Rewrite main from start, as a force-push that rewords 6dc2e6f's twin would: the
         reworded commit, then a good one. The old head stays only as an unreferenced commit."""
@@ -547,21 +610,30 @@ class PushCheckTest(unittest.TestCase):
         still_bad = self.rewrite_main("x" * 101)
         self.assert_fails_on(self.push("refs/heads/main", self.main, still_bad), "android group")
 
-    def test_a_force_push_from_a_commit_that_cannot_be_fetched_stops_and_says_why(self) -> None:
-        # Over a history whose messages are all good, so only the stop can fail the step.
-        good = self.rewrite_main("Gradle wrapper 9.9.2, and the Android Gradle plugin 9.5.3.")
-        done = self.push("refs/heads/main", "f" * 40, good)
+    def assert_stops(self, done: subprocess.CompletedProcess[str], reason: str) -> None:
+        # Run with a commitlint that passes everything: only the step's own stop fails it, not
+        # commitlint or git refusing a range the step should never have handed on.
         self.assertNotEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertIn("cannot be compared with it", done.stdout)
+        self.assertIn(reason, done.stdout)
+
+    def test_a_force_push_from_a_commit_that_cannot_be_fetched_stops_and_says_why(self) -> None:
+        good = self.rewrite_main("Gradle wrapper 9.9.2, and the Android Gradle plugin 9.5.3.")
+        done = self.push("refs/heads/main", "f" * 40, good, commitlint_passes=True)
+        self.assert_stops(done, "cannot be compared with it")
 
     def test_a_force_push_from_a_collected_commit_stops_and_says_why(self) -> None:
         good = self.rewrite_main("Gradle wrapper 9.9.2, and the Android Gradle plugin 9.5.3.")
         self.git("update-ref", "refs/heads/main", good)
         self.git("reflog", "expire", "--expire=now", "--all")
         self.git("gc", "-q", "--prune=now")
-        done = self.push("refs/heads/main", self.main, good)
-        self.assertNotEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertIn("cannot be compared with it", done.stdout)
+        done = self.push("refs/heads/main", self.main, good, commitlint_passes=True)
+        self.assert_stops(done, "cannot be compared with it")
+
+    def test_a_force_push_to_a_history_that_shares_nothing_stops_and_says_why(self) -> None:
+        self.git("checkout", "-q", "--orphan", "lone")
+        lone = self.commit("chore(repo): a lone start", files=True)
+        done = self.push("refs/heads/main", self.main, lone, commitlint_passes=True)
+        self.assert_stops(done, "cannot be compared with it")
 
     def test_a_force_push_back_to_an_earlier_commit_passes(self) -> None:
         done = self.push("refs/heads/main", self.main, self.start)

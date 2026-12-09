@@ -15,10 +15,10 @@ permissions:
 
 concurrency:
   # A new push to a pull request cancels its run in progress; pushes to a branch take turns, and
-  # GitHub keeps one waiting run per group, cancelling an older one. Each push to main has a group
-  # of its own, so a newer push never cancels its run unstarted: the push check of commit messages
-  # covers only that push's commits, so a cancelled run would leave them unchecked.
-  group: ci-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
+  # GitHub keeps one waiting run per group, replacing an older one. Each run on main has a group of
+  # its own, so no other run, a manual one included, cancels or replaces it: the push check of
+  # commit messages covers only that push's commits, so a lost run would leave them unchecked.
+  group: ci-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -72,16 +72,17 @@ jobs:
           AFTER: ${{ github.sha }}
         run: |
           if [ "$GITHUB_REF" != refs/heads/main ]; then
-            # A branch: every commit of its own, from where it leaves main. A merge of main brings
-            # main's commits into before..sha, and main's own runs check those.
-            from=$(git merge-base origin/main "$AFTER") || {
+            # A branch: every commit of its own, the ones main does not reach. A merge of main
+            # brings main's commits into before..sha, and main's own runs check those.
+            base=$(git merge-base origin/main "$AFTER") || {
               echo "::error::$GITHUB_REF has no history in common with main, so its own commits cannot be told apart; check their messages with commitlint by hand."
               exit 1
             }
-            if [ "$from" = "$AFTER" ]; then
+            if [ "$base" = "$AFTER" ]; then
               echo "The branch has no commits of its own."
               exit 0
             fi
+            from=origin/main
           elif [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
             # A push that creates main (after an admin deleted it) has no earlier commit to count
             # from, so stop rather than pass commits nobody checked.
@@ -92,17 +93,19 @@ jobs:
           else
             # A force-push leaves `before` outside the new history, and the checkout may not have
             # it. Fetch it by its SHA, which GitHub has kept serving after no branch reaches it,
-            # and check every commit since the two histories part. If it cannot be fetched, or
-            # the histories share nothing, stop rather than pass commits nobody checked.
+            # and check every commit of the new history that the old head does not reach. If it
+            # cannot be fetched, or the histories share nothing, stop rather than pass commits
+            # nobody checked.
             git fetch --quiet --no-tags origin "$BEFORE" || true
-            from=$(git merge-base "$BEFORE" "$AFTER") || {
+            base=$(git merge-base "$BEFORE" "$AFTER") || {
               echo "::error::main was force-pushed from $BEFORE, and the new history cannot be compared with it; check the new commits' messages with commitlint by hand."
               exit 1
             }
-            if [ "$from" = "$AFTER" ]; then
+            if [ "$base" = "$AFTER" ]; then
               echo "main moved back to an earlier commit."
               exit 0
             fi
+            from=$BEFORE
           fi
           npx --no-install commitlint --from "$from" --to "$AFTER" --verbose
       - name: Formatting (Python, shell, Markdown, YAML, JSON)

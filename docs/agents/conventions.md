@@ -18,18 +18,19 @@ human version; `.planning/PROJECT.md` (<!-- docs:decision-range from .planning/P
 - CI's Repository hygiene job checks commit messages:
   - on a pull request, the pull request's commits (`base..head`);
   - on a push to a `claude/` branch (the only branches besides `main` whose pushes start CI),
-    every commit of the branch's own, from where it leaves `main`; the commits of `main` that a
-    merge of `main` brings in are not checked again;
+    every commit of the branch's own, the ones `main` does not reach (`origin/main..sha`); the
+    commits of `main` that a merge of `main` brings in are not checked again;
   - on a push to `main`, that push's commits (`before..sha`). After a force-push it checks every
-    commit since the old and new histories part, and if GitHub no longer serves the old head, the
-    job fails and asks for a check by hand, as it does for a push that creates `main`.
-- Each push to `main` has a CI run of its own, which a newer push never cancels. That run is the
-  only check of the push's squash message, and the next push checks only its own commits. So
-  re-run a run on `main` that failed before the check or was cancelled, and keep GitHub's skip
-  markers (`[skip ci]`, `[ci skip]`, `[no ci]`, `[skip actions]`, `[actions skip]`, and a
-  `skip-checks: true` or `skip-checks:true` trailer) out of a squash message,
-  including the branch commit messages GitHub copies into it: with one, GitHub starts no run at
-  all.
+    commit of the new history that the old head does not reach, and if GitHub no longer serves
+    the old head, or the two histories share nothing, the job fails and asks for a check by hand,
+    as it does for a push that creates `main`.
+- Each CI run on `main` has a concurrency group of its own, so no other run, a manual one
+  included, cancels it or replaces it while it waits. A push's run is the only check of its
+  squash message, and the next push checks only its own commits. So re-run a run on `main` that
+  failed before the check or was cancelled, and keep GitHub's skip markers (`[skip ci]`,
+  `[ci skip]`, `[no ci]`, `[skip actions]`, `[actions skip]`, and a `skip-checks: true` or
+  `skip-checks:true` trailer) out of a squash message, including the branch commit messages
+  GitHub copies into it: with one, GitHub starts no run at all.
 - A squash merge writes a message no pull request run sees, and once it is on `main` it stays,
   so whoever writes one checks it before merging with
   `npx --no-install commitlint < message.txt`. #124's squash commit (6dc2e6f) went in with a
