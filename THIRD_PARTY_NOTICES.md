@@ -241,14 +241,14 @@ Locked transitive Python packages: click 8.5.0 (BSD-3-Clause), mypy-extensions
 
 ## Copyleft
 
-| Package                                     | Licence           | Where                                        | What it asks of us                      |
-| ------------------------------------------- | ----------------- | -------------------------------------------- | --------------------------------------- |
-| dbus 0.8.0                                  | MPL-2.0           | App, Linux desktop only                      | See below                               |
-| lightningcss 1.33.0 (and platform binaries) | MPL-2.0           | Website build (through Astro and Vite)       | Nothing: not distributed                |
-| axe-core 4.14.0, @axe-core/playwright       | MPL-2.0           | Website tests                                | Nothing: not distributed                |
-| @img/sharp-libvips-\* 1.3.4                 | LGPL-3.0-or-later | Website build (optional binaries of `sharp`) | Nothing: not distributed                |
-| pathspec 1.1.1                              | MPL-2.0           | Python formatter (through black)             | Nothing: not distributed                |
-| ShellCheck 0.11.0                           | GPL-3.0           | Shell lint (through shellcheck-py)           | Nothing: run as a tool, not distributed |
+| Package                                          | Licence           | Where                                                                                                              | What it asks of us                      |
+| ------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| dbus 0.8.0                                       | MPL-2.0           | App, Linux desktop only                                                                                            | See below                               |
+| lightningcss 1.33.0 (and platform binaries)      | MPL-2.0           | Website build (through Astro and Vite)                                                                             | Nothing: not distributed                |
+| axe-core 4.14.0 and 4.14.1, @axe-core/playwright | MPL-2.0           | Website tests and lint (4.14.0 through Lighthouse and eslint-plugin-jsx-a11y, 4.14.1 through @axe-core/playwright) | Nothing: not distributed                |
+| @img/sharp-libvips-\* 1.3.5                      | LGPL-3.0-or-later | Website build (optional binaries of `sharp`)                                                                       | Nothing: not distributed                |
+| pathspec 1.1.1                                   | MPL-2.0           | Python formatter (through black)                                                                                   | Nothing: not distributed                |
+| ShellCheck 0.11.0                                | GPL-3.0           | Shell lint (through shellcheck-py)                                                                                 | Nothing: run as a tool, not distributed |
 
 The copyleft only applies when the code is distributed. Everything in the
 table except dbus runs on developer machines and in CI, and none of it ends up
