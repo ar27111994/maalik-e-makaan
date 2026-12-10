@@ -137,7 +137,7 @@ many joined of each kind (never names or phone numbers).
 
 **Why:** the Edge Functions got a new version, 21, on 22 November between 13:09 and 13:14 Pakistan
 time (08:09 to 08:14 UTC), and no deploy made it. Your change of `ALLOWED_ORIGINS` most likely did;
-its time settles that ([details](../.planning/STATE.md#current-position-2026-12-09), release 1.4.3).
+its time settles that ([details](../.planning/STATE.md#current-position-2026-12-10), release 1.4.3).
 
 1. In the Supabase dashboard, open the project, then Edge Functions, then Secrets.
 2. Read when `ALLOWED_ORIGINS` and `APP_URL` were last updated. If it shows only "2 hours ago" or
@@ -152,7 +152,7 @@ November between 22:39 and 22:49 Pakistan time would also explain two earlier ve
 ### Delete the branch `claude/publish-dry-run` (two minutes)
 
 **Why:** a push to it would run a test workflow that makes real attestations, and the agent's own
-delete was refused ([details](../.planning/STATE.md#current-position-2026-12-09), "The dry run").
+delete was refused ([details](../.planning/STATE.md#current-position-2026-12-10), "The dry run").
 
 1. On <https://github.com/ar27111994/maalik-e-makaan/branches>, click the branch's bin icon, or run
    `git push origin --delete claude/publish-dry-run` from a clone signed in as you.
