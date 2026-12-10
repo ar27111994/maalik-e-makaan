@@ -68,7 +68,7 @@ class WriteAndCheckTest(CommandLineCase):
         self.assertIn("2 suites, 1,974 tests", self.read("README.md"))
         code, out, err = self.run_main("--check", tracked=tracked)
         self.assertEqual((code, err), (0, ""))
-        self.assertIn("18 generated facts and 18 checks agree with their sources", out)
+        self.assertIn("18 generated facts and 19 checks agree with their sources", out)
 
     def test_a_second_write_changes_no_file(self) -> None:
         tracked = self.build()
@@ -106,12 +106,33 @@ class WriteAndCheckTest(CommandLineCase):
         (self.root / "README.md").write_text(text, encoding="utf-8")
         code, _, err = self.run_main("--check", tracked=tracked)
         self.assertEqual(code, 1)
-        self.assertIn("docs-check: 1 copy disagrees with its source; fix it by hand:", err)
+        self.assertIn("docs-check: 1 copy or link is wrong; fix it by hand:", err)
         self.assertIn(
             "  README.md:13: says Flutter 3.46; .github/workflows/ci.yml's FLUTTER_VERSION is 3.47.9",
             err,
         )
-        self.assertIn("Fix the copies listed above; `make docs` does not write them.", err)
+        self.assertIn(
+            "Fix the copies and links listed above; `make docs` does not write them.", err
+        )
+
+    def test_broken_links_are_listed_for_fixing_by_hand(self) -> None:
+        tracked = self.build({"docs/links.md": "# Links\n\n[a](gone.md) [b](uat.md#nope)\n"})
+        code, _, err = self.run_main("--check", tracked=tracked)
+        self.assertEqual(code, 1)
+        self.assertIn("docs-check: 2 copies and links are wrong; fix them by hand:", err)
+        self.assertIn(
+            "  docs/links.md:3: links to gone.md, but no tracked file or directory is at"
+            " docs/gone.md",
+            err,
+        )
+        self.assertIn(
+            "  docs/links.md:3: links to uat.md#nope, but docs/uat.md has no heading or anchor"
+            " #nope",
+            err,
+        )
+        self.assertIn(
+            "Fix the copies and links listed above; `make docs` does not write them.", err
+        )
 
     def test_stale_facts_and_copies_together(self) -> None:
         tracked = self.build()
@@ -121,8 +142,8 @@ class WriteAndCheckTest(CommandLineCase):
         code, _, err = self.run_main("--check", tracked=tracked)
         self.assertEqual(code, 1)
         self.assertIn("1 generated fact is stale", err)
-        self.assertIn("1 copy disagrees", err)
-        self.assertIn("then fix the copies listed above.", err)
+        self.assertIn("1 copy or link is wrong", err)
+        self.assertIn("then fix the copies and links listed above.", err)
 
     def test_a_target_without_its_marker_fails_with_m8(self) -> None:
         tracked = self.build({"docs/uat.md": "# UAT\n\nThree journeys.\n"})

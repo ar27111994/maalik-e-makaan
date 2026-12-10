@@ -9,6 +9,17 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 
 ## Current Position (2026-12-09)
 
+- **`make docs-check` now follows every relative link in the docs (C19, 10 December 2026).** Pull
+  request #148 renamed this heading and left two links to its old anchor in `docs/owner-actions.md`;
+  a review bot caught them, no gate did, and #120 and #134 had fixed the same links by hand. The
+  check reads the links, images, reference definitions and HTML `href`, `src` and `srcset` in the
+  Markdown (the research notes included) and `llms.txt` (1,194 relative links on this branch): the
+  path must name a tracked file or directory, and an `#anchor` a heading or HTML anchor GitHub
+  renders in the target (on `llms.txt`, which GitHub shows as source, a line).
+  `tool/docs/markdown_links.py` gave exactly the heading ids (995, 58 of them Urdu) and the relative
+  links (1,170) that github.com rendered for the repository's 106 Markdown files. On #148's first
+  commit (942f376) it fails at `docs/owner-actions.md` lines 140 and 155, the two links the bot
+  found; every link on `main` lands.
 - **AWS Activate's credits were applied by 9 December 2026**, reported by the owner that day with
   a screenshot of the AWS account's Billing, Credits page: $25,000 in all, $24,868.12 left after
   $131.88 used. NVIDIA Inception's $15,000 runs to 30 November 2028 and MongoDB for Startups'

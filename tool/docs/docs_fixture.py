@@ -557,6 +557,23 @@ jobs:
         run: exit 0
 """
 
+# The pair pull request #148 broke: a dated heading, and a link to it from another file.
+STATE = """\
+# State
+
+## Current Position (2026-12-09)
+
+The owner's actions are in [the list](../docs/owner-actions.md).
+"""
+
+OWNER_ACTIONS = """\
+# Owner actions
+
+## At a glance
+
+Where the project stands: [the current position](../.planning/STATE.md#current-position-2026-12-09).
+"""
+
 TRUST_SLIDE = """\
 <section id="trust">
 <p style="font-size:60px">1,974</p>
@@ -633,6 +650,8 @@ FILES: dict[str, str] = {
     "supabase/tests/database/02_ledger.test.sql": "BEGIN;\nSELECT PLAN( 1374 );\n",
     "supabase/tests/database/_helpers.psql": "-- not a suite\n",
     ".planning/PROJECT.md": PROJECT,
+    ".planning/STATE.md": STATE,
+    "docs/owner-actions.md": OWNER_ACTIONS,
     ".nvmrc": "22.23.4\n",
     "pubspec.yaml": (
         "name: workspace\nenvironment:\n  sdk: ^3.13.0\n\nworkspace:\n  - app\n  - packages/mm_core\n"

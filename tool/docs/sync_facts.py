@@ -12,12 +12,13 @@ A generated fact sits between markers that name it (`<!-- docs:KEY … -->` and
 text between them from the source (tool/docs/fact_registry.py lists the facts). --write is all
 or nothing: with a broken marker or a source it cannot read, it writes no file, and it keeps a
 file's CRLF line endings (a file with both kinds is written with LF). --check writes
-nothing; it fails when a generated fact is stale, and when a copy the tool checks but does not
+nothing; it fails when a generated fact is stale, when a copy the tool checks but does not
 write (a version in prose, a workflow pin, a row of the CI table, a `make` reference) disagrees
-with its source. `make docs` runs --write, Prettier on the files, then --check.
+with its source, and when a relative link or its #anchor lands nowhere (C19). `make docs` runs
+--write, Prettier on the files, then --check.
 
 Exit status: 0 when everything is current, 1 on a stale fact, a disagreeing copy, a broken
-marker or a source whose shape changed, 2 on a usage error.
+marker, a source whose shape changed or a link that lands nowhere, 2 on a usage error.
 """
 
 from __future__ import annotations
@@ -201,9 +202,9 @@ def check(state: State, repo: Repo) -> int:
         if out:
             out.append("")
         out.append(
-            "docs-check: 1 copy disagrees with its source; fix it by hand:"
+            "docs-check: 1 copy or link is wrong; fix it by hand:"
             if len(problems) == 1
-            else f"docs-check: {len(problems)} copies disagree with their sources; fix them by hand:"
+            else f"docs-check: {len(problems)} copies and links are wrong; fix them by hand:"
         )
         out += [f"  {problem}" for problem in problems]
     if not out:
@@ -214,10 +215,10 @@ def check(state: State, repo: Repo) -> int:
         return 0
     out.append("")
     if stale:
-        then = ", then fix the copies listed above." if problems else "."
+        then = ", then fix the copies and links listed above." if problems else "."
         out.append("Run `make docs` to rewrite the generated facts (it also runs Prettier)" + then)
     elif problems:
-        out.append("Fix the copies listed above; `make docs` does not write them.")
+        out.append("Fix the copies and links listed above; `make docs` does not write them.")
     if state.marker_errors or state.source_errors:
         out.append(
             "Broken markers and sources are explained in docs/agents/conventions.md,"
@@ -233,7 +234,7 @@ def print_list() -> None:
         lines.append(f"  {fact.ident:<4}{fact.key:<26}{fact.kind:<8}from {fact.source}")
         lines.append(f"      in {', '.join(fact.targets)}")
     lines.append("")
-    lines.append("Checked copies (make docs-check compares them; fix them by hand):")
+    lines.append("Checked copies and links (make docs-check checks them; fix them by hand):")
     for item in CHECKS:
         lines.append(f"  {item.ident:<4}{item.name:<26}{item.describe}")
         lines.append(f"      reads {', '.join(item.reads)}")
@@ -249,7 +250,11 @@ def main(
     )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true", help="rewrite every generated fact")
-    mode.add_argument("--check", action="store_true", help="fail on any stale or disagreeing fact")
+    mode.add_argument(
+        "--check",
+        action="store_true",
+        help="fail on any stale fact, disagreeing copy or broken link",
+    )
     mode.add_argument("--list", action="store_true", help="list the facts and checks")
     mode.add_argument("--list-files", action="store_true", help="list the files with facts")
     parser.add_argument(

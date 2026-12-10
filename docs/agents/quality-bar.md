@@ -468,7 +468,10 @@ CI fails when a copy drifts.
   PostgreSQL's among them, workflow pins, the CI jobs table, every `make` reference, the
   generated-files table, the release's version in the README's release line and in
   `website/package.json` and its lockfile, the ranges of decisions and proposals, and the counts
-  of golden variants, TLA+ models and pgTAP tests, the deck's included).
+  of golden variants, TLA+ models and pgTAP tests, the deck's included). It also follows every
+  relative link and image in the Markdown and `llms.txt` (not the website's pages or the
+  changelog): the path names a tracked file or directory, and an `#anchor` a heading or HTML
+  anchor GitHub renders in the target (C19).
 - `make roadmap-check` keeps the website's copy of the roadmap in step with `.github/roadmap.toml`.
 - `make tokens-check` keeps `DESIGN.md`'s frontmatter, and the Urdu type of the e-mails, in step
   with the tokens.
@@ -485,7 +488,7 @@ CI fails when a copy drifts.
   `THIRD_PARTY_NOTICES.md`, against `design/fonts/`;
 - the deck's other figures (app tests, coverage, race scenarios, Lean theorems), which its
   footer dates;
-- every relative link and anchor, and every document listed in an index.
+- every document listed in an index.
 
 ## Tools and skills
 

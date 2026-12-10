@@ -163,7 +163,7 @@ docs: ## Rewrite the facts the docs repeat from their sources (tool/docs/sync_fa
 	python3 tool/docs/sync_facts.py --check
 
 .PHONY: docs-check
-docs-check: ## Fail when a fact the docs repeat disagrees with its source (make docs fixes generated ones)
+docs-check: ## Fail when a fact the docs repeat disagrees with its source (make docs fixes generated ones), or a relative link lands nowhere
 	python3 tool/docs/sync_facts.py --check
 
 .PHONY: test-functions

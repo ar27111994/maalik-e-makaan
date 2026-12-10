@@ -7,6 +7,7 @@ import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -1472,6 +1473,436 @@ class RangesAndCountsTest(FixtureCase):
             merge(
                 edited("README.md", "# Project", "# A"), edited("README.md", "## Quality", "## B")
             )
+
+
+class RelativeLinksCheckTest(FixtureCase):
+    """C19. The fixture's .planning/STATE.md and docs/owner-actions.md are the pair pull request
+    #148 broke; the other cases add a file of links to the fixture."""
+
+    def links(
+        self,
+        changes: dict[str, str | None],
+        on_disk: dict[str, bytes] | None = None,
+        tracked_too: tuple[str, ...] = (),
+    ) -> list[tuple[str, int, str]]:
+        """C19's problems with `changes`, files written to disk only (`on_disk`, tracked only
+        when named in `tracked_too`) and paths tracked but not on disk (`tracked_too`)."""
+        repo = self.repo(changes)
+        for path, data in (on_disk or {}).items():
+            (repo.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (repo.root / path).write_bytes(data)
+        problems = check("relative-links").run(repo, sorted({*repo.tracked, *tracked_too}))
+        return sorted((p.path, p.line, p.message) for p in problems)
+
+    def test_c19_the_heading_pull_request_148_renamed(self) -> None:
+        self.assertEqual(self.links({}), [])
+        renamed = edited(".planning/STATE.md", "(2026-12-09)", "(2026-12-10)")
+        self.assertEqual(
+            self.links(renamed),
+            [
+                (
+                    "docs/owner-actions.md",
+                    line("docs/owner-actions.md", "current-position"),
+                    "links to ../.planning/STATE.md#current-position-2026-12-09, but"
+                    " .planning/STATE.md has no heading or anchor #current-position-2026-12-09"
+                    " (did you mean #current-position-2026-12-10?)",
+                )
+            ],
+        )
+
+    def test_c19_paths_name_tracked_files_and_directories(self) -> None:
+        text = (
+            "# Links\n\n"
+            "[a](uat.md) [b](../README.md) [c](./uat.md) [d](agents) [e](agents/) [f](.)\n"  # 3
+            "[g](/docs/uat.md) [h](/formal/tla/) [i](/) [j](space%20name.md)"
+            " [k](<space name.md>)\n"
+            "[l](uta.md) [m](uat.md?x=1)\n"  # 5
+            "[n](../uat.md)\n"
+            "[o](../app/nowhere.md)\n"
+            "[p](../../outside.md)\n"
+            "[q](uat.md/)\n"
+            "[r](/uat.md)\n"  # 10
+            "[s](space name.md) is text: a destination has no space unless it is in <>\n"
+            "[split\nover lines](missing-split.md)\n"  # 12-13: the line the target is on
+            "[t](agnets) [u](../formal/tla.md)\n"  # 14
+        )
+        nowhere = "no tracked file or directory is at"
+        self.assertEqual(
+            self.links({"docs/links.md": text, "docs/space name.md": "# Space\n"}),
+            [
+                (
+                    "docs/links.md",
+                    5,
+                    f"links to uta.md, but {nowhere} docs/uta.md"
+                    " (did you mean uat.md, which is docs/uat.md?)",
+                ),
+                (
+                    "docs/links.md",
+                    6,
+                    f"links to ../uat.md, but {nowhere} uat.md"
+                    " (did you mean uat.md, which is docs/uat.md?)",
+                ),
+                ("docs/links.md", 7, f"links to ../app/nowhere.md, but {nowhere} app/nowhere.md"),
+                ("docs/links.md", 8, "links to ../../outside.md, which is outside the repository"),
+                (
+                    "docs/links.md",
+                    9,
+                    "links to uat.md/, but docs/uat.md is a file, not a directory",
+                ),
+                (
+                    "docs/links.md",
+                    10,
+                    f"links to /uat.md, but {nowhere} uat.md (did you mean /docs/uat.md?)",
+                ),
+                (
+                    "docs/links.md",
+                    13,
+                    f"links to missing-split.md, but {nowhere} docs/missing-split.md",
+                ),
+                # A file's name is not matched to a directory (formal/tla).
+                ("docs/links.md", 14, f"links to ../formal/tla.md, but {nowhere} formal/tla.md"),
+                (
+                    "docs/links.md",
+                    14,
+                    f"links to agnets, but {nowhere} docs/agnets"
+                    " (did you mean agents, which is docs/agents?)",
+                ),
+            ],
+        )
+
+    def test_c19_paths_resolve_against_the_tracked_files_not_the_disk(self) -> None:
+        text = "# Disk\n\n[a](../build/site.html) [b](../build/)\n[c](gone.md) [d](gone.md#x)\n"
+        self.assertEqual(
+            self.links(
+                {"docs/disk.md": text},
+                on_disk={"build/site.html": b"<p>built</p>\n"},
+                tracked_too=("docs/gone.md",),
+            ),
+            [
+                (
+                    "docs/disk.md",
+                    3,
+                    "links to ../build/, but no tracked file or directory is at build",
+                ),
+                (
+                    "docs/disk.md",
+                    3,
+                    "links to ../build/site.html, but no tracked file or directory is at"
+                    " build/site.html",
+                ),
+            ],
+        )
+
+    def test_c19_anchors_are_the_headings_github_renders(self) -> None:
+        urdu = "مالکِ-مکان-کرایہ"
+        text = (
+            "# Anchors\n\n"
+            "## Same Title\n\n"
+            "## Same Title\n\n"
+            "## `code` and *emphasis*: done!\n\n"
+            "Setext heading\n--------------\n\n"
+            "## مالکِ مکان\u060c کرایہ\u06d4\n\n"
+            '<a id="explicit"></a> <a name="named"></a>\n\n'
+            "[a](#same-title) [b](#same-title-1) [c](#code-and-emphasis-done)"
+            " [d](#setext-heading)\n"  # 16
+            "[e](#explicit) [f](#named) [g](#top) [h](#) [i](anchors.md#anchors)"
+            " [j](../docs/anchors.md#same-title)\n"
+            f"[k](#{urdu}) [l](#{quote(urdu)}) [m](uat.md#uat) [n](/docs/uat.md#uat)\n"
+            "[o](#same-title-2)\n"  # 19
+            "[p](#Same-Title)\n"
+            "[q](#L3) [r](anchors.md?plain=1#L3)\n"
+            "[s](uat.md#nope)\n"
+            "[t](#%D9%85)\n"  # 23
+        )
+        none = "docs/anchors.md has no heading or anchor"
+        self.assertEqual(
+            self.links({"docs/anchors.md": text}),
+            [
+                (
+                    "docs/anchors.md",
+                    19,
+                    f"links to #same-title-2, but {none} #same-title-2"
+                    " (did you mean #same-title-1?)",
+                ),
+                # Compared exactly, as markdownlint's MD051 compares a file's links to itself.
+                (
+                    "docs/anchors.md",
+                    20,
+                    f"links to #Same-Title, but {none} #Same-Title (did you mean #same-title?)",
+                ),
+                (
+                    "docs/anchors.md",
+                    21,
+                    f"links to #L3, but {none} #L3"
+                    " (a line anchor needs ?plain=1, which shows the file as source)",
+                ),
+                (
+                    "docs/anchors.md",
+                    22,
+                    "links to uat.md#nope, but docs/uat.md has no heading or anchor #nope",
+                ),
+                ("docs/anchors.md", 23, f"links to #%D9%85, but {none} #م"),
+            ],
+        )
+        # A match but for case comes first: difflib, which compares case, finds none for this.
+        shouting = {"docs/anchors.md": "# Anchors\n\n## Setup\n\n[a](#SETUP)\n"}
+        self.assertEqual(
+            self.links(shouting),
+            [("docs/anchors.md", 5, f"links to #SETUP, but {none} #SETUP (did you mean #setup?)")],
+        )
+
+    def test_c19_a_hash_github_shows_as_text_is_no_anchor(self) -> None:
+        # After a code span on its line, or in an HTML block, a # starts no heading.
+        target = (
+            "# Target\n\n"
+            "Run it:\n`make test` # runs the tests\n\n"
+            "<div>\n## inside div\n</div>\n\n"
+            "## Real\n"
+        )
+        text = "# Links\n\n[a](target.md#runs-the-tests) [b](target.md#inside-div) [c](target.md#real)\n"
+        none = "docs/target.md has no heading or anchor"
+        self.assertEqual(
+            self.links({"docs/target.md": target, "docs/links.md": text}),
+            [
+                ("docs/links.md", 3, f"links to target.md#inside-div, but {none} #inside-div"),
+                (
+                    "docs/links.md",
+                    3,
+                    f"links to target.md#runs-the-tests, but {none} #runs-the-tests",
+                ),
+            ],
+        )
+
+    def test_c19_an_anchor_on_a_directory_is_in_the_readme_github_shows(self) -> None:
+        text = (
+            "# Directories\n\n"
+            "[a](../formal/tla/#tla) [b](../formal/tla#tla) [c](/#project) [d](../#quality-gates)\n"
+            "[e](agents/#x)\n"
+            "[f](/#nope)\n"
+            "[g](../formal/tla/#nope)\n"
+        )
+        self.assertEqual(
+            self.links({"docs/dirs.md": text}),
+            [
+                (
+                    "docs/dirs.md",
+                    4,
+                    "links to agents/#x, but docs/agents/ has no README.md, whose headings"
+                    " GitHub shows under the directory's files",
+                ),
+                (
+                    "docs/dirs.md",
+                    5,
+                    "links to /#nope, but README.md has no heading or anchor #nope",
+                ),
+                (
+                    "docs/dirs.md",
+                    6,
+                    "links to ../formal/tla/#nope, but formal/tla/README.md has no heading or"
+                    " anchor #nope",
+                ),
+            ],
+        )
+        # At the root, GitHub shows .github/README.md before README.md (and docs/README.md).
+        github = {
+            "docs/dirs.md": "# Directories\n\n[a](/#github) [b](/#project)\n",
+            ".github/README.md": "# GitHub\n",
+        }
+        self.assertEqual(
+            self.links(github),
+            [
+                (
+                    "docs/dirs.md",
+                    3,
+                    "links to /#project, but .github/README.md has no heading or anchor #project",
+                )
+            ],
+        )
+        # With neither, docs/README.md; and a README is found whatever the case of its name.
+        fallback = {
+            "README.md": None,
+            "docs/README.md": "# Docs\n",
+            "docs/guide/readme.md": "# Guide\n",
+            "docs/dirs.md": "# Directories\n\n[a](/#docs) [b](guide/#guide)\n[c](/#nope)\n",
+        }
+        self.assertEqual(
+            self.links(fallback),
+            [
+                (
+                    "docs/dirs.md",
+                    4,
+                    "links to /#nope, but docs/README.md has no heading or anchor #nope",
+                )
+            ],
+        )
+
+    def test_c19_an_anchor_on_any_other_file_is_a_line(self) -> None:
+        ci = "../.github/workflows/ci.yml"
+        lines = len(docs_fixture.FILES[CI].splitlines())
+        text = (
+            "# Other files\n\n"
+            f"[a]({ci}#L1) [b]({ci}#L2-L{lines}) [c]({ci}#L2C3-L4C1) [d](../app/logo.png)\n"
+            f"[e]({ci}#L0)\n"  # 4
+            f"[f]({ci}#L{lines + 1})\n"
+            f"[g]({ci}#L2-L{lines + 1})\n"
+            f"[h]({ci}#jobs)\n"
+            "[i](../app/logo.png#L1)\n"  # 8
+            "[j](../tool/docs/helper.py#L1)\n"
+        )
+        logo = {"app/logo.png": b"\x89PNG\r\n\x1a\n\xff\xfe"}
+        within = f"but {CI} has lines 1 to {lines}"
+        self.assertEqual(
+            self.links({"docs/other.md": text}, on_disk=logo, tracked_too=tuple(logo)),
+            [
+                ("docs/other.md", 4, f"links to {ci}#L0, {within}"),
+                ("docs/other.md", 5, f"links to {ci}#L{lines + 1}, {within}"),
+                ("docs/other.md", 6, f"links to {ci}#L2-L{lines + 1}, {within}"),
+                (
+                    "docs/other.md",
+                    7,
+                    f"links to {ci}#jobs, but GitHub shows {CI} as source, whose only anchors"
+                    " are lines (#L10, #L10-L20)",
+                ),
+                (
+                    "docs/other.md",
+                    8,
+                    "links to ../app/logo.png#L1, but app/logo.png is not text, so it has no"
+                    " lines",
+                ),
+                (
+                    "docs/other.md",
+                    9,
+                    "links to ../tool/docs/helper.py#L1, but tool/docs/helper.py is empty, so it"
+                    " has no lines",
+                ),
+            ],
+        )
+        # A last line with no newline after it is still a line.
+        unended = {
+            "tool/docs/two.py": "a = 1\nb = 2",
+            "docs/other.md": "# Lines\n\n[a](../tool/docs/two.py#L2) [b](../tool/docs/two.py#L3)\n",
+        }
+        self.assertEqual(
+            self.links(unended),
+            [
+                (
+                    "docs/other.md",
+                    3,
+                    "links to ../tool/docs/two.py#L3, but tool/docs/two.py has lines 1 to 2",
+                )
+            ],
+        )
+
+    def test_c19_llms_txt_is_source_on_github(self) -> None:
+        # C19 reads llms.txt's links, as it is written in Markdown, but GitHub shows a .txt file
+        # as source: its lines have anchors, and its "# Project" has none.
+        text = (
+            "# Links\n\n"
+            "[a](../llms.txt#L1) [b](../llms.txt#L1-L4) [c](../llms.txt?plain=1#L2)\n"
+            "[d](../llms.txt#project)\n"
+            "[e](../llms.txt#L5)\n"
+        )
+        self.assertEqual(
+            self.links({"docs/llms-links.md": text}),
+            [
+                (
+                    "docs/llms-links.md",
+                    4,
+                    "links to ../llms.txt#project, but GitHub shows llms.txt as source, whose"
+                    " only anchors are lines (#L10, #L10-L20)",
+                ),
+                ("docs/llms-links.md", 5, "links to ../llms.txt#L5, but llms.txt has lines 1 to 4"),
+            ],
+        )
+
+    def test_c19_what_is_not_followed_and_what_is_not_read(self) -> None:
+        skipped = {
+            "docs/skip.md": (
+                "# Not followed\n\n"
+                "[a](https://example.com/missing.md) [b](mailto:someone@example.com)"
+                " [c](//example.com/x.md)\n"
+                "<https://example.com/missing.md> `[d](missing-code.md)`"
+                " <!-- [e](missing-comment.md) -->\n\n"
+                "```text\n[f](missing-fenced.md)\n```\n\n"
+                "    [g](missing-indented.md)\n\n"
+                # Files the scan leaves out are still there to link to.
+                "[h](../CHANGELOG.md) [i](../website/src/content/guides/en/a.md)\n"
+            ),
+            # Release-please's changelog and site copy (its links are site routes, which the
+            # website's own link check follows in the built site).
+            "CHANGELOG.md": "# Changelog\n\n## 1.2.3\n\n[x](missing.md)\n",
+            "website/src/content/guides/en/a.md": "[x](/tools/rent)\n",
+        }
+        self.assertEqual(self.links(skipped), [])
+
+    def test_c19_every_kind_of_link_in_every_scanned_file(self) -> None:
+        changes = {
+            "llms.txt": "# Project\n\n- [UAT](docs/uat.md)\n- [Gone](docs/gone.md)\n",
+            "docs/release-readiness.md": "# Dated\n\n[x](missing.md)\n",
+            # Research notes are left out of the other scans, but their links are repository
+            # paths.
+            ".planning/research/notes.md": "# Notes\n\n[x](missing.md)\n",
+            "docs/kinds.md": (
+                "# Kinds\n\n"
+                "![image](missing.png)\n"
+                '<img src="missing.svg" srcset="missing-2x.svg 2x" alt="">'
+                ' <a href="uat.md#nope">x</a>\n'
+                "[ref][r]\n\n"
+                "[r]: missing-ref.md\n"
+                # Nothing else follows a link `make docs` writes, so generated spans are read.
+                "<!-- docs:x from y; generated by make docs, do not edit -->"
+                "[gen](missing-gen.md)<!-- /docs:x -->\n"
+            ),
+        }
+        nowhere = "but no tracked file or directory is at"
+        self.assertEqual(
+            self.links(changes),
+            [
+                (
+                    ".planning/research/notes.md",
+                    3,
+                    f"links to missing.md, {nowhere} .planning/research/missing.md"
+                    " (did you mean notes.md, which is .planning/research/notes.md?)",
+                ),
+                ("docs/kinds.md", 3, f"links to missing.png, {nowhere} docs/missing.png"),
+                ("docs/kinds.md", 4, f"links to missing-2x.svg, {nowhere} docs/missing-2x.svg"),
+                ("docs/kinds.md", 4, f"links to missing.svg, {nowhere} docs/missing.svg"),
+                (
+                    "docs/kinds.md",
+                    4,
+                    "links to uat.md#nope, but docs/uat.md has no heading or anchor #nope",
+                ),
+                ("docs/kinds.md", 7, f"links to missing-ref.md, {nowhere} docs/missing-ref.md"),
+                ("docs/kinds.md", 8, f"links to missing-gen.md, {nowhere} docs/missing-gen.md"),
+                ("docs/release-readiness.md", 3, f"links to missing.md, {nowhere} docs/missing.md"),
+                ("llms.txt", 4, f"links to docs/gone.md, {nowhere} docs/gone.md"),
+            ],
+        )
+        # From a file at the root, the suggestion is the path itself, so it says no "which is".
+        typo = {"llms.txt": "# Project\n\n- [UAT](docs/uta.md)\n"}
+        self.assertEqual(
+            self.links(typo),
+            [
+                (
+                    "llms.txt",
+                    3,
+                    f"links to docs/uta.md, {nowhere} docs/uta.md (did you mean docs/uat.md?)",
+                )
+            ],
+        )
+
+    def test_c19_a_markdown_file_it_cannot_read(self) -> None:
+        latin = {"website/src/content/latin.md": b"# caf\xe9\n"}  # tracked, but not scanned
+        # A path is enough without an anchor; with one, the file is read, and must be UTF-8.
+        path_only = {"docs/links.md": "# Links\n\n[a](../website/src/content/latin.md)\n"}
+        self.assertEqual(self.links(path_only, on_disk=latin, tracked_too=tuple(latin)), [])
+        anchored = {"docs/links.md": "# Links\n\n[a](../website/src/content/latin.md#cafe)\n"}
+        with self.assertRaisesRegex(SourceShapeError, "content/latin.md: is not UTF-8"):
+            self.links(anchored, on_disk=latin, tracked_too=tuple(latin))
+        # A scanned file is read whatever it links to.
+        scanned = {"docs/latin.md": b"# caf\xe9\n"}
+        with self.assertRaisesRegex(SourceShapeError, "docs/latin.md: is not UTF-8"):
+            self.links({}, on_disk=scanned, tracked_too=tuple(scanned))
 
 
 if __name__ == "__main__":

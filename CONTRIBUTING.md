@@ -57,7 +57,8 @@ CI runs the same targets, so a green `make` means a green pull request.
   and licence. Copyleft code (GPL, LGPL, AGPL, MPL) needs the
   owner's agreement before it ships to users.
 - **Documentation**: a fact shown in several places is generated: change its
-  source and run `make docs` (`make docs-check` fails when a copy drifts).
+  source and run `make docs` (`make docs-check` fails when a copy drifts, and
+  when a relative link or `#anchor` between the docs lands nowhere).
 
 Coding agents start at [`AGENTS.md`](AGENTS.md); every command is listed in
 [`docs/agents/commands.md`](docs/agents/commands.md).

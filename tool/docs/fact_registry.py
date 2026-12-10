@@ -3,7 +3,8 @@
 FACTS are generated: each sits between markers (tool/docs/fact_markers.py) in every file of its
 `targets`, and `make docs` rewrites its body from its source. CHECKS compare copies that cannot
 hold a marker (a code block, prose phrased differently each time, a workflow pin, a file
-another tool owns) with their source, and name the place to fix by hand.
+another tool owns) with their source, and name the place to fix by hand. C19 also follows each
+relative link in the docs to its file and anchor (tool/docs/markdown_links.py reads them).
 
 To repeat a fact in a new place, add the file to its `targets` and put an empty pair of markers
 there; to add a fact or a check, add it below (and a parser to fact_sources.py for a new
@@ -12,12 +13,16 @@ source), with tests in test_fact_registry.py.
 
 from __future__ import annotations
 
+import difflib
+import posixpath
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
+from urllib.parse import unquote
 
 import fact_markers
+import markdown_links
 from fact_sources import (
     APP_PUBSPEC,
     CI,
@@ -76,7 +81,8 @@ Tracked = Sequence[str]
 
 @dataclass(frozen=True)
 class Problem:
-    """A copy that disagrees with its source: where to fix it, and how."""
+    """A copy that disagrees with its source, or a link that lands nowhere: where to fix it,
+    and how."""
 
     path: str
     line: int
@@ -1709,6 +1715,191 @@ def check_zizmor_pin(repo: Repo, tracked: Tracked) -> list[Problem]:
     return problems
 
 
+# ── C19: relative links ────────────────────────────────────────────────────────────────────
+
+# A target with a scheme (https:, mailto:) or a host (//host/…) is not a path in the repository.
+_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
+# GitHub's line anchors, on a file it shows as source: #L10, #L10-L20, #L10C2-L12C5.
+_LINE_ANCHOR = re.compile(r"L(\d+)(?:C\d+)?(?:-L(\d+)(?:C\d+)?)?")
+# Where GitHub looks for the README it shows under a directory's listing, in order (for the root,
+# .github/ and docs/ too: docs.github.com, "About the repository README file").
+_ROOT_READMES = (".github/", "", "docs/")
+
+
+def _is_markdown(path: str) -> bool:
+    """A file whose headings have anchors: Markdown, which GitHub renders. llms.txt is not one:
+    C19 reads its links, as it is written in Markdown, but GitHub shows a .txt file as source,
+    whose only anchors are lines."""
+    return path.endswith(".md")
+
+
+def _did_you_mean(name: str, names: Sequence[str], prefix: str = "") -> str:
+    """ " (did you mean X?)" with the closest of `names`, a match but for case first."""
+    same = [other for other in names if other.lower() == name.lower()]
+    close = same or difflib.get_close_matches(name, names, n=1)
+    return f" (did you mean {prefix}{close[0]}?)" if close else ""
+
+
+class _Links:
+    """What a relative link lands on: a path resolved against the tracked files, and the
+    directories they are in, never against the disk, where build output, `.venv` and other
+    files that are not on GitHub would pass. Each Markdown file is parsed once."""
+
+    def __init__(self, repo: Repo, tracked: Tracked) -> None:
+        self.repo = repo
+        self.files = set(tracked)
+        self.directories = {""}
+        for path in tracked:
+            parts = path.split("/")
+            self.directories.update("/".join(parts[:end]) for end in range(1, len(parts)))
+        self._documents: dict[str, markdown_links.Document] = {}
+
+    def document(self, path: str) -> markdown_links.Document:
+        if path not in self._documents:
+            self._documents[path] = markdown_links.parse(self.repo.text(path))
+        return self._documents[path]
+
+    def problem(self, path: str, link: markdown_links.Link) -> str | None:
+        """What is wrong with `link` in the file `path`, or None when it lands."""
+        target = link.target
+        if not target or _SCHEME.match(target) or target.startswith("//"):
+            return None
+        address, _, fragment = target.partition("#")
+        address, _, query = address.partition("?")
+        landed, directory = path, False
+        if address:
+            address = unquote(address)
+            # A root-relative path starts at the repository's root, as on GitHub.
+            base = "" if address.startswith("/") else posixpath.dirname(path)
+            landed = posixpath.normpath(posixpath.join(base, address.lstrip("/")))
+            landed = "" if landed == "." else landed
+            if landed == ".." or landed.startswith("../"):
+                return f"links to {link.written}, which is outside the repository"
+            directory = landed in self.directories
+            if not directory and landed not in self.files:
+                return (
+                    f"links to {link.written}, but no tracked file or directory is at"
+                    f" {landed or '.'}{self._nearest(path, landed, address.startswith('/'))}"
+                )
+            if address.endswith("/") and not directory:
+                return f"links to {link.written}, but {landed} is a file, not a directory"
+        if not fragment:
+            return None
+        if directory:
+            readme = self._readme(landed)
+            if readme is None:
+                return (
+                    f"links to {link.written}, but {landed or 'the root'}/ has no README.md,"
+                    " whose headings GitHub shows under the directory's files"
+                )
+            landed = readme
+        return self._fragment(
+            link.written, landed, unquote(fragment), "plain=1" in query.split("&")
+        )
+
+    def _fragment(self, written: str, landed: str, fragment: str, source: bool) -> str | None:
+        """The fragment's problem: a heading or anchor in a Markdown file GitHub renders (or
+        #top, where a browser scrolls to the top), else a line of a file it shows as source
+        (any other file, or Markdown with ?plain=1)."""
+        lines = _LINE_ANCHOR.fullmatch(fragment)
+        if not self.repo.exists(landed):
+            return None  # tracked but deleted in the working tree: nothing to read yet
+        if _is_markdown(landed) and not source:
+            anchors = self.document(landed).anchors
+            if fragment == "top" or fragment in anchors:
+                return None
+            hint = (
+                " (a line anchor needs ?plain=1, which shows the file as source)"
+                if lines
+                else _did_you_mean(fragment, sorted(anchors), "#")
+            )
+            return f"links to {written}, but {landed} has no heading or anchor #{fragment}{hint}"
+        if not lines:
+            return (
+                f"links to {written}, but GitHub shows {landed} as source, whose only anchors are"
+                " lines (#L10, #L10-L20)"
+            )
+        try:
+            text = self.repo.text(landed)
+        except SourceShapeError:
+            return f"links to {written}, but {landed} is not text, so it has no lines"
+        count = text.count("\n") + (1 if text and not text.endswith("\n") else 0)
+        first, last = int(lines[1]), int(lines[2] or lines[1])
+        if first >= 1 and max(first, last) <= count:
+            return None
+        if not count:
+            return f"links to {written}, but {landed} is empty, so it has no lines"
+        return f"links to {written}, but {landed} has lines 1 to {count}"
+
+    def _readme(self, directory: str) -> str | None:
+        """The README.md GitHub shows under a directory's files, if it has one."""
+        places = _ROOT_READMES if not directory else (f"{directory}/",)
+        for place in places:
+            for path in sorted(self.files):
+                if path.startswith(place) and path[len(place) :].lower() == "readme.md":
+                    return path
+        return None
+
+    def _nearest(self, path: str, landed: str, root_relative: bool) -> str:
+        """ " (did you mean X?)" with a tracked path of the same name, else a close one, written
+        as a link from the file `path` (from the root when the link was), and where it is."""
+        name = posixpath.basename(landed)
+        # A name with a suffix (uat.md) was a file: a directory named like it is no answer.
+        has_suffix = bool(posixpath.splitext(name)[1])
+        paths = sorted(self.files if has_suffix else (self.files | self.directories) - {""})
+        same = [other for other in paths if posixpath.basename(other) == name]
+        close = difflib.get_close_matches(landed, same or paths, n=1, cutoff=0 if same else 0.8)
+        if not close:
+            return ""
+        if root_relative:
+            return f" (did you mean /{close[0]}?)"
+        written = posixpath.relpath(close[0], posixpath.dirname(path) or ".")
+        where = "" if written == close[0] else f", which is {close[0]}"
+        return f" (did you mean {written}{where}?)"
+
+
+# C19 reads the research notes too: their links are paths in the repository, like any doc's. Site
+# copy links to site routes, which website/scripts/check-links.ts follows in the built site, and
+# release-please writes the changelog.
+_LINKS_UNSCANNED = ("website/src/content/**", "CHANGELOG.md")
+
+
+def _linking_markdown(tracked: Tracked) -> list[str]:
+    """The tracked files whose links C19 follows: scanned_markdown() and the research notes."""
+    return [
+        path
+        for path in tracked
+        if (path.endswith(".md") or path == LLMS)
+        and not any(glob_match(path, p) for p in _LINKS_UNSCANNED)
+    ]
+
+
+def check_relative_links(repo: Repo, tracked: Tracked) -> list[Problem]:
+    """C19: every relative link the docs hold lands. A path (relative to the file, or to the
+    repository's root when it starts with /, percent-encoding read) names a tracked file or
+    directory; an #anchor on a Markdown file is a heading or HTML anchor GitHub renders in it,
+    compared exactly, as markdownlint's MD051 compares a file's links to itself (GitHub's
+    anchors are lower case; an upper-case fragment lands only where a script forgives it); on a
+    directory, an anchor of the README GitHub shows under it; on any other file, a line GitHub
+    numbers. Links with a scheme or a host are not followed. Generated spans are read too: no
+    other check follows a link that `make docs` writes.
+
+    MD051 reads a few headings otherwise than GitHub (a superscript, a fraction or a circled
+    digit, a circled letter, a character reference or an autolink in the heading: see
+    markdown_links), so no `#slug` link in the same file to such a heading passes both
+    `make lint` and this check; link to an explicit `<a id="…"></a>` on the heading instead."""
+    links = _Links(repo, tracked)
+    problems = []
+    for path in _linking_markdown(tracked):
+        if not repo.exists(path):
+            continue
+        for link in links.document(path).links:
+            why = links.problem(path, link)
+            if why:
+                problems.append(Problem(path, link.line, why))
+    return problems
+
+
 _MARKDOWN = "**/*.md"
 _WORKFLOWS = ".github/workflows/*.yml"
 
@@ -1884,6 +2075,18 @@ CHECKS: tuple[Check, ...] = (
         "the zizmor the Security workflow's zizmor-action runs is the one tool/requirements-lint.txt"
         " installs for make lint, and tool/requirements-lint.in pins the same",
         check_zizmor_pin,
+    ),
+    # A link may name any tracked file, but the pre-commit hook runs docs-check only when a
+    # staged path is one a fact or check reads (sync_facts.relevant), and lefthook passes it no
+    # deleted path: a commit that only deletes files (Markdown too) or renames files nothing
+    # reads (an image, say) skips the hook, and the links it breaks fail in CI.
+    Check(
+        "C19",
+        "relative-links",
+        (_MARKDOWN, LLMS),
+        "every relative link and image in the docs, and href, src and srcset in their HTML, names a"
+        " tracked file or directory, and its #anchor a heading or anchor GitHub renders there",
+        check_relative_links,
     ),
 )
 

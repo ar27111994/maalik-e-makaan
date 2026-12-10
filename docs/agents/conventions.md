@@ -285,6 +285,18 @@ the test counts, the website's checks) sits between markers that name its source
   which release-please writes, the ranges of decisions and proposals, and the counts of golden
   variants, TLA+ models and pgTAP tests (in the deck's slides too).
   `python3 tool/docs/sync_facts.py --list` lists them all.
+- Every relative link is checked too (C19, `tool/docs/markdown_links.py`), in the Markdown
+  (the research notes included) and `llms.txt`: its path names a tracked file or directory
+  (from the file, or from the root when it starts with `/`), and its `#anchor` a heading or
+  `<a id>` GitHub renders in the target, compared exactly: the heading `## Generated files`
+  gives `#generated-files`. Renaming a heading or moving a file means fixing the links to it,
+  which `make docs-check` lists. An anchor on a directory is looked up in its `README.md`; on
+  any other file (`llms.txt` too, which GitHub shows as source) only a line anchor (`#L10`,
+  `#L10-L20`) lands. Links with a scheme are not followed, and the website's pages and the
+  changelog are left out (the website has its own link check, `npm run test:links`).
+  markdownlint's MD051 makes a few anchors otherwise than GitHub, for a heading with a
+  superscript, a fraction, a circled character, a character reference or an autolink in it:
+  link to such a heading from its own file through an explicit `<a id="…"></a>` on it.
 
 A broken marker is reported with its rule (M1 to M16, listed in `tool/docs/fact_markers.py`)
 and what to change; a source whose shape changed is reported with the parser to update.
