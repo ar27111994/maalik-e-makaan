@@ -14,10 +14,33 @@
 // use another binary. The generic CHROME_PATH is deliberately not read: some
 // machines set it to a system Google Chrome that is not the pinned build.
 const { readdirSync, statSync } = require("node:fs");
+const { createRequire } = require("node:module");
 const { join, relative } = require("node:path");
 const { chromium } = require("@playwright/test");
 
 const port = 4323;
+
+// Chrome's spare renderer is turned off, or Lighthouse stops now and then with NO_NAVSTART. Every
+// page sends Cross-Origin-Opener-Policy: same-origin, so the page Lighthouse opens from
+// about:blank commits in another renderer process, and Chrome usually hands it the spare one it
+// started before Lighthouse began tracing. That process sometimes turns tracing on after the
+// page has begun loading, and the trace then lacks the page's navigationStart. About one try in
+// ten lost that race on Chromium 159; Lighthouse CI tries a run three times, so a job failed
+// when all three did. A renderer started for the page traces from its start. Chrome reads only
+// the last --disable-features, and chrome-launcher passes its own list before ours, so this is
+// that list with the spare renderer added: the chrome-launcher that Lighthouse CI's Lighthouse
+// starts Chrome with (tests/e2e/http.spec.ts checks the flags).
+const DISABLE_FEATURES = "--disable-features=";
+const fromLhci = createRequire(require.resolve("@lhci/cli/package.json"));
+const fromLighthouse = createRequire(fromLhci.resolve("lighthouse/package.json"));
+/** @type {string[]} */
+const launcherFlags = fromLighthouse("chrome-launcher").Launcher.defaultFlags();
+const disabledFeatures = [
+  ...launcherFlags
+    .filter((flag) => flag.startsWith(DISABLE_FEATURES))
+    .flatMap((flag) => flag.slice(DISABLE_FEATURES.length).split(",")),
+  "SpareRendererForSitePerProcess",
+];
 const dist = join(__dirname, "dist");
 const NOT_FOUND = ["/404.html", "/ur/404/"];
 // A search engine's ownership file at the root (public/) is not a page: the same rule as
@@ -70,7 +93,7 @@ module.exports = {
       settings: {
         onlyCategories: ["performance", "accessibility", "best-practices", "seo"],
         // --no-sandbox: Chromium will not start as root (CI containers) without it.
-        chromeFlags: "--headless=new --no-sandbox",
+        chromeFlags: `--headless=new --no-sandbox ${DISABLE_FEATURES}${disabledFeatures.join(",")}`,
       },
     },
     assert: {

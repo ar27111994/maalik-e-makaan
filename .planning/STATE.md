@@ -7,8 +7,30 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 
 # Project State: Maalik-e-Makaan
 
-## Current Position (2026-12-09)
+## Current Position (2026-12-10)
 
+- **Lighthouse's NO_NAVSTART was a race in Chrome; Lighthouse's Chrome now runs without the
+  process that lost it.** The website job failed on 22 November and again on `main` at 40aedd2
+  on 9 December, both times with NO_NAVSTART at run 3 of `/guides/rental-income-tax/`. Neither
+  the page nor the position mattered. Every page sends `Cross-Origin-Opener-Policy: same-origin`,
+  so the page Lighthouse opens from about:blank commits in another renderer process, and Chrome
+  usually hands it the spare renderer it started before Lighthouse began tracing; that process
+  sometimes turns tracing on after the page has begun loading, and the trace then lacks the
+  page's `navigationStart`. Lighthouse CI tries a run three times and keeps quiet about a try
+  that a later one makes up for, which shows in the job log as a run about 7 s slower. Counted
+  that way, the race was lost on 5.2% of tries in 108 website jobs from 15 to 20 November
+  (Chromium 156) and 10.1% in 84 jobs from 23 November to 9 December (Chromium 159; 177 runs
+  needed a second try, 22 a third, and one failed). Locally (Chromium 158) the Lighthouse CLI
+  lost it in 8 of 59 runs with the spare renderer and 0 of 60 without. `website/lighthouserc.cjs`
+  adds `SpareRendererForSitePerProcess` to chrome-launcher's own `--disable-features` list:
+  Chrome reads only the last `--disable-features` (on the real Chromium 158 binary, the spare
+  renderer comes back when chrome-launcher's list follows ours), and chrome-launcher passes its
+  list before ours. `tests/e2e/http.spec.ts` checks that the flags hold one list with both. The
+  upstream report is GoogleChrome/lighthouse#15382, closed on 9 December 2026: Lighthouse's
+  maintainer could not reproduce it and said it belongs to Chromium, where no bug is filed yet
+  (checked 10 December 2026). Dropping COOP for the local server, or opening Lighthouse from a
+  page of the site, also removed it in local tests, but either would measure something other
+  than a visitor's first page load.
 - **AWS Activate's credits were applied by 9 December 2026**, reported by the owner that day with
   a screenshot of the AWS account's Billing, Credits page: $25,000 in all, $24,868.12 left after
   $131.88 used. NVIDIA Inception's $15,000 runs to 30 November 2028 and MongoDB for Startups'
@@ -251,8 +273,8 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   (`runUntilSuccess` in `@lhci/cli` 0.16.1), so all three tries at run 3 failed. The push run
   45024553712 of the same commit passed all 24 Lighthouse runs, and re-running the failed job
   passed. #112 changed only a comment in the website (`website/src/lib/release.ts`, read at build
-  time), so it is taken as a fault of the trace, not of the page. If NO_NAVSTART comes back, it
-  becomes a CI follow-up (Follow-ups, Open).
+  time), so it is taken as a fault of the trace, not of the page. It came back on 9 December, and
+  its cause was found and removed (Current Position, the Lighthouse NO_NAVSTART entry).
 - Release 1.4.2 was published on 22 November 2026 at 05:46 UTC (tag `v1.4.2`, commit 9807197 on
   `main`; the Release run 44990804084, two attempts, 05:45 to 06:07 UTC). The agent merged the
   release pull request (#99) at 05:45 UTC on the owner's standing word, 13 minutes after #70.

@@ -134,6 +134,31 @@ test("an ownership file is not a page: not in the suite's page list, nor in Ligh
   expect(lighthouse.verificationFile.flags).toBe(VERIFICATION_FILE.flags);
 });
 
+test("Lighthouse's Chrome has no spare renderer and keeps chrome-launcher's disabled features", () => {
+  const lighthouse = createRequire(import.meta.url)("../../lighthouserc.cjs") as {
+    ci: { collect: { settings: { chromeFlags: string } } };
+  };
+  const disable = "--disable-features=";
+  const features = (flags: string[]) =>
+    flags.filter((flag) => flag.startsWith(disable)).map((flag) => flag.slice(disable.length));
+  // Chrome reads only the last --disable-features, and chrome-launcher passes its own list
+  // first, so Lighthouse's must be one list holding chrome-launcher's as well as the spare
+  // renderer, which would otherwise lose a page's navigationStart now and then (NO_NAVSTART).
+  const ours = features(lighthouse.ci.collect.settings.chromeFlags.split(" "));
+  expect(ours).toHaveLength(1);
+  const disabled = (ours[0] ?? "").split(",");
+  expect(disabled).toContain("SpareRendererForSitePerProcess");
+  // The chrome-launcher that starts Chrome: Lighthouse CI's Lighthouse's.
+  const fromLhci = createRequire(createRequire(import.meta.url).resolve("@lhci/cli/package.json"));
+  const fromLighthouse = createRequire(fromLhci.resolve("lighthouse/package.json"));
+  const launcher = fromLighthouse("chrome-launcher") as {
+    Launcher: { defaultFlags(): string[] };
+  };
+  const theirs = features(launcher.Launcher.defaultFlags()).flatMap((list) => list.split(","));
+  expect(theirs.length).toBeGreaterThan(0);
+  expect(disabled).toEqual(expect.arrayContaining(theirs));
+});
+
 test("each earlier address redirects permanently to the same page on the origin", async ({
   baseURL,
 }) => {
