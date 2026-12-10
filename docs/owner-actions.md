@@ -18,8 +18,9 @@ actions](release-readiness.md#owner-actions) keeps the history.
   pilot](#start-recruiting-the-pilot-from-late-november). Two take two minutes each: [read two times
   on the Secrets page](#read-two-times-on-the-secrets-page-two-minutes) and [delete a
   branch](#delete-the-branch-claudepublish-dry-run-two-minutes).
-- **By 15 December:** [the .tech fund: enter round one or skip
-  it](#the-tech-no-excuses-fund-round-one-closes-15-december-2026).
+- **By 12 December:** [the .tech fund: tell the agent whether you enter round
+  one](#the-tech-no-excuses-fund-round-one-closes-15-december-2026); if you enter, you submit by
+  14 December.
 - **By 30 December:** [decide whether anyone pays before March
   2027](#decide-whether-anyone-pays-before-march-2027).
 - **Before launch, 28 February 2027:** [the lawyer's
@@ -161,18 +162,27 @@ delete was refused ([details](../.planning/STATE.md#current-position-2026-12-10)
 
 **Done when:** the branch is gone from that page. **Then tell the agent:** "deleted".
 
-## By 15 December 2026
+## By 12 December 2026
 
 ### The .tech No Excuses Fund (round one closes 15 December 2026)
 
 **Why:** .tech Domains (the registry Radix) reportedly gives equity-free grants of $10,000,
-$50,000 or $100,000 to working products, and you have claimed a free .tech domain. The agent could
-not read the official rules, because their site turns automated readers away. The amounts, the
-closing date and the terms below come from search excerpts and write-ups; check them in the rules:
+$50,000 or $100,000 to working products, up to $1 million over three rounds. Only round one has
+dates: it closes on 15 December 2026, possibly at 04:59 UTC (09:59 on 15 December in Pakistan, so
+treat Monday 14 December as the last day), and every applicant hears on 15 January 2027. You have
+registered for round one (you have still to submit) and claimed `mmakaan.tech` ([recently
+done](#recently-done)). The agent could not read the official rules, because their site turns
+automated readers away. The amounts, the dates and the terms below come from search excerpts and
+write-ups; check them in the rules:
 
-- The product's main website must run on the .tech domain; a redirect or a landing page does not
-  count. A winner keeps it there for 24 months after payment, and moving within 12 months can mean
-  repaying at least half.
+- What is judged is the submission, not the registration: a working build, running on the .tech
+  domain with the product's main website there by the time you submit. A redirect or a landing
+  page does not count. `mmakaan.tech` does not reach the product yet: neither Vercel project, the
+  website's or the web app's, has it (checked 10 December); step 3 adds it.
+- A winner keeps the website on .tech for 24 months after payment, and moving within 12 months can
+  mean repaying at least half. The free registration runs to 8 December 2027, so 24 months means
+  renewing it at least once, at a price the public record does not show (your domain account
+  does).
 - Every applicant, not only winners, reportedly gives Radix a three-year licence to use the
   project's name, logo and public material.
 - Pakistan is on neither reported list of excluded countries; the clause for companies was not
@@ -186,17 +196,27 @@ website off the domain of the work e-mail, `hello@mmakaan.app`, which Apple want
 would leave the website where it is, but would still change D-20's `app.mmakaan.app` and repeat
 the November move's steps for Auth's addresses, the Edge Functions' allowed origins and the
 Android App Links ([moving again](operations.md#moving-again)). Proposed: skip round one, and look
-again at a later round after the pilot, once Radix has said in writing whether the web app alone
-on .tech would count.
+again at a later round after the pilot, when the judges can be shown landlords using the app and
+Radix has said in writing whether the web app alone on .tech would count.
 
 1. Read the official rules at <https://noexcuses.get.tech/>: the closing date and its time zone,
    the amounts, the countries and the clause for companies, what counts as the main website, what
    moving it away costs after the first 12 months, the licence, and how and when a grant is paid.
-2. Check whether claiming the free domain started an application or accepted any terms.
+2. Read the terms you accepted when you registered for round one, and check whether registering
+   already counts as applying (and so already grants the licence above).
+3. To enter, tell the agent by Saturday 12 December, and say what moves: the website and the web
+   app (the rules reportedly want the working product and its main website on .tech), or only one
+   of them if the rules say that is enough. The move is shared, as it was in November
+   ([moving again](operations.md#moving-again)): in the account where you claimed the domain, you
+   point `mmakaan.tech` at Vercel with the records the agent gives you, and you make the Supabase
+   Auth, secret and Search Console changes the agent asks for, in order. The agent makes the pull
+   request and the release between them.
+4. Once the agent tells you the product answers on `mmakaan.tech`, submit the entry at
+   <https://noexcuses.get.tech/> by 14 December.
 
-**Done when:** you have chosen and, if you enter, applied by the closing date. **Then tell the
-agent:** enter or skip; whether the domain claim accepted any terms; and which registrar holds the
-domain, its renewal date and price, and whether it is registered to AR LABS or to you.
+**Done when:** you have told the agent enter or skip by 12 December and, if you enter, submitted by
+14 December. **Then tell the agent:** the date you submitted (or "skipped"), and the renewal price
+your domain account shows for `mmakaan.tech`.
 
 ## By 30 December 2026
 
@@ -419,14 +439,10 @@ the public security score, counts items 2 to 4
    them from the app and tells you which two addresses to delete in Auth
    ([details](operations.md#moving-the-addresses-the-order-2026-11), after step 13).
 5. **What the AWS credits pay for.** AR LABS's AWS account holds $25,000 of credits ([recently
-   done](#recently-done)). Nothing in the project runs on AWS yet, but other work of yours does
-   (you, 10 December 2026), and it almost certainly used the first $131.88 (Billing, Bills, by
-   service, will confirm it). AWS spends the credit that expires soonest first, on whatever the
-   account runs, so that work and the project draw on the same credits.
-   - **Whose work it is.** AWS Activate's terms say the credits "are for your use only, and cannot
-     be passed on to any end customers". **Tell the agent**, outside the repository, whether that
-     work is AR LABS's own; anything that follows is settled with you there, and this page records
-     only that it is done.
+   done](#recently-done)). Nothing in the project runs on AWS yet; other AR LABS work does, and it
+   almost certainly used the first $131.88 (Billing, Bills, by service, will confirm it). AWS
+   spends the credit that expires soonest first, on whatever the account runs, so that work and
+   the project draw on the same credits.
    - **What the credits do not pay for**, billed in cash: AWS Marketplace (except third-party
      models on Amazon Bedrock), upfront fees for Savings Plans and Reserved Instances, the
      Enterprise support plans, Route 53 domains and taxes. Each credit lists the services it pays
@@ -656,6 +672,12 @@ DNS record, a Vercel project or an Auth setting.
 
 ## Recently done
 
+- 10 December 2026: you confirmed that the other work on AR LABS's AWS account is AR LABS's own,
+  as AWS Activate's terms require, and told the agent that you had already registered for round
+  one of [the .tech fund](#the-tech-no-excuses-fund-round-one-closes-15-december-2026) (still to
+  submit) and claimed `mmakaan.tech`, free, in AR LABS's name. The public registry record, read
+  that day, shows Namify Domains Inc as the registrar, the name registered on 8 December 2026 and
+  expiring on 8 December 2027, and the registrant redacted.
 - 9 December 2026: AWS Activate's credits applied to AR LABS's AWS account (your screenshot of
   Billing, Credits): $25,000 in all, of which $24,868.12 was left after $131.88 had been used.
   NVIDIA Inception's $15,000 runs to 30 November 2028 and MongoDB for Startups' $5,000 to
