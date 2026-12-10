@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { readOrigins } from "../../scripts/lib/origins.ts";
 import { headersFor, readVercelConfig, VERIFICATION_FILE } from "../../scripts/lib/vercel.ts";
@@ -132,6 +133,60 @@ test("an ownership file is not a page: not in the suite's page list, nor in Ligh
   // of the rule must be VERIFICATION_FILE's, with the path's leading slash after the ^.
   expect(lighthouse.verificationFile.source).toBe(`^\\/${VERIFICATION_FILE.source.slice(1)}`);
   expect(lighthouse.verificationFile.flags).toBe(VERIFICATION_FILE.flags);
+});
+
+test("Lighthouse opens each page from a plain-text file of its origin with the same policies", async ({
+  request,
+}) => {
+  // Lighthouse loads the blank page before it starts tracing, unless skipAboutBlank is set. A
+  // file of the audited origin with the same opener and embedder policies moves the process swap
+  // before the trace; about:blank, or a page with other policies, leaves it inside the trace,
+  // where it can cost the page's navigationStart (NO_NAVSTART, lighthouserc.cjs). A plain-text
+  // file runs none of the site's code in the process the page then loads in.
+  const policies = ["cross-origin-opener-policy", "cross-origin-embedder-policy"];
+  // Lighthouse keeps only the settings it knows and drops any other without a word, and Lighthouse
+  // CI hides a lost race behind its retries. So the settings are also resolved by the copy of
+  // Lighthouse that Lighthouse CI runs: a renamed blankPage, or skipAboutBlank on by default,
+  // fails here instead of bringing NO_NAVSTART back unnoticed.
+  const fromLhci = createRequire(createRequire(import.meta.url).resolve("@lhci/cli/package.json"));
+  const { resolveSettings } = (await import(
+    pathToFileURL(fromLhci.resolve("lighthouse/core/config/config-helpers.js")).href
+  )) as {
+    resolveSettings: (
+      json: object,
+      flags: object,
+    ) => { blankPage: string; skipAboutBlank: boolean };
+  };
+  for (const file of ["../../lighthouserc.cjs", "../../lighthouserc.ci.cjs"]) {
+    const lighthouse = createRequire(import.meta.url)(file) as {
+      ci: {
+        collect: { url: string[]; settings: { blankPage?: string; skipAboutBlank?: boolean } };
+      };
+    };
+    const { url, settings } = lighthouse.ci.collect;
+    expect(settings.blankPage, file).toBeDefined();
+    expect(settings.skipAboutBlank ?? false, file).toBe(false);
+    const resolved = resolveSettings({}, settings);
+    expect(resolved.blankPage, file).toBe(settings.blankPage);
+    expect(resolved.skipAboutBlank, file).toBe(false);
+    const blank = new URL(settings.blankPage ?? "about:blank");
+    const declared = headersFor(config, blank.pathname);
+    expect(declared["cross-origin-opener-policy"], file).toBe("same-origin");
+    expect(url.length, file).toBeGreaterThan(0);
+    for (const page of url) {
+      expect(new URL(page).origin, page).toBe(blank.origin);
+      const pageHeaders = headersFor(config, new URL(page).pathname);
+      for (const name of policies)
+        expect(pageHeaders[name], `${name} on ${page}`).toBe(declared[name]);
+    }
+    expect(url, file).not.toContain(blank.href);
+    const response = await request.get(blank.pathname, { maxRedirects: 0 });
+    expect(response.status(), file).toBe(200);
+    const served = response.headers();
+    expect(served["content-type"], file).toBe("text/plain; charset=utf-8");
+    for (const name of policies)
+      expect(served[name], `${name} on ${blank.pathname}`).toBe(declared[name]);
+  }
 });
 
 test("each earlier address redirects permanently to the same page on the origin", async ({

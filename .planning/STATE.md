@@ -9,6 +9,40 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 
 ## Current Position (2026-12-10)
 
+- **Lighthouse's NO_NAVSTART was a race in Chrome; Lighthouse now opens each page from the site's
+  own `robots.txt`, which moves the race out of the trace.** The website job failed on 22 November
+  and again on `main` at 40aedd2 on 9 December, both times with NO_NAVSTART at run 3 of
+  `/guides/rental-income-tax/`. Neither the page nor the position mattered. Every page sends
+  `Cross-Origin-Opener-Policy: same-origin`, so the page Lighthouse opened from about:blank
+  committed in another renderer process, and Chrome usually handed it the spare renderer it had
+  started before Lighthouse began tracing; that process sometimes turned tracing on after the page
+  had begun loading, and the trace then lacked the page's `navigationStart`. Lighthouse CI tries a
+  run up to three times and keeps quiet about a try that a later one makes up for, which shows in
+  the job log as a run about 7 s slower. Counted that way, the race was lost on 5.2% of tries in 108
+  website jobs from 15 to 20 November (Chromium 156) and 10.1% in 84 jobs from 23 November to 9
+  December (Chromium 159; 177 runs needed a second try, 22 a third, and one failed). Turning the
+  spare renderer off ended the failures but added a wait: the renderer then started for the page
+  during the trace sometimes never acknowledges the end of tracing, and Chrome holds
+  `Tracing.tracingComplete` for Perfetto's 5 s stop timeout (12 of 48 local runs, 3 to 9 of 24 in
+  each CI job). The timeout cannot be shortened from DevTools: Chromium 158 drops
+  `data_source_stop_timeout_ms` from a `perfettoConfig` before its tracing service sees it.
+  `website/lighthouserc.cjs` instead sets Lighthouse's `blankPage` to the site's `robots.txt`.
+  Lighthouse loads it before it starts tracing, and it sends the same header, so the process swap
+  happens before the trace, and the page is measured in a process that already holds the tab's page
+  when tracing starts, so it is traced from the trace's first event. Locally (Chromium 158), 72 runs
+  had no NO_NAVSTART and no wait, against 5 NO_NAVSTART in 48 runs from about:blank (Fisher p =
+  0.009); the scores (all 1.00), the median LCP (1052 to 1053 ms), the page's requests and their
+  connection reuse were the same in every arm. On CI (Chromium 159), the 48 runs of this pull
+  request's two website jobs took 10.2 to 10.7 s each, with no wait and no hidden retry. After the
+  blank page Lighthouse clears the origin's service workers, Cache Storage and file systems and the
+  browser's disk and memory cache, and `robots.txt` runs no script and stores nothing; Lighthouse's
+  own machine benchmark now runs in the page's process just before tracing, which added a fraction
+  of a millisecond of garbage collection to the page's load. `tests/e2e/http.spec.ts` checks that
+  the blank page is a plain-text file on every audited page's origin with the same opener and
+  embedder policies, and that the Lighthouse that Lighthouse CI runs keeps the setting and does not
+  skip it. The upstream report is GoogleChrome/lighthouse#15382, closed on 9 December 2026:
+  Lighthouse's maintainer could not reproduce it and said it belongs to Chromium, where no bug is
+  filed (checked 10 December 2026).
 - **The Edge Functions' npm dependencies are now checked for advisories; nothing checked them
   before.** `security.yml`'s comment said OSV-Scanner read `deno.lock` and the Android build's
   Gradle files, but OSV-Scanner 2.7.1 extracts neither (its Deno support is experimental and reads
@@ -268,8 +302,8 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   (`runUntilSuccess` in `@lhci/cli` 0.16.1), so all three tries at run 3 failed. The push run
   45024553712 of the same commit passed all 24 Lighthouse runs, and re-running the failed job
   passed. #112 changed only a comment in the website (`website/src/lib/release.ts`, read at build
-  time), so it is taken as a fault of the trace, not of the page. If NO_NAVSTART comes back, it
-  becomes a CI follow-up (Follow-ups, Open).
+  time), so it is taken as a fault of the trace, not of the page. It came back on 9 December, and
+  its cause was found and is now avoided (Current Position, the Lighthouse NO_NAVSTART entry).
 - Release 1.4.2 was published on 22 November 2026 at 05:46 UTC (tag `v1.4.2`, commit 9807197 on
   `main`; the Release run 44990804084, two attempts, 05:45 to 06:07 UTC). The agent merged the
   release pull request (#99) at 05:45 UTC on the owner's standing word, 13 minutes after #70.

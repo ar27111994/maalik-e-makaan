@@ -18,6 +18,26 @@ const { join, relative } = require("node:path");
 const { chromium } = require("@playwright/test");
 
 const port = 4323;
+
+// Lighthouse opens each page from robots.txt on the same server (blankPage, below), not from
+// about:blank, or it stops now and then with NO_NAVSTART. Every response sends
+// Cross-Origin-Opener-Policy: same-origin, so a page opened from about:blank commits in another
+// renderer process. Chrome usually hands it the spare renderer it started earlier, which sometimes
+// turns tracing on after the page has begun loading; the trace then lacks the page's
+// navigationStart. About one try in ten lost that race on Chromium 159, and Lighthouse CI tries a
+// run up to three times, so a job failed when all three tries lost. Lighthouse loads blankPage
+// before it starts tracing, so from a page of the same origin with the same policies the swap
+// happens before the trace. The page then loads in a process that already holds the tab's page when
+// tracing starts, so it is traced from the trace's first event. (Turning the spare renderer off
+// instead made Chrome hold the end of the trace for its 5 s stop timeout on one run in four.) After
+// the blank page, Lighthouse clears the origin's service workers, Cache Storage and file systems
+// and the browser's disk and memory cache; robots.txt runs no script, sets no cookie and stores
+// nothing. Lighthouse's own machine benchmark now runs in that process just before tracing: in
+// local runs it added a fraction of a millisecond of garbage collection to the page's load and
+// changed no score, LCP or request. tests/e2e/http.spec.ts checks that the blank page is a
+// plain-text file on every audited page's origin with the same opener and embedder policies, and
+// that the Lighthouse that Lighthouse CI runs keeps the setting and does not skip it.
+const blankPage = `http://127.0.0.1:${port}/robots.txt`;
 const dist = join(__dirname, "dist");
 const NOT_FOUND = ["/404.html", "/ur/404/"];
 // A search engine's ownership file at the root (public/) is not a page: the same rule as
@@ -71,6 +91,7 @@ module.exports = {
         onlyCategories: ["performance", "accessibility", "best-practices", "seo"],
         // --no-sandbox: Chromium will not start as root (CI containers) without it.
         chromeFlags: "--headless=new --no-sandbox",
+        blankPage,
       },
     },
     assert: {
