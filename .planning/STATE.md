@@ -31,6 +31,23 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   (checked 10 December 2026). Dropping COOP for the local server, or opening Lighthouse from a
   page of the site, also removed it in local tests, but either would measure something other
   than a visitor's first page load.
+- **The Edge Functions' npm dependencies are now checked for advisories; nothing checked them
+  before.** `security.yml`'s comment said OSV-Scanner read `deno.lock` and the Android build's
+  Gradle files, but OSV-Scanner 2.7.1 extracts neither (its Deno support is experimental and reads
+  no lockfile; the Android build has no Gradle lockfile). A new job, "Vulnerable Edge Function
+  dependencies", runs `make audit-functions`, which is `deno audit` in `supabase/functions`: it
+  sends the npm packages in `deno.lock`, transitive ones included, to the npm registry's bulk
+  advisory endpoint (GitHub's advisory database), and fails on any advisory or an unreachable
+  registry. On 10 December 2026 it found none (Deno 2.9.9; a fixture lock with an old `lodash`
+  and `css-what` 7.0.0 failed with 7 advisories). `--ignore` takes CVE identifiers and the
+  endpoint returns none, so it cannot suppress a finding (checked with both kinds of identifier);
+  a finding is fixed by updating the package. Deno 2.9.6, the version CI pins, ignores
+  `DENO_CERT`, so behind this container's TLS-re-signing proxy the check needs 2.9.7 or later; CI
+  reaches the registry directly. Still unscanned: the jsr packages (no advisory database) and the
+  Android libraries the Flutter plugins bring (`docs/agents/quality-bar.md`, Still to reach).
+  Neither vulnerability check is required on `main`, and the required "Outdated Edge Function
+  dependencies" is skipped on every pull request; `docs/owner-actions.md`, GitHub protection
+  settings, item 5, proposes the change.
 - **AWS Activate's credits were applied by 9 December 2026**, reported by the owner that day with
   a screenshot of the AWS account's Billing, Credits page: $25,000 in all, $24,868.12 left after
   $131.88 used. NVIDIA Inception's $15,000 runs to 30 November 2028 and MongoDB for Startups'

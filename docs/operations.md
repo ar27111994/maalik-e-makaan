@@ -1586,6 +1586,22 @@ reason, agreed in review (`docs/agents/conventions.md`, Workflows and actions). 
 added in zizmor 1.30.0 left three notes on `main` (the calls of `deploy.yml`, now written with `$/`)
 without failing a pull request.
 
+OSV-Scanner reads no `deno.lock`, so the "Vulnerable Edge Function dependencies" job runs
+`make audit-functions`: `deno audit` sends the npm packages in `supabase/functions/deno.lock`,
+transitive ones included, to the npm registry's bulk advisory endpoint, which serves GitHub's
+advisory database. Its findings are in the job's log, not in code scanning. Any advisory fails it,
+and so does a registry it cannot reach, so, as with zizmor's online audits, a new advisory turns
+it red on every pull request whose checks run after it is published, with no change in any of
+them; one that passed earlier stays green. Fix it by updating the package, or the dependency that
+brings it, in `supabase/functions/deno.json`, every function's own `deno.json` (which
+`tests/deps_consistency.test.ts` keeps equal to the root's) and `deno.lock`. Nothing waives an
+advisory: `deno audit --ignore` takes CVE identifiers and the endpoint returns none, and
+`--ignore-unfixable` hides advisories from the report without changing the exit code. An advisory
+with no fixed release therefore keeps the job red until the maintainers ship one or the
+dependency is replaced; record it under Follow-ups in `.planning/STATE.md` with the advisory's
+address. Neither this job nor "Vulnerable dependencies (OSV)" is a required check ([owner
+actions](owner-actions.md#github-protection-settings), item 5).
+
 **After the change to `$/` merges.** `$/` first runs on GitHub after the merge, and two runs show
 whether GitHub accepts it:
 

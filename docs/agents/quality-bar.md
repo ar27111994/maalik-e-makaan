@@ -118,7 +118,7 @@ lifecycle. Each check is a `make` target first, so it runs the same way locally.
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Quality, validation | `ci.yml`: repository hygiene (formatting, lint, tooling tests, generated files, commit messages), Dart per package, website, web, Android and iOS builds, Edge Functions, database, Supabase stack, UAT, formal models; `pr-title.yml`                                                                                                                         |
 | Coverage            | the coverage gates inside the `ci.yml` jobs ([`tool/coverage/check.py`](../../tool/coverage/check.py))                                                                                                                                                                                                                                                         |
-| Security            | `security.yml`: CodeQL, secret scanning, vulnerable dependencies (OSV), dependency review, workflow security (zizmor, pinned, failing on any finding without an inline ignore, and offline in `make lint`), outdated Edge Function dependencies; `scorecard.yml` (OpenSSF Scorecard)                                                                           |
+| Security            | `security.yml`: CodeQL, secret scanning, vulnerable dependencies (OSV, and `deno audit` for the Edge Functions), dependency review, workflow security (zizmor, pinned, failing on any finding without an inline ignore, and offline in `make lint`), outdated Edge Function dependencies; `scorecard.yml` (OpenSSF Scorecard)                                  |
 | Maintenance         | Dependabot ([`.github/dependabot.yml`](../../.github/dependabot.yml)) for GitHub Actions, npm, pub, Gradle and pip                                                                                                                                                                                                                                             |
 | Release lifecycle   | `release.yml` (release-please, the signed Android app, the web app and an unsigned iOS app, each build's signed provenance, made and attached by publish jobs running no build tool, kept so by `tool/github/check_release_provenance.py` within the limits `docs/operations.md` names, deploy), `deploy.yml`, `site-refresh.yml`, `roadmap.yml`, `backup.yml` |
 
@@ -126,6 +126,10 @@ lifecycle. Each check is a `make` target first, so it runs the same way locally.
 
 - A smoke test after each deploy.
 - Lighthouse over every page.
+- A vulnerability scan of the Android build's Gradle dependencies: OSV-Scanner reads a Gradle
+  lockfile, and the build has none. Its Flutter plugins are scanned through `pubspec.lock`, but
+  not the Android libraries they bring.
+- A vulnerability scan of the Edge Functions' jsr packages: no advisory database covers jsr.
 
 ## API and database
 
