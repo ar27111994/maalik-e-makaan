@@ -476,7 +476,11 @@ CI fails when a copy drifts.
 - `make roadmap-check` keeps the website's copy of the roadmap in step with `.github/roadmap.toml`.
 - `make tokens-check` keeps `DESIGN.md`'s frontmatter, and the Urdu type of the e-mails, in step
   with the tokens.
-- The Markdown linters and the Unicode and Urdu guards run in `make lint`.
+- The Markdown linters and the Unicode and Urdu guards run in `make lint`. markdownlint also
+  reads `llms.txt`, and its relative-links rule (`markdownlint-rule-relative-links`) fails a
+  relative link or image whose file or directory does not exist, or whose `#fragment` names no
+  heading in the target Markdown file; `tool/test_markdownlint_links.py` fails if the config
+  stops running it.
 
 **Still to reach.** The facts still copied by hand, each generated or checked:
 
@@ -489,7 +493,9 @@ CI fails when a copy drifts.
   `THIRD_PARTY_NOTICES.md`, against `design/fonts/`;
 - the deck's other figures (app tests, coverage, race scenarios, Lean theorems), which its
   footer dates;
-- every relative link and anchor, and every document listed in an index.
+- every document listed in an index, and the links markdownlint does not follow: raw HTML
+  `src` and `href` (the README's three screenshots), `.planning/research/`, and a fragment on a
+  directory or on a file other than Markdown.
 
 ## Tools and skills
 

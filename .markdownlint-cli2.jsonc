@@ -22,7 +22,16 @@
       ],
     },
     "MD041": false,
+    // Every relative link and image in a Markdown file names a file or directory that exists,
+    // and its #fragment names a heading or anchor in the target Markdown file (MD051 checks a
+    // file's links to itself). No root_path: the docs have no /-absolute links, and those in
+    // website/src/content are site routes, which the website's own link check covers.
+    "relative-links": true,
   },
+  // markdownlint-rule-relative-links, pinned in package.json.
+  "customRules": ["markdownlint-rule-relative-links"],
+  // Linted with the Markdown files passed on the command line: its links to the docs are checked.
+  "globs": ["llms.txt"],
   "ignores": [
     "**/node_modules/**",
     "**/build/**",
