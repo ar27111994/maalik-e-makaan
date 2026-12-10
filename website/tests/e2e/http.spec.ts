@@ -134,32 +134,41 @@ test("an ownership file is not a page: not in the suite's page list, nor in Ligh
   expect(lighthouse.verificationFile.flags).toBe(VERIFICATION_FILE.flags);
 });
 
-test("Lighthouse opens each page from a page of its origin that sends the same COOP", async ({
+test("Lighthouse opens each page from a plain-text file of its origin with the same policies", async ({
   request,
 }) => {
-  // Lighthouse loads the blank page before it starts tracing. A page of the audited origin with
-  // the same Cross-Origin-Opener-Policy moves the process swap before the trace; about:blank, or a
-  // page with another policy, leaves it inside the trace, where it can cost the page's
-  // navigationStart (NO_NAVSTART, lighthouserc.cjs).
-  const coop = "cross-origin-opener-policy";
+  // Lighthouse loads the blank page before it starts tracing, unless skipAboutBlank is set. A
+  // file of the audited origin with the same opener and embedder policies moves the process swap
+  // before the trace; about:blank, or a page with other policies, leaves it inside the trace,
+  // where it can cost the page's navigationStart (NO_NAVSTART, lighthouserc.cjs). A plain-text
+  // file runs none of the site's code in the process the page then loads in.
+  const policies = ["cross-origin-opener-policy", "cross-origin-embedder-policy"];
   for (const file of ["../../lighthouserc.cjs", "../../lighthouserc.ci.cjs"]) {
     const lighthouse = createRequire(import.meta.url)(file) as {
-      ci: { collect: { url: string[]; settings: { blankPage?: string } } };
+      ci: {
+        collect: { url: string[]; settings: { blankPage?: string; skipAboutBlank?: boolean } };
+      };
     };
     const { url, settings } = lighthouse.ci.collect;
     expect(settings.blankPage, file).toBeDefined();
+    expect(settings.skipAboutBlank ?? false, file).toBe(false);
     const blank = new URL(settings.blankPage ?? "about:blank");
-    const policy = headersFor(config, blank.pathname)[coop];
-    expect(policy, file).toBe("same-origin");
+    const declared = headersFor(config, blank.pathname);
+    expect(declared["cross-origin-opener-policy"], file).toBe("same-origin");
     expect(url.length, file).toBeGreaterThan(0);
     for (const page of url) {
       expect(new URL(page).origin, page).toBe(blank.origin);
-      expect(headersFor(config, new URL(page).pathname)[coop], page).toBe(policy);
+      const pageHeaders = headersFor(config, new URL(page).pathname);
+      for (const name of policies)
+        expect(pageHeaders[name], `${name} on ${page}`).toBe(declared[name]);
     }
     expect(url, file).not.toContain(blank.href);
-    const response = await request.get(blank.pathname);
+    const response = await request.get(blank.pathname, { maxRedirects: 0 });
     expect(response.status(), file).toBe(200);
-    expect(response.headers()[coop], file).toBe(policy);
+    const served = response.headers();
+    expect(served["content-type"], file).toBe("text/plain; charset=utf-8");
+    for (const name of policies)
+      expect(served[name], `${name} on ${blank.pathname}`).toBe(declared[name]);
   }
 });
 

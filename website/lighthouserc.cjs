@@ -19,19 +19,23 @@ const { chromium } = require("@playwright/test");
 
 const port = 4323;
 
-// Lighthouse opens each page from this file of the same server, not from about:blank, or it stops
-// now and then with NO_NAVSTART. Every response sends Cross-Origin-Opener-Policy: same-origin, so
-// a page opened from about:blank commits in another renderer process. Chrome usually hands it the
-// spare renderer it started earlier, which sometimes turned tracing on after the page had begun
-// loading; the trace then lacked the page's navigationStart. About one try in ten lost that race on
-// Chromium 159, and Lighthouse CI tries a run three times, so a job failed when all three did.
-// Lighthouse loads blankPage before it starts tracing, so from a page of the same origin with the
-// same header that swap happens before the trace, and the page loads in a process traced from its
-// start. (Turning the spare renderer off instead made Chrome hold the end of the trace for its 5 s
-// stop timeout on one run in four.) Lighthouse clears the origin's storage and the browser's cache
-// after the blank page, and the scores and the page's requests are the same as from about:blank.
-// robots.txt runs no script. tests/e2e/http.spec.ts checks that it is on every audited page's
-// origin and sends the same Cross-Origin-Opener-Policy.
+// Lighthouse opens each page from robots.txt on the same server (blankPage, below), not from
+// about:blank, or it stops now and then with NO_NAVSTART. Every response sends
+// Cross-Origin-Opener-Policy: same-origin, so a page opened from about:blank commits in another
+// renderer process. Chrome usually hands it the spare renderer it started earlier, which sometimes
+// turns tracing on after the page has begun loading; the trace then lacks the page's
+// navigationStart. About one try in ten lost that race on Chromium 159, and Lighthouse CI tries a
+// run up to three times, so a job failed when all three tries lost. Lighthouse loads blankPage
+// before it starts tracing, so from a page of the same origin with the same policies the swap
+// happens before the trace, and the page loads in a process traced from its start. (Turning the
+// spare renderer off instead made Chrome hold the end of the trace for its 5 s stop timeout on one
+// run in four.) After the blank page, Lighthouse clears the origin's service workers, Cache
+// Storage and file systems and the browser's disk and memory cache; robots.txt runs no script,
+// sets no cookie and stores nothing. Lighthouse's own machine benchmark now runs in that process
+// just before tracing: in local runs it added a fraction of a millisecond of garbage collection to
+// the page's load and changed no score, LCP or request. tests/e2e/http.spec.ts checks that the
+// blank page is a plain-text file on every audited page's origin with the same opener and
+// embedder policies, and that Lighthouse does not skip it.
 const blankPage = `http://127.0.0.1:${port}/robots.txt`;
 const dist = join(__dirname, "dist");
 const NOT_FOUND = ["/404.html", "/ur/404/"];
