@@ -133,8 +133,9 @@ by one.
 - Edge Functions authenticate every caller, rate-limit, validate input and
   compare tokens in constant time.
 - CI runs CodeQL, secret scanning over the full history, OSV dependency
-  scanning, dependency review, workflow auditing (zizmor, which fails a pull
-  request on any finding that has no inline ignore) and OpenSSF Scorecard.
+  scanning, `deno audit` for the Edge Functions, dependency review, workflow
+  auditing (zizmor, which fails a pull request on any finding that has no
+  inline ignore) and OpenSSF Scorecard.
   Actions are pinned to commit hashes.
 - Concurrency and money logic are formally checked (`formal/`), and the website's money
   calculators have property-based tests (fast-check).
@@ -161,6 +162,9 @@ Common classes of error, and what stops each one:
 - **Lost or double-counted money:** whole paisa in integers, idempotent payments, gapless
   receipts, and financial rows that are voided, never deleted.
 
-Findings of medium severity or higher from CodeQL, zizmor or the dependency scanners are fixed
-before other work, or dismissed with a written reason. A release that fixes a published
-advisory names its GHSA and CVE identifiers in its release notes.
+Findings of medium severity or higher from CodeQL, zizmor, OSV-Scanner or dependency review are
+fixed before other work, or dismissed with a written reason. `deno audit` has no way to dismiss a
+finding, so an advisory against an Edge Function dependency is fixed by updating or replacing the
+package; one with no fixed release keeps its job red, and is tracked as an open follow-up, until
+it is. A release that fixes a published advisory names its GHSA and CVE identifiers in its release
+notes.

@@ -1,6 +1,6 @@
 # Owner actions
 
-Up to date as of 9 December 2026.
+Up to date as of 10 December 2026.
 
 Everything waiting on you, the owner: what only you can do, and the decisions only you can make.
 Each item says what to do, when it is done and what to tell the agent. Never send a password, a key,
@@ -137,7 +137,7 @@ many joined of each kind (never names or phone numbers).
 
 **Why:** the Edge Functions got a new version, 21, on 22 November between 13:09 and 13:14 Pakistan
 time (08:09 to 08:14 UTC), and no deploy made it. Your change of `ALLOWED_ORIGINS` most likely did;
-its time settles that ([details](../.planning/STATE.md#current-position-2026-12-09), release 1.4.3).
+its time settles that ([details](../.planning/STATE.md#current-position-2026-12-10), release 1.4.3).
 
 1. In the Supabase dashboard, open the project, then Edge Functions, then Secrets.
 2. Read when `ALLOWED_ORIGINS` and `APP_URL` were last updated. If it shows only "2 hours ago" or
@@ -152,7 +152,7 @@ November between 22:39 and 22:49 Pakistan time would also explain two earlier ve
 ### Delete the branch `claude/publish-dry-run` (two minutes)
 
 **Why:** a push to it would run a test workflow that makes real attestations, and the agent's own
-delete was refused ([details](../.planning/STATE.md#current-position-2026-12-09), "The dry run").
+delete was refused ([details](../.planning/STATE.md#current-position-2026-12-10), "The dry run").
 
 1. On <https://github.com/ar27111994/maalik-e-makaan/branches>, click the branch's bin icon, or run
    `git push origin --delete claude/publish-dry-run` from a clone signed in as you.
@@ -311,7 +311,7 @@ FAQ](https://supabase.com/docs/guides/platform/billing-faq) pages say so
 ### GitHub protection settings
 
 **Why:** each tightens the rules on `main` or on production, and each has a cost. OpenSSF Scorecard,
-the public security score, counts the last three
+the public security score, counts items 2 to 4
 ([details](operations.md#code-scanning-and-branch-rules)).
 
 1. **A reviewer for production deploys** (Settings, Environments, `production`). It was planned at
@@ -327,6 +327,27 @@ the public security score, counts the last three
    would need `main` merged into it, and CI run again, whenever another was merged first. Proposed:
    leave it off while several pull requests are open at once.
 4. Optional: a second person who can review, so the ruleset can require two approvals.
+5. **The required checks** (the same ruleset). "Vulnerable dependencies (OSV) / osv-scan",
+   "Vulnerable Edge Function dependencies" and "Dependency review" are not required, so a pull
+   request can merge with a known advisory in a lockfile, or one that adds a dependency under a
+   copyleft licence. "Outdated Edge Function dependencies" is required, but it runs only on the
+   weekly schedule or by hand, so on a pull request it is always skipped and checks nothing. The
+   vulnerability checks run when a pull request's checks run, not when an advisory is published:
+   one that passed earlier stays green, and one whose checks run after a new advisory cannot merge
+   until the fix is on `main` and the pull request is pushed to again. A push runs its checks on a
+   new merge with `main`; a re-run repeats the old merge, fix or no fix. On 10 December 2026 that
+   held up one pull request for a little over an hour, until three advisories in the website's
+   `css-what` were fixed. An advisory with no fixed release is the larger cost. OSV-Scanner can
+   waive one with a reviewed entry in an `osv-scanner.toml` file, with a reason and an expiry date;
+   `deno audit` has no way to waive one, so a required Edge Function check would block every merge
+   until the package's maintainers ship a fix or the check stops being required. Dependency review
+   looks only at the dependencies a pull request adds or changes (not those in `deno.lock`), can
+   waive an advisory by its GHSA identifier, and costs the licence list: a pub package added later
+   fails it until its licence is read and the package is listed in
+   `.github/dependency-review-config.yml`. Proposed: require "Vulnerable dependencies (OSV) /
+   osv-scan" and "Dependency review", keep "Vulnerable Edge Function dependencies" visible but not
+   required, and drop "Outdated Edge Function dependencies" from the list
+   ([details](operations.md#code-scanning-and-branch-rules)).
 
 ### Smaller choices
 

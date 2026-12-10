@@ -82,8 +82,9 @@ jobs:
       security-events: write # upload results to code scanning
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
     with:
-      # pubspec.lock, both package-lock.json files (root and website/), deno.lock
-      # and the Gradle build.
+      # pubspec.lock, the three package-lock.json files (root, website/ and app/uat/)
+      # and the three Python requirements files. It reads no deno.lock (audit-functions
+      # checks the Edge Functions') and the Android build has no Gradle lockfile.
       scan-args: |-
         --recursive
         ./
@@ -139,6 +140,27 @@ jobs:
             echo "::error::zizmor reported $(wc -l < "$RUNNER_TEMP/zizmor-findings.txt") finding(s); fix them (make lint runs zizmor offline)"
             exit 1
           fi
+
+  audit-functions:
+    # OSV-Scanner reads no deno.lock, so Deno checks the npm packages in it, transitive
+    # ones included, against the npm registry's advisories (GitHub's advisory database).
+    # Any advisory fails it, and so does a registry it cannot reach. The jsr packages
+    # have no advisory database to check.
+    name: Vulnerable Edge Function dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Equal to ci.yml's; make docs-check checks it.
+      DENO_VERSION: 2.9.6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+      - name: deno audit
+        run: make audit-functions
 
   outdated-functions:
     # Dependabot cannot update Deno imports, so the weekly run lists them.
