@@ -27,15 +27,16 @@ const port = 4323;
 // navigationStart. About one try in ten lost that race on Chromium 159, and Lighthouse CI tries a
 // run up to three times, so a job failed when all three tries lost. Lighthouse loads blankPage
 // before it starts tracing, so from a page of the same origin with the same policies the swap
-// happens before the trace, and the page loads in a process traced from its start. (Turning the
-// spare renderer off instead made Chrome hold the end of the trace for its 5 s stop timeout on one
-// run in four.) After the blank page, Lighthouse clears the origin's service workers, Cache
-// Storage and file systems and the browser's disk and memory cache; robots.txt runs no script,
-// sets no cookie and stores nothing. Lighthouse's own machine benchmark now runs in that process
-// just before tracing: in local runs it added a fraction of a millisecond of garbage collection to
-// the page's load and changed no score, LCP or request. tests/e2e/http.spec.ts checks that the
-// blank page is a plain-text file on every audited page's origin with the same opener and
-// embedder policies, and that Lighthouse does not skip it.
+// happens before the trace. The page then loads in a process that already holds the tab's page when
+// tracing starts, so it is traced from the trace's first event. (Turning the spare renderer off
+// instead made Chrome hold the end of the trace for its 5 s stop timeout on one run in four.) After
+// the blank page, Lighthouse clears the origin's service workers, Cache Storage and file systems
+// and the browser's disk and memory cache; robots.txt runs no script, sets no cookie and stores
+// nothing. Lighthouse's own machine benchmark now runs in that process just before tracing: in
+// local runs it added a fraction of a millisecond of garbage collection to the page's load and
+// changed no score, LCP or request. tests/e2e/http.spec.ts checks that the blank page is a
+// plain-text file on every audited page's origin with the same opener and embedder policies, and
+// that the Lighthouse that Lighthouse CI runs keeps the setting and does not skip it.
 const blankPage = `http://127.0.0.1:${port}/robots.txt`;
 const dist = join(__dirname, "dist");
 const NOT_FOUND = ["/404.html", "/ur/404/"];

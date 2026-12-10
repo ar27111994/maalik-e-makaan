@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { readOrigins } from "../../scripts/lib/origins.ts";
 import { headersFor, readVercelConfig, VERIFICATION_FILE } from "../../scripts/lib/vercel.ts";
@@ -143,6 +144,19 @@ test("Lighthouse opens each page from a plain-text file of its origin with the s
   // where it can cost the page's navigationStart (NO_NAVSTART, lighthouserc.cjs). A plain-text
   // file runs none of the site's code in the process the page then loads in.
   const policies = ["cross-origin-opener-policy", "cross-origin-embedder-policy"];
+  // Lighthouse keeps only the settings it knows and drops any other without a word, and Lighthouse
+  // CI hides a lost race behind its retries. So the settings are also resolved by the copy of
+  // Lighthouse that Lighthouse CI runs: a renamed blankPage, or skipAboutBlank on by default,
+  // fails here instead of bringing NO_NAVSTART back unnoticed.
+  const fromLhci = createRequire(createRequire(import.meta.url).resolve("@lhci/cli/package.json"));
+  const { resolveSettings } = (await import(
+    pathToFileURL(fromLhci.resolve("lighthouse/core/config/config-helpers.js")).href
+  )) as {
+    resolveSettings: (
+      json: object,
+      flags: object,
+    ) => { blankPage: string; skipAboutBlank: boolean };
+  };
   for (const file of ["../../lighthouserc.cjs", "../../lighthouserc.ci.cjs"]) {
     const lighthouse = createRequire(import.meta.url)(file) as {
       ci: {
@@ -152,6 +166,9 @@ test("Lighthouse opens each page from a plain-text file of its origin with the s
     const { url, settings } = lighthouse.ci.collect;
     expect(settings.blankPage, file).toBeDefined();
     expect(settings.skipAboutBlank ?? false, file).toBe(false);
+    const resolved = resolveSettings({}, settings);
+    expect(resolved.blankPage, file).toBe(settings.blankPage);
+    expect(resolved.skipAboutBlank, file).toBe(false);
     const blank = new URL(settings.blankPage ?? "about:blank");
     const declared = headersFor(config, blank.pathname);
     expect(declared["cross-origin-opener-policy"], file).toBe("same-origin");
