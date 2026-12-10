@@ -494,8 +494,9 @@ CI fails when a copy drifts.
 - the deck's other figures (app tests, coverage, race scenarios, Lean theorems), which its
   footer dates;
 - every document listed in an index, and the links markdownlint does not follow: raw HTML
-  `src` and `href` (the README's three screenshots), `.planning/research/`, and a fragment on a
-  directory or on a file other than Markdown.
+  `src` and `href` (the README's three screenshots), `.planning/research/`, a fragment on a
+  directory or on a file other than Markdown, and a `/`-absolute link (`root_path` is off; the
+  website's, all site routes, are covered by its own link check).
 
 ## Tools and skills
 

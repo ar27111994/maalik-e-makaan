@@ -11,8 +11,9 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 
 - **Relative links and anchors between the docs are now checked; nothing checked them before.**
   Pull requests #134, #146 and #148 each renamed this file's dated heading and left the two links
-  in `docs/owner-actions.md` that point at it with nowhere to go; a reviewer caught each one, no
-  gate did (markdownlint's MD051 checks only a file's links to itself). `make lint` now runs the
+  in `docs/owner-actions.md` that point at it with nowhere to go. A reviewer caught it on #134 and
+  #148; on #146 nobody did, and merging `main`, which carried #148's fix, mended it. No gate caught
+  any of them (markdownlint's MD051 checks only a file's links to itself). `make lint` now runs the
   relative-links rule (`markdownlint-rule-relative-links` 5.1.4, MIT, pinned in `package.json`) in
   its markdownlint run, which also reads `llms.txt`: a relative link or image whose file or
   directory does not exist, or whose `#fragment` names no heading in the target Markdown file,
@@ -28,8 +29,9 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   is off, because the website's content links to site routes, which its own link check covers).
   It is not in the pre-commit hook: run on the staged files alone it misses a link in a file not
   staged, and on the whole tree it adds about 4 s to a commit, so CI's `make lint` is the gate.
-  It lengthens markdownlint's run from about 2.5 s to 4 to 6 s. For the screenshots, writing them
-  as Markdown images would bring them in.
+  It lengthens markdownlint's run from about 2.5 s to about 4.5 s (100 files; `.venv/` is no longer
+  linted, so a local run reads what CI reads). For the screenshots, writing them as Markdown images
+  would bring them in.
 - **Lighthouse's NO_NAVSTART was a race in Chrome; Lighthouse now opens each page from the site's
   own `robots.txt`, which moves the race out of the trace.** The website job failed on 22 November
   and again on `main` at 40aedd2 on 9 December, both times with NO_NAVSTART at run 3 of
