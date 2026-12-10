@@ -24,7 +24,9 @@ actions](release-readiness.md#owner-actions) keeps the history.
   review](#get-the-lawyers-review-back-and-settle-it), [Google Play](#publish-on-google-play),
   [Apple](#enrol-in-the-apple-developer-program), [the Urdu
   review](#review-the-urdu-and-hire-an-editor).
-- **Decisions, soonest first:** [residence Q1 to Q7](#residence-questions-q1-to-q7) (the screens are
+- **Decisions, soonest first:** [the .tech
+  fund](#the-tech-no-excuses-fund-round-one-closes-15-december-2026) (round one closes 15
+  December); [residence Q1 to Q7](#residence-questions-q1-to-q7) (the screens are
   being built now); [the audit screen](#the-audit-screens-four-questions) (built from December);
   [Supabase Pro](#supabase-pro-or-stay-free); [GitHub settings](#github-protection-settings);
   [smaller choices](#smaller-choices); [P-01 and P-02](#proposals-p-01-and-p-02); [later
@@ -267,6 +269,34 @@ agent:** corrections (where, current text, new text), your answers, and that the
 
 Tell the agent your choice; "as proposed" is enough where there is a proposal.
 
+### The .tech No Excuses Fund (round one closes 15 December 2026)
+
+**Why:** .tech Domains (the registry Radix) gives equity-free grants of $10,000, $50,000 or
+$100,000 to working products, and you have claimed a free .tech domain. The agent
+could not read the official rules, because their site turns automated readers away; these terms
+come from search excerpts and write-ups, so check them in the rules:
+
+- The product's main website must run on the .tech domain; a redirect or a landing page does not
+  count. A winner keeps it there for 24 months after payment, and moving within 12 months can mean
+  repaying at least half.
+- Every applicant, not only winners, reportedly gives Radix a three-year licence to use the
+  project's name, logo and public material.
+- Pakistan is on neither reported list of excluded countries; the clause for companies was not
+  found.
+- No numbers of applicants or past winners are published, so there is no basis for odds.
+
+Moving the website to .tech would change the addresses D-20 settled and restart the change of address Google's Search Console began on 15 November.
+Proposed: skip round one, and look again at a later round after the pilot, once Radix has said in
+writing whether the web app alone on .tech would count.
+
+1. Read the official rules at <https://noexcuses.get.tech/>: the countries and the clause for
+   companies, what counts as the main website, the licence, and how and when a grant is paid.
+2. Check whether claiming the free domain started an application or accepted any terms.
+
+**Then tell the agent:** enter or skip; whether the domain claim accepted any terms; and which
+registrar holds the domain, its renewal date and price, and whether it is registered to AR LABS or
+to you.
+
 ### Residence questions Q1 to Q7
 
 **Why:** the residence screens are being built now, each as proposed until you say otherwise, so
@@ -380,16 +410,28 @@ the public security score, counts items 2 to 4
    them from the app and tells you which two addresses to delete in Auth
    ([details](operations.md#moving-the-addresses-the-order-2026-11), after step 13).
 5. **What the AWS credits pay for.** AR LABS's AWS account holds $25,000 of credits ([recently
-   done](#recently-done)), and nothing in the project runs on AWS yet. Proposed: a second copy of
-   the weekly backup in Amazon S3 in Mumbai, the database's region, kept as long as GitHub keeps
-   its copy (90 days) and locked so that nobody, not even someone holding a stolen GitHub token, can
-   delete it sooner. The backups are already encrypted to your key, so Amazon would hold only what
-   it cannot read. You would make the bucket and a role the Backup workflow takes on without a
-   stored key; the agent writes the steps, the workflow change and the privacy page's line, in
-   English and Urdu. A later candidate is Amazon Bedrock, when you choose the [AI
-   providers](#later-decisions-not-due-yet), if a credit's terms cover it: each credit lists the
-   services it pays for (Billing, Credits). **Also tell the agent** what used the first $131.88
-   (Billing, Bills, by service), since nothing in the project runs on AWS.
+   done](#recently-done)). Nothing in the project runs on AWS yet, but other work of yours does
+   (you, 10 December 2026), and it almost certainly used the first $131.88 (Billing, Bills, by
+   service, will confirm it). AWS spends the credit that expires soonest first, on whatever the
+   account runs, so that work and the project draw on the same credits.
+   - **Whose work it is.** AWS Activate's terms say the credits "are for your use only, and cannot
+     be passed on to any end customers", and the credit terms make them void on "misuse". If that
+     work is AR LABS's, nothing stands against it. If it is your own, or done for clients, move it
+     to an AWS account you pay for yourself, and ask the accountant how AR LABS's books treat what
+     it has used. **Tell the agent** which it is.
+   - **What the credits do not pay for**, billed in cash: AWS Marketplace (except third-party
+     models on Amazon Bedrock), upfront fees for Savings Plans and Reserved Instances, the Enterprise support plans, Route 53 domains and taxes. Each credit lists the services it pays for
+     (Billing, Credits).
+   - **Proposed:** a second copy of the weekly backup in Amazon S3 in Mumbai, the database's
+     region, kept as long as GitHub keeps its copy (90 days) and locked so that nobody, not even
+     someone holding a stolen GitHub token, can delete it sooner. It goes in an AWS account of its
+     own, a member of an AWS Organization that nothing else in the company's account can reach,
+     with credit sharing turned on so the credits still pay for it (a few dollars a month). The
+     backups are already encrypted to your key, so Amazon would hold only what it cannot read. You
+     would make the organisation, the account, the bucket and a role the Backup workflow takes on
+     without a stored key; the agent writes the steps, the workflow change and the privacy page's
+     line, in English and Urdu. A later candidate is Amazon Bedrock, when you choose the [AI
+     providers](#later-decisions-not-due-yet), if a credit's terms cover it.
 
 ### Proposals P-01 and P-02
 
