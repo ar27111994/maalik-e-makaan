@@ -327,11 +327,12 @@ the public security score, counts items 2 to 4
    would need `main` merged into it, and CI run again, whenever another was merged first. Proposed:
    leave it off while several pull requests are open at once.
 4. Optional: a second person who can review, so the ruleset can require two approvals.
-5. **The required checks** (the same ruleset). "Vulnerable dependencies (OSV) / osv-scan" and
-   "Vulnerable Edge Function dependencies" are not required, so a pull request can merge with a
-   known advisory in a lockfile. "Outdated Edge Function dependencies" is required, but it runs
-   only on the weekly schedule or by hand, so on a pull request it is always skipped and checks
-   nothing. The checks run when a pull request's checks run, not when an advisory is published:
+5. **The required checks** (the same ruleset). "Vulnerable dependencies (OSV) / osv-scan",
+   "Vulnerable Edge Function dependencies" and "Dependency review" are not required, so a pull
+   request can merge with a known advisory in a lockfile, or one that adds a dependency under a
+   copyleft licence. "Outdated Edge Function dependencies" is required, but it runs only on the
+   weekly schedule or by hand, so on a pull request it is always skipped and checks nothing. The
+   vulnerability checks run when a pull request's checks run, not when an advisory is published:
    one that passed earlier stays green, and one whose checks run after a new advisory cannot merge
    until the fix is on `main` and the pull request is pushed to again. A push runs its checks on a
    new merge with `main`; a re-run repeats the old merge, fix or no fix. On 10 December 2026 that
@@ -339,9 +340,13 @@ the public security score, counts items 2 to 4
    `css-what` were fixed. An advisory with no fixed release is the larger cost. OSV-Scanner can
    waive one with a reviewed entry in an `osv-scanner.toml` file, with a reason and an expiry date;
    `deno audit` has no way to waive one, so a required Edge Function check would block every merge
-   until the package's maintainers ship a fix or the check stops being required. Proposed: require
-   "Vulnerable dependencies (OSV) / osv-scan", keep "Vulnerable Edge Function dependencies" visible
-   but not required, and drop "Outdated Edge Function dependencies" from the list
+   until the package's maintainers ship a fix or the check stops being required. Dependency review
+   looks only at the dependencies a pull request adds or changes (not those in `deno.lock`), can
+   waive an advisory by its GHSA identifier, and costs the licence list: a pub package added later
+   fails it until its licence is read and the package is listed in
+   `.github/dependency-review-config.yml`. Proposed: require "Vulnerable dependencies (OSV) /
+   osv-scan" and "Dependency review", keep "Vulnerable Edge Function dependencies" visible but not
+   required, and drop "Outdated Edge Function dependencies" from the list
    ([details](operations.md#code-scanning-and-branch-rules)).
 
 ### Smaller choices
