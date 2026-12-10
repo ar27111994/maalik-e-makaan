@@ -14,33 +14,25 @@
 // use another binary. The generic CHROME_PATH is deliberately not read: some
 // machines set it to a system Google Chrome that is not the pinned build.
 const { readdirSync, statSync } = require("node:fs");
-const { createRequire } = require("node:module");
 const { join, relative } = require("node:path");
 const { chromium } = require("@playwright/test");
 
 const port = 4323;
 
-// Chrome's spare renderer is turned off, or Lighthouse stops now and then with NO_NAVSTART. Every
-// page sends Cross-Origin-Opener-Policy: same-origin, so the page Lighthouse opens from
-// about:blank commits in another renderer process, and Chrome usually hands it the spare one it
-// started before Lighthouse began tracing. That process sometimes turns tracing on after the
-// page has begun loading, and the trace then lacks the page's navigationStart. About one try in
-// ten lost that race on Chromium 159; Lighthouse CI tries a run three times, so a job failed
-// when all three did. A renderer started for the page traces from its start. Chrome reads only
-// the last --disable-features, and chrome-launcher passes its own list before ours, so this is
-// that list with the spare renderer added: the chrome-launcher that Lighthouse CI's Lighthouse
-// starts Chrome with (tests/e2e/http.spec.ts checks the flags).
-const DISABLE_FEATURES = "--disable-features=";
-const fromLhci = createRequire(require.resolve("@lhci/cli/package.json"));
-const fromLighthouse = createRequire(fromLhci.resolve("lighthouse/package.json"));
-/** @type {string[]} */
-const launcherFlags = fromLighthouse("chrome-launcher").Launcher.defaultFlags();
-const disabledFeatures = [
-  ...launcherFlags
-    .filter((flag) => flag.startsWith(DISABLE_FEATURES))
-    .flatMap((flag) => flag.slice(DISABLE_FEATURES.length).split(",")),
-  "SpareRendererForSitePerProcess",
-];
+// Lighthouse opens each page from this file of the same server, not from about:blank, or it stops
+// now and then with NO_NAVSTART. Every response sends Cross-Origin-Opener-Policy: same-origin, so
+// a page opened from about:blank commits in another renderer process. Chrome usually hands it the
+// spare renderer it started earlier, which sometimes turned tracing on after the page had begun
+// loading; the trace then lacked the page's navigationStart. About one try in ten lost that race on
+// Chromium 159, and Lighthouse CI tries a run three times, so a job failed when all three did.
+// Lighthouse loads blankPage before it starts tracing, so from a page of the same origin with the
+// same header that swap happens before the trace, and the page loads in a process traced from its
+// start. (Turning the spare renderer off instead made Chrome hold the end of the trace for its 5 s
+// stop timeout on one run in four.) Lighthouse clears the origin's storage and the browser's cache
+// after the blank page, and the scores and the page's requests are the same as from about:blank.
+// robots.txt runs no script. tests/e2e/http.spec.ts checks that it is on every audited page's
+// origin and sends the same Cross-Origin-Opener-Policy.
+const blankPage = `http://127.0.0.1:${port}/robots.txt`;
 const dist = join(__dirname, "dist");
 const NOT_FOUND = ["/404.html", "/ur/404/"];
 // A search engine's ownership file at the root (public/) is not a page: the same rule as
@@ -93,7 +85,8 @@ module.exports = {
       settings: {
         onlyCategories: ["performance", "accessibility", "best-practices", "seo"],
         // --no-sandbox: Chromium will not start as root (CI containers) without it.
-        chromeFlags: `--headless=new --no-sandbox ${DISABLE_FEATURES}${disabledFeatures.join(",")}`,
+        chromeFlags: "--headless=new --no-sandbox",
+        blankPage,
       },
     },
     assert: {

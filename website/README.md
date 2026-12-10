@@ -42,11 +42,11 @@ re-provisioned; run there with `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`. Set
 `PW_CHROMIUM_PATH` to run the e2e suite, the deck and the Open Graph images on another Chromium
 binary. Lighthouse CI uses the same Chromium (`chromium.executablePath()` from Playwright), or
 `LIGHTHOUSE_CHROME_PATH`, then `PW_CHROMIUM_PATH`, when set; it ignores the generic
-`CHROME_PATH`, which may name a different system Chrome. It starts that Chrome without its spare
-renderer (`SpareRendererForSitePerProcess` in `--disable-features`, added to chrome-launcher's own
-list), which otherwise loses a page's start from the trace now and then and stops Lighthouse with
-NO_NAVSTART; `lighthouserc.cjs` says why. Astro's anonymous build telemetry is switched off in the
-scripts.
+`CHROME_PATH`, which may name a different system Chrome. Lighthouse opens each page from the
+site's own `robots.txt` (`blankPage`), not from about:blank: from about:blank the page changes
+renderer process while Lighthouse is tracing, which loses the page's start from the trace now and
+then and stops Lighthouse with NO_NAVSTART; `lighthouserc.cjs` says why. Astro's anonymous build
+telemetry is switched off in the scripts.
 
 ## Environment variables
 
