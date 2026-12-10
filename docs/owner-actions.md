@@ -1,6 +1,6 @@
 # Owner actions
 
-Up to date as of 9 December 2026.
+Up to date as of 10 December 2026.
 
 Everything waiting on you, the owner: what only you can do, and the decisions only you can make.
 Each item says what to do, when it is done and what to tell the agent. Never send a password, a key,
@@ -327,6 +327,14 @@ the public security score, counts the last three
    would need `main` merged into it, and CI run again, whenever another was merged first. Proposed:
    leave it off while several pull requests are open at once.
 4. Optional: a second person who can review, so the ruleset can require two approvals.
+5. **The required checks** (the same ruleset). "Vulnerable dependencies (OSV) / osv-scan" and
+   "Vulnerable Edge Function dependencies" are not required, so a pull request can merge with a
+   known advisory in a lockfile. "Outdated Edge Function dependencies" is required, but it runs
+   only on the weekly schedule, so on a pull request it is always skipped and checks nothing.
+   Proposed: require the two vulnerability checks and drop the outdated one. The cost: a new
+   advisory turns every open pull request red until a fix merges, as on 10 December 2026, when
+   three in the website's `css-what` took a little over an hour to fix
+   ([details](operations.md#code-scanning-and-branch-rules)).
 
 ### Smaller choices
 

@@ -1586,6 +1586,17 @@ reason, agreed in review (`docs/agents/conventions.md`, Workflows and actions). 
 added in zizmor 1.30.0 left three notes on `main` (the calls of `deploy.yml`, now written with `$/`)
 without failing a pull request.
 
+OSV-Scanner reads no `deno.lock`, so the "Vulnerable Edge Function dependencies" job runs
+`make audit-functions`: `deno audit` sends the npm packages in `supabase/functions/deno.lock`,
+transitive ones included, to the npm registry's bulk advisory endpoint, which serves GitHub's
+advisory database. Its findings are in the job's log, not in code scanning. Any advisory fails it,
+and so does a registry it cannot reach, so, as with zizmor's online audits, a new advisory can turn
+it red on every open pull request at once. Fix it by updating the package, or the dependency that
+brings it, in `supabase/functions/deno.json` and `deno.lock`: `deno audit --ignore` takes CVE
+identifiers, and the endpoint returns none, so it suppresses nothing. Neither this job nor
+"Vulnerable dependencies (OSV)" is a required check ([owner
+actions](owner-actions.md#github-protection-settings), item 5).
+
 **After the change to `$/` merges.** `$/` first runs on GitHub after the merge, and two runs show
 whether GitHub accepts it:
 

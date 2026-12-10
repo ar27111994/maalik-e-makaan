@@ -166,6 +166,10 @@ docs: ## Rewrite the facts the docs repeat from their sources (tool/docs/sync_fa
 docs-check: ## Fail when a fact the docs repeat disagrees with its source (make docs fixes generated ones)
 	python3 tool/docs/sync_facts.py --check
 
+.PHONY: audit-functions
+audit-functions: ## Fail when an npm package in the Edge Functions' deno.lock has a known advisory
+	cd supabase/functions && $(DENO) audit
+
 .PHONY: test-functions
 test-functions: ## Edge Function tests with the 100% coverage gate
 	cd supabase/functions && $(DENO) task test
