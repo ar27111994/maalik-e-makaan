@@ -18,15 +18,15 @@ actions](release-readiness.md#owner-actions) keeps the history.
   pilot](#start-recruiting-the-pilot-from-late-november). Two take two minutes each: [read two times
   on the Secrets page](#read-two-times-on-the-secrets-page-two-minutes) and [delete a
   branch](#delete-the-branch-claudepublish-dry-run-two-minutes).
+- **By 15 December:** [the .tech fund: enter round one or skip
+  it](#the-tech-no-excuses-fund-round-one-closes-15-december-2026).
 - **By 30 December:** [decide whether anyone pays before March
   2027](#decide-whether-anyone-pays-before-march-2027).
 - **Before launch, 28 February 2027:** [the lawyer's
   review](#get-the-lawyers-review-back-and-settle-it), [Google Play](#publish-on-google-play),
   [Apple](#enrol-in-the-apple-developer-program), [the Urdu
   review](#review-the-urdu-and-hire-an-editor).
-- **Decisions, soonest first:** [the .tech
-  fund](#the-tech-no-excuses-fund-round-one-closes-15-december-2026) (round one closes 15
-  December); [residence Q1 to Q7](#residence-questions-q1-to-q7) (the screens are
+- **Decisions, soonest first:** [residence Q1 to Q7](#residence-questions-q1-to-q7) (the screens are
   being built now); [the audit screen](#the-audit-screens-four-questions) (built from December);
   [Supabase Pro](#supabase-pro-or-stay-free); [GitHub settings](#github-protection-settings);
   [smaller choices](#smaller-choices); [P-01 and P-02](#proposals-p-01-and-p-02); [later
@@ -161,6 +161,43 @@ delete was refused ([details](../.planning/STATE.md#current-position-2026-12-10)
 
 **Done when:** the branch is gone from that page. **Then tell the agent:** "deleted".
 
+## By 15 December 2026
+
+### The .tech No Excuses Fund (round one closes 15 December 2026)
+
+**Why:** .tech Domains (the registry Radix) reportedly gives equity-free grants of $10,000,
+$50,000 or $100,000 to working products, and you have claimed a free .tech domain. The agent could
+not read the official rules, because their site turns automated readers away. The amounts, the
+closing date and the terms below come from search excerpts and write-ups; check them in the rules:
+
+- The product's main website must run on the .tech domain; a redirect or a landing page does not
+  count. A winner keeps it there for 24 months after payment, and moving within 12 months can mean
+  repaying at least half.
+- Every applicant, not only winners, reportedly gives Radix a three-year licence to use the
+  project's name, logo and public material.
+- Pakistan is on neither reported list of excluded countries; the clause for companies was not
+  found.
+- No numbers of applicants or past winners are published, so there is no basis for odds.
+
+Moving the website to .tech would change the addresses D-20 settled, and mean a second change of
+address in Search Console after the one you started there on 15 November. It would also take the
+website off the domain of the work e-mail, `hello@mmakaan.app`, which Apple wants it to share
+([the D-U-N-S number](#chase-the-d-u-n-s-number-now), step 3). Putting only the web app on .tech
+would leave the website where it is, but would still change D-20's `app.mmakaan.app` and repeat
+the November move's steps for Auth's addresses, the Edge Functions' allowed origins and the
+Android App Links ([moving again](operations.md#moving-again)). Proposed: skip round one, and look
+again at a later round after the pilot, once Radix has said in writing whether the web app alone
+on .tech would count.
+
+1. Read the official rules at <https://noexcuses.get.tech/>: the closing date and its time zone,
+   the amounts, the countries and the clause for companies, what counts as the main website, what
+   moving it away costs after the first 12 months, the licence, and how and when a grant is paid.
+2. Check whether claiming the free domain started an application or accepted any terms.
+
+**Done when:** you have chosen and, if you enter, applied by the closing date. **Then tell the
+agent:** enter or skip; whether the domain claim accepted any terms; and which registrar holds the
+domain, its renewal date and price, and whether it is registered to AR LABS or to you.
+
 ## By 30 December 2026
 
 ### Decide whether anyone pays before March 2027
@@ -268,34 +305,6 @@ agent:** corrections (where, current text, new text), your answers, and that the
 ## Decisions only you can make
 
 Tell the agent your choice; "as proposed" is enough where there is a proposal.
-
-### The .tech No Excuses Fund (round one closes 15 December 2026)
-
-**Why:** .tech Domains (the registry Radix) gives equity-free grants of $10,000, $50,000 or
-$100,000 to working products, and you have claimed a free .tech domain. The agent
-could not read the official rules, because their site turns automated readers away; these terms
-come from search excerpts and write-ups, so check them in the rules:
-
-- The product's main website must run on the .tech domain; a redirect or a landing page does not
-  count. A winner keeps it there for 24 months after payment, and moving within 12 months can mean
-  repaying at least half.
-- Every applicant, not only winners, reportedly gives Radix a three-year licence to use the
-  project's name, logo and public material.
-- Pakistan is on neither reported list of excluded countries; the clause for companies was not
-  found.
-- No numbers of applicants or past winners are published, so there is no basis for odds.
-
-Moving the website to .tech would change the addresses D-20 settled and restart the change of address Google's Search Console began on 15 November.
-Proposed: skip round one, and look again at a later round after the pilot, once Radix has said in
-writing whether the web app alone on .tech would count.
-
-1. Read the official rules at <https://noexcuses.get.tech/>: the countries and the clause for
-   companies, what counts as the main website, the licence, and how and when a grant is paid.
-2. Check whether claiming the free domain started an application or accepted any terms.
-
-**Then tell the agent:** enter or skip; whether the domain claim accepted any terms; and which
-registrar holds the domain, its renewal date and price, and whether it is registered to AR LABS or
-to you.
 
 ### Residence questions Q1 to Q7
 
@@ -415,23 +424,28 @@ the public security score, counts items 2 to 4
    service, will confirm it). AWS spends the credit that expires soonest first, on whatever the
    account runs, so that work and the project draw on the same credits.
    - **Whose work it is.** AWS Activate's terms say the credits "are for your use only, and cannot
-     be passed on to any end customers", and the credit terms make them void on "misuse". If that
-     work is AR LABS's, nothing stands against it. If it is your own, or done for clients, move it
-     to an AWS account you pay for yourself, and ask the accountant how AR LABS's books treat what
-     it has used. **Tell the agent** which it is.
+     be passed on to any end customers". **Tell the agent**, outside the repository, whether that
+     work is AR LABS's own; anything that follows is settled with you there, and this page records
+     only that it is done.
    - **What the credits do not pay for**, billed in cash: AWS Marketplace (except third-party
-     models on Amazon Bedrock), upfront fees for Savings Plans and Reserved Instances, the Enterprise support plans, Route 53 domains and taxes. Each credit lists the services it pays for
-     (Billing, Credits).
+     models on Amazon Bedrock), upfront fees for Savings Plans and Reserved Instances, the
+     Enterprise support plans, Route 53 domains and taxes. Each credit lists the services it pays
+     for (Billing, Credits).
    - **Proposed:** a second copy of the weekly backup in Amazon S3 in Mumbai, the database's
-     region, kept as long as GitHub keeps its copy (90 days) and locked so that nobody, not even
-     someone holding a stolen GitHub token, can delete it sooner. It goes in an AWS account of its
-     own, a member of an AWS Organization that nothing else in the company's account can reach,
-     with credit sharing turned on so the credits still pay for it (a few dollars a month). The
-     backups are already encrypted to your key, so Amazon would hold only what it cannot read. You
-     would make the organisation, the account, the bucket and a role the Backup workflow takes on
-     without a stored key; the agent writes the steps, the workflow change and the privacy page's
-     line, in English and Urdu. A later candidate is Amazon Bedrock, when you choose the [AI
-     providers](#later-decisions-not-due-yet), if a credit's terms cover it.
+     region, kept as long as GitHub keeps its copy (90 days, then removed by a lifecycle rule) and
+     locked with S3 Object Lock in compliance mode, so that nobody, not even the account's root
+     user or someone holding a stolen GitHub token, can delete it sooner. It goes in a new AWS
+     account of its own, paid by card, which nothing in the company's present account can reach:
+     cents a month now, and under a dollar at Supabase's free-plan limits. The credits cannot pay
+     for it. They could only if both accounts were in one AWS Organization, which would need a
+     third, empty account to run it (an organisation's management account controls every account
+     it creates), and the present account's credits would pay nothing from the day it joined to
+     the end of that month. The backups are already encrypted to your key, so Amazon would hold
+     only what it cannot read. You would make the account, the bucket and a role the Backup
+     workflow takes on without a stored key; the agent writes the steps, the workflow change and
+     the privacy page's line, in English and Urdu. A later candidate for the credits is Amazon
+     Bedrock, when you choose the [AI providers](#later-decisions-not-due-yet), if a credit's
+     terms cover it.
 
 ### Proposals P-01 and P-02
 

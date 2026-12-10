@@ -94,15 +94,16 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   and cannot be passed on to any end customers", and AWS applies the soonest-expiring credit
   first, to whatever the account runs; whose work that is, is the owner's to say. What the credits
   pay for is the owner's decision (`docs/owner-actions.md`, Smaller choices, item 5); the agent
-  proposes a second, locked copy of the weekly encrypted backup in S3 in Mumbai, in an AWS account
-  of its own in an AWS Organization, with credit sharing on. Neither the account's nor the
+  proposes a second, locked copy of the weekly encrypted backup in S3 in Mumbai, in a separate AWS
+  account paid by card (cents a month): the credits could pay for it only inside an AWS
+  Organization, which would need a third, empty account to run it. Neither the account's nor the
   credits' IDs are kept in the repository.
 - **The owner claimed a free .tech domain for the .tech No Excuses Fund** (Radix's equity-free
-  grants; round one closes 15 December 2026). The agent could not read its rules (the site turns
-  automated readers away); as reported, the product's main website must run on .tech, not
-  redirect there, and a winner keeps it there for 24 months, which would change D-20's addresses.
-  The agent advised skipping round one; the decision is the owner's (`docs/owner-actions.md`,
-  Decisions).
+  grants; round one reportedly closes 15 December 2026). The agent could not read its rules (the
+  site turns automated readers away); as reported, the product's main website must run on .tech,
+  not redirect there, and a winner keeps it there for 24 months, which would change D-20's
+  addresses. The agent advised skipping round one; the decision is the owner's
+  (`docs/owner-actions.md`, By 15 December 2026).
 - **One commit on `main` breaks the commit-message rules: 6dc2e6f**, #124's squash merge of
   9 December 2026, has a 102-character body line, over commitlint's 100. The agent wrote that
   message when it merged, and nothing checked it: no pull request run sees a squash message, and
