@@ -140,7 +140,7 @@ many joined of each kind (never names or phone numbers).
 
 **Why:** the Edge Functions got a new version, 21, on 22 November between 13:09 and 13:14 Pakistan
 time (08:09 to 08:14 UTC), and no deploy made it. Your change of `ALLOWED_ORIGINS` most likely did;
-its time settles that ([details](../.planning/STATE.md#current-position-2026-12-10), release 1.4.3).
+its time settles that ([details](../.planning/STATE.md#current-position-2026-12-12), release 1.4.3).
 
 1. In the Supabase dashboard, open the project, then Edge Functions, then Secrets.
 2. Read when `ALLOWED_ORIGINS` and `APP_URL` were last updated. If it shows only "2 hours ago" or
@@ -155,7 +155,7 @@ November between 22:39 and 22:49 Pakistan time would also explain two earlier ve
 ### Delete the branch `claude/publish-dry-run` (two minutes)
 
 **Why:** a push to it would run a test workflow that makes real attestations, and the agent's own
-delete was refused ([details](../.planning/STATE.md#current-position-2026-12-10), "The dry run").
+delete was refused ([details](../.planning/STATE.md#current-position-2026-12-12), "The dry run").
 
 1. On <https://github.com/ar27111994/maalik-e-makaan/branches>, click the branch's bin icon, or run
    `git push origin --delete claude/publish-dry-run` from a clone signed in as you.
@@ -492,7 +492,9 @@ accept it ([details](../.planning/PROJECT.md#open-proposals)).
   providers; and the 2027 and 2028 plans (WhatsApp, mandates, tenants, oversight, hostels, Raast
   partners, open banking after the reply).
 - Before the store artwork, with the launch milestone: screenshots plain or framed with captions,
-  and which screens come first (the overdue list, a receipt, the caretaker handover)
+  which screens come first, and whether the Urdu set shows the tenants' names in Urdu script. The
+  sets exist as plain screens in a provisional order, made by the tests on every change; they are
+  in `app/test/src/store/goldens/`
   ([app-icon](roadmap/app-icon.md#questions-for-the-owner)).
 
 ## Checks by hand

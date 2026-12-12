@@ -64,8 +64,14 @@ in the consoles.
   ([web.dev](https://web.dev/articles/maskable-icon)).
 - **Screenshots.** The browser UAT already drives the landlord's journeys on a seeded local stack
   with Playwright ([uat.md](../../docs/uat.md)); there are no Flutter integration tests on Android
-  or iOS (NFR-07, [REQUIREMENTS.md](../../.planning/REQUIREMENTS.md)), and nothing captures store
-  screenshots.
+  or iOS (NFR-07, [REQUIREMENTS.md](../../.planning/REQUIREMENTS.md)). The screen goldens already
+  draw whole screens on Linux with the real fonts, in English and Urdu, and CI compares them on
+  every pull request. Play takes a phone screenshot of 1,080 × 1,920 (9:16, the shape it promotes)
+  and the App Store a 6.9-inch iPhone set of 1,320 × 2,868, which it scales for smaller iPhones;
+  neither takes an image with an alpha channel. _(Unconfirmed: Apple's specification page, read
+  through a summariser on 12 December 2026, names the medium iPhone size, 1,206 × 2,622, as the
+  required one, where guides say one 6.9-inch set is enough. App Store Connect settles it; a
+  medium set is one more size in the test and in the exporter's `DEVICES` and `LIMITS`.)_
 
 ## Design
 
@@ -90,10 +96,18 @@ in the consoles.
 - **iOS by hand, once.** An `AppIcon.icon` made in Icon Composer and committed as source; this needs
   a Mac. Keep a generated asset-catalogue icon for iOS 15 to 18 unless a simulator test shows Xcode
   produces one from the `.icon` file.
-- **Screenshots from code.** A fictional portfolio seeded by script (fictional names, no real phone
-  numbers or CNICs), captured in English and in right-to-left Urdu by integration tests on an
-  Android emulator and, in the macOS release job, an iOS simulator. The sets can then be redone for
-  every release. Captions, if any, go through the Urdu review.
+- **Screenshots from code.** The screenshots are goldens:
+  [`store_screenshots_test.dart`](../../app/test/src/store/store_screenshots_test.dart) draws the
+  whole app through its router at each store's size and 3x, in English and right-to-left Urdu, on
+  the tests' made-up portfolio, and CI compares every image on every pull request. CI fails a
+  change to a screen the stores show until its screenshots are re-recorded and reviewed, and fails
+  on a golden that no scene records any more, so every release tag carries its own screens and no
+  others. `make store-screenshots` writes the files the stores take
+  (8-bit RGB, no alpha) to `app/build/store-screenshots/`, and `make store-screenshots-check` keeps
+  the sizes, names and counts in CI. The test fails on any pixel that is not opaque and on
+  anything shaped like a phone number, CNIC or IBAN. They are drawn on Linux, not on an emulator
+  or simulator, so they show no status bar; the platform is set for each store, so iPhone's are
+  drawn as iOS. Captions, if any, go through the Urdu review.
 
 ### The mark
 
@@ -159,9 +173,10 @@ letterheads are not ready at the first submission, the set is updated when they 
 4. **S:** Play 512 px icon and the 1,024 × 500 feature graphic, with an Urdu variant. The icon is
    generated (`app/android/store/play-icon-512.png`); the feature graphic is still to make.
 5. **M:** screenshot harness and fictional seed; the Android phone set in English and Urdu (first
-   half of the former L item).
-6. **M:** the iPhone set in English and Urdu from the macOS job, and the iPad set if iPad stays
-   (second half).
+   half of the former L item). Done 12 December 2026, as goldens (see
+   [Screenshots from code](#design)).
+6. **M:** the iPhone set in English and Urdu, and the iPad set if iPad stays (second half). The
+   6.9-inch iPhone set is done with item 5; the iPad set waits on the owner's choice.
 
 ## Depends on / Unblocks
 
@@ -184,10 +199,12 @@ letterheads are not ready at the first submission, the set is updated when they 
   and the check fails without it.
 - **A blank icon on older iOS** if the fallback is removed untested. Test on an iOS 15 simulator
   before release.
-- **Stale screenshots.** Generate them from code, and regenerate when a captured screen's goldens
-  change.
-- **Real data in a screenshot.** Only the fictional seed is ever captured, and the reviewer checks
-  every image, as with goldens.
+- **Stale screenshots.** They are goldens, so CI fails on a screen that no longer matches its
+  screenshot, and the pull request that changes the screen re-records it.
+- **Real data in a screenshot.** Only the tests' made-up data is ever drawn; the test refuses text
+  shaped like a phone number, CNIC or IBAN, and the reviewer checks every image, as with goldens.
+- **No status bar.** Drawn off-device, the screenshots show the app alone. If a reviewer or the
+  owner wants the device's status bar, a framed set adds one.
 
 ## Done when
 
@@ -212,5 +229,8 @@ stale, damaged or stray output.
 Answered on 23 November 2026: the mark is the twin gables, a house with no letter of either script
 in it (D-26). Still open:
 
-- Screenshot style: plain screens, or framed with captions?
-- Which flows come first: the overdue list, a receipt, the caretaker handover?
+- Screenshot style: plain screens, or framed with captions? Plain for now.
+- Which flows come first? For now: the dashboard, money owed, a receipt, a tenant's ledger, cash
+  with the caretaker, police registration and the tax year.
+- The Urdu set shows the tenants' names in Latin letters, as the test data has them. Should they be
+  in Urdu script?

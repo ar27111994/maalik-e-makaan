@@ -245,6 +245,12 @@ human version; `.planning/PROJECT.md` (<!-- docs:decision-range from .planning/P
   only on Linux: `make goldens`.
 - Review every changed image before committing it, and say in the pull request which goldens
   changed and why. A failing comparison in CI uploads the diffs as `golden-failures-<package>`.
+- The store screenshots are goldens too: `app/test/src/store/store_screenshots_test.dart` draws
+  the whole app, through its router, at each store's size and 3x, in English and Urdu, on a
+  made-up portfolio. It fails on a pixel that is not opaque and on anything shaped like a phone
+  number, CNIC or IBAN, so a screen that starts showing one is answered by changing the made-up data, never the check.
+  A change that alters a screen the stores show re-records them with `make goldens`, and the
+  pull request says so; `make store-screenshots` turns them into the files the stores take.
 
 ## Generated files
 
@@ -260,6 +266,7 @@ schema and the commits.
 | `packages/mm_ui/assets/fonts/NotoSansArabic-Variable.ttf`, `NotoNastaliqUrdu-Wordmark.ttf`                                                                                                          | `design/fonts/`, `appName` in `app/lib/l10n/arb/app_ur.arb`                                                                                                                                                     | `make fonts`                                |
 | The app's launcher icons (in `app/android/`, `app/ios/`, `app/web/`; `tool/design/build_app_icons.py`)                                                                                              | `website/src/lib/brand.ts`, the colour tokens, `appName` in `app/lib/l10n/arb/app_en.arb`                                                                                                                       | `make app-icons`                            |
 | Every file `tool/contracts/generate.py` writes, among them `contracts/*_vectors.json` (but not `amount_vectors.json`, written by hand), `amount_lexicon.g.dart` and the `-- GENERATED` pgTAP suites | `tool/contracts/generate.py` (and its `time_zones.py` and `amounts.py`), `contracts/clean_text.json` and `contracts/amount_lexicon.json` (both written by hand), the `tzdata` pinned in `tool/requirements.txt` | `make contracts`                            |
+| The store screenshots in `app/build/store-screenshots/` (not committed; `make store-screenshots-check` checks the goldens they come from)                                                           | the store goldens in `app/test/src/store/goldens/`                                                                                                                                                              | `make store-screenshots`                    |
 | `app/lib/l10n/generated/`                                                                                                                                                                           | `app/lib/l10n/arb/*.arb`                                                                                                                                                                                        | `make codegen`                              |
 | `website/src/data/roadmap.json`                                                                                                                                                                     | `.github/roadmap.toml`                                                                                                                                                                                          | `make roadmap`                              |
 | The facts the docs repeat, between `<!-- docs:KEY … -->` and `<!-- /docs:KEY -->` (in YAML, `# docs:KEY …` and `# /docs:KEY`)                                                                       | the source each marker names (`python3 tool/docs/sync_facts.py --list`)                                                                                                                                         | `make docs`                                 |

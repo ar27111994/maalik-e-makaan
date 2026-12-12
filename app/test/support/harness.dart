@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +39,7 @@ import 'package:maalik_e_makaan/src/features/reminders/application/reminders.dar
 import 'package:maalik_e_makaan/src/features/reminders/data/reminder_repository.dart';
 import 'package:maalik_e_makaan/src/features/team/data/team_repository.dart';
 import 'package:maalik_e_makaan/src/features/tenants/data/tenant_repository.dart';
+import 'package:maalik_e_makaan/src/routing/app_router.dart';
 import 'package:maalik_e_makaan/src/routing/routes.dart';
 import 'package:maalik_e_makaan/src/settings/app_settings.dart';
 import 'package:mm_core/mm_core.dart';
@@ -340,6 +344,67 @@ Future<TestApp> pumpScreen(
     await tester.pump();
   }
   return testApp;
+}
+
+/// A [TestApp] on a device set up as [variant]: its language, theme and
+/// contrast in the device's settings, as a person would set them.
+TestApp appFor(MmVariant variant) => TestApp(
+  language: variant.locale.languageCode,
+  settings: {
+    AppSettings.themeKey: variant.brightness == Brightness.dark
+        ? 'dark'
+        : 'light',
+    AppSettings.highContrastKey: variant.highContrast,
+  },
+);
+
+/// Pumps the whole app, its router, its portfolio gate and its shell, with
+/// [app]'s fakes ([appFor] the variant unless given), on a window of [size]
+/// logical pixels at [pixelRatio] device pixels each, with the variant's text
+/// size. It opens [location] through the app's router when given, and lets
+/// the app settle.
+Future<TestApp> pumpApp(
+  WidgetTester tester, {
+  MmVariant variant = MmVariant.light,
+  TestApp? app,
+  Size size = const Size(360, 740),
+  double pixelRatio = 1,
+  String? location,
+}) async {
+  tester.view
+    ..physicalSize = size * pixelRatio
+    ..devicePixelRatio = pixelRatio;
+  addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = variant.textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  final testApp = app ?? appFor(variant);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: testApp.overrides,
+      retry: (_, _) => null,
+      child: const MaalikApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  if (location != null) {
+    ProviderScope.containerOf(tester.element(find.byType(MaalikApp)))
+        .read(routerProvider)
+        .go(location);
+    await tester.pumpAndSettle();
+  }
+  return testApp;
+}
+
+/// The whole window as the device shows it: every physical pixel, at the
+/// view's pixel ratio (a golden of a finder is captured at one pixel per
+/// logical pixel instead).
+Future<ui.Image> captureWindow(WidgetTester tester) async {
+  final view = tester.binding.renderViews.single;
+  final layer = view.debugLayer! as OffsetLayer;
+  final image = await tester.binding.runAsync(
+    () => layer.toImage(view.paintBounds),
+  );
+  return image!;
 }
 
 /// Another account, whose session replaces the user's in
