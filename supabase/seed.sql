@@ -300,7 +300,7 @@ begin
 
   -- Reminders already sent -------------------------------------------------------------------
   insert into public.reminder_logs (portfolio_id, lease_id, channel, template, language, message_preview, sent_by, sent_at)
-  values (v_pid, v_l_zafar, 'whatsapp', 'overdue_gentle', 'roman_ur',
+  values (v_pid, v_l_zafar, 'whatsapp', 'overdue', 'roman_ur',
           'Assalam-o-Alaikum Zafar sahib, hamare record ke mutabiq…', v_manager, now() - interval '3 days');
 
   perform set_config('request.jwt.claims', '', true);
