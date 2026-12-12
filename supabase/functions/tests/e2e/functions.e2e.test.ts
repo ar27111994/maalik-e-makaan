@@ -50,6 +50,41 @@ function call(name: string, token: string | null, init: RequestInit = {}, query 
   return fetch(functionUrl(name, query), { ...init, headers });
 }
 
+// The logins supabase/seed.sql makes for local development (its header lists them). The stack
+// loads the seed when it starts, so a seed that GoTrue cannot read fails here, not on a
+// developer's first sign-in.
+const SEEDED = [
+  ['ahmed@demo.maalik.local', 'owner'],
+  ['imran@demo.maalik.local', 'manager'],
+  ['sana@demo.maalik.local', 'accountant'],
+  ['usman@demo.maalik.local', 'viewer'],
+] as const;
+
+Deno.test({
+  name: "the seed's demo logins sign in and see the demo portfolio in their role",
+  ignore: !ENABLED,
+  async fn() {
+    for (const [email, role] of SEEDED) {
+      const client = createClient(url, publishableKey, { auth: { persistSession: false } });
+      const session = await client.auth.signInWithPassword({ email, password: 'Maalik@2026' });
+      assert(session.data.session, `${email}: ${session.error?.message ?? 'no session'}`);
+      const { data, error } = await client
+        .from('portfolio_members')
+        .select('role, portfolios(name)')
+        .eq('user_id', session.data.session.user.id);
+      if (error) throw error;
+      // An untyped client types the embedded portfolio as a list; PostgREST sends the one row
+      // a foreign key names as an object.
+      assertEquals(
+        data as unknown,
+        [{ role, portfolios: { name: 'Raza Family Properties' } }],
+        email,
+      );
+      await client.auth.signOut({ scope: 'local' });
+    }
+  },
+});
+
 Deno.test({
   name: 'health answers liveness publicly',
   ignore: !ENABLED,
