@@ -31,7 +31,9 @@ actions](release-readiness.md#owner-actions) keeps the history.
   ones](#later-decisions-not-due-yet).
 - **Checks by hand, any time:** [the e-mails in Gmail](#check-the-apps-e-mails-in-gmail), [the old
   address](#check-the-old-web-app-address), [your phones](#check-the-links-on-your-phones), [a 1.4.3
-  download](#check-a-143-download), [the .tech terms](#read-the-tech-funds-terms-you-accepted);
+  download](#check-a-143-download), [auto-renew for
+  mmakaan.app](#turn-on-auto-renew-for-mmakaanapp-two-minutes), [the .tech
+  terms](#read-the-tech-funds-terms-you-accepted);
   [Checkly](#check-the-monitors-when-checklys-trial-ends) when its trial ends.
 - **Also:** [optional](#optional), [not sure if done](#not-sure-if-done), [standing
   rules](#standing-rules), [recently done](#recently-done).
@@ -534,6 +536,20 @@ to run the full check ([details](../SECURITY.md#checking-a-download)).
    ```
 
 **Done when:** it ends without an error. **Then tell the agent:** your `gh` version and the output.
+
+### Turn on auto-renew for mmakaan.app (two minutes)
+
+**Why:** the website, the web app, the app's links and the company's e-mail all run on
+`mmakaan.app`, registered at Dynadot for one year in November 2026. If it lapses, all of them stop
+at once, and a lapsed name can be taken by someone else. Dynadot listed its renewal at $14.50 a
+year on 12 December 2026. `mmakaan.tech` needs nothing: it can lapse when its free year ends on
+8 December 2027, unless you enter a later round of the .tech fund.
+
+1. In Dynadot, open My Domains, then `mmakaan.app`.
+2. Turn on auto-renew, and check that the card or account balance it charges is current.
+3. Note the expiry date shown there.
+
+**Done when:** auto-renew is on. **Then tell the agent:** the expiry date, so it can be recorded.
 
 ### Read the .tech fund's terms you accepted
 
