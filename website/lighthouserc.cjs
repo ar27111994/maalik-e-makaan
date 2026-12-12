@@ -61,17 +61,20 @@ const pages = walk(dist)
   .sort();
 
 /**
- * The bytes of images a page may load in Lighthouse's mobile run: 120 KiB. Only the home and
+ * The bytes of images a page may load in Lighthouse's mobile run: 64 KiB. Only the home and
  * features pages have images (the app's screenshots, src/components/AppScreenshot.astro). On
- * this profile (412 px wide at 1.75) the browser picks each one's 540 px AVIF, 16 to 20 KB, and
- * loads three on each page: the features page's last two are lazy and further down. The medians
+ * this profile (412 px wide at 1.75) the browser picks each one's 540 px AVIF, 15 to 21 KB, and
+ * loads three on each page: the features page's others are lazy and further down. The medians
  * of three runs in December 2026 were 53,385 bytes on /, 53,538 on /features/, 54,555 on /ur/
- * and 54,718 on /ur/features/; every other page reports 0. The PNG originals (about 550 KB for
- * three) fail it; the 540 px WebP (about 75 KB for three) would pass, so the e2e suite checks
- * the AVIF source instead (tests/e2e/screenshots.spec.ts). Raise it on purpose when a screen is
- * added.
+ * and 54,718 on /ur/features/ (each response's headers add about 950); every other page
+ * reports 0. The heaviest three 540 px AVIF files come to 59,085 bytes, so any three of today's
+ * screens pass and any four fail. It also fails, measured the same way, the 540 px WebP that a
+ * lost AVIF source would send (77,165 bytes and up), the 720 px AVIF that a wrong `sizes` makes
+ * a phone fetch (66,436 and up) and the PNG originals (about 320 KB).
+ * tests/e2e/screenshots.spec.ts checks the AVIF source and the file each width picks as well.
+ * Raise the budget on purpose when a page should show more, never to make a run pass.
  */
-const IMAGE_BYTES = 120 * 1024;
+const IMAGE_BYTES = 64 * 1024;
 
 /**
  * The 95 budget, judged on the median of the runs (Lighthouse CI's default

@@ -18,7 +18,7 @@ scenes:
     alt: "The dashboard for this month: how much of the month's dues have been paid, the money received this month, the amount overdue and the total still owed. Below are the units let and the app's menu."
   money:
     caption: "Who owes what, and since when"
-    alt: "The Money screen: the totals owed, overdue and held as credit, then who owes what, the longest overdue first. Each tenant has their unit, when they last paid, and a warning of how much is overdue and for how long."
+    alt: "The Money screen: the totals owed, overdue and held as credit. Below is who owes what, the longest overdue first, with each tenant's unit and when they last paid, and for a tenant who is overdue, a warning of how much and for how long."
   receipt:
     caption: "A numbered receipt for every payment"
     alt: "A numbered rent receipt, with the landlord's name at the top: the amount received, who paid it and for which unit, the date, how it was paid, the reference, and the month of rent it pays."

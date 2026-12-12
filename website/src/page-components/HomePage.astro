@@ -96,7 +96,10 @@ const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
         {shots.heading}
       </h2>
       <p class="screenshots__note">{screenshotsNote}</p>
-      {/* On a phone the screens scroll sideways in a box of their own, which keyboard users reach too. */}
+      {/* On a phone the screens scroll sideways in a box of their own, which keyboard users reach
+           too. From the tablet breakpoint all three fit and nothing scrolls, yet the box keeps its
+           tab stop, which then only says the section's name: the site runs no script that could
+           take it away, and the wide tables' boxes (src/lib/markdown/tables.ts) do the same. */}
       <div
         class="screenshots scroll-cue"
         role="region"
@@ -111,7 +114,7 @@ const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
               <AppScreenshot
                 locale={locale}
                 scene={scene}
-                sizes="(width >= 52.5rem) 20rem, 16rem"
+                sizes="(width >= 65rem) 20rem, (width >= 52.5rem) calc((100vw - 5rem) / 3), 16rem"
               />
             </li>
           ))}
@@ -278,6 +281,12 @@ const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
    * The screens: a row that scrolls sideways on a phone, a screen and a part of the next in view
    * so it is clear there are more, and three side by side from the tablet breakpoint. The grid's
    * flow and the snapping follow the page's direction, so in Urdu the first screen is on the right.
+   * A column is 16rem but never more than 85% of the box, so with the reader's text at 200% a
+   * screen and its caption still fit in the box and the next screen still shows at its edge.
+   *
+   * The images' `sizes` follow these widths: 16rem on a phone; from 52.5rem, a third of what
+   * the container (the page less two 1.5rem gutters) leaves after the two 1rem gaps, which
+   * reaches the columns' 20rem at 65rem.
    */
   .screenshots__heading {
     margin-block-end: var(--mm-space-s3);
@@ -299,7 +308,7 @@ const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
   .screenshots__list {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: 16rem;
+    grid-auto-columns: min(16rem, 85%);
     gap: var(--mm-space-s4);
     margin: 0;
     padding: 0;

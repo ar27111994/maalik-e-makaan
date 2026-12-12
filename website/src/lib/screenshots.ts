@@ -66,7 +66,12 @@ export function collectScreenshots<T>(
   files: Readonly<Record<string, T>>,
 ): Record<Locale, Screenshot<T>[]> {
   const entries = Object.entries(files);
-  if (entries.length === 0) throw new Error(`${GOLDENS_DIR} holds no store screenshots: ${FIX}`);
+  // Nothing at all is either no goldens or a glob that misses them, and only the reader can tell.
+  if (entries.length === 0) {
+    throw new Error(
+      `${GOLDENS_DIR} holds no store screenshots, or the glob in src/lib/screenshot-images.ts does not reach them: ${FIX}, or correct the glob`,
+    );
+  }
   const found = new Map<Locale, Screenshot<T>[]>(LOCALES.map((locale) => [locale, []]));
   for (const [key, file] of entries) {
     const match = KEY.exec(key);

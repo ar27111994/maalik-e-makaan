@@ -306,7 +306,7 @@ date, the not-advice notice and its sources.
   (`../app/test/src/store/goldens/play/`, recorded by `make goldens`), so each Deploy shows the
   screens of the tag it builds, under that tag's version number. Astro turns each into AVIF, with
   WebP for older browsers, at 360, 540 and 720 pixels wide; they load lazily and sit below the
-  first screen on a phone. Lighthouse holds the page's images to 120 KiB (`lighthouserc.cjs`). The
+  first screen on a phone. Lighthouse holds the page's images to 64 KiB (`lighthouserc.cjs`). The
   captions and alt text in `src/content/screenshots/` are keyed by scene and carry no figures,
   names or dates, so a new release does not make them wrong. A new or renamed scene fails the
   build until it has words in both languages and a place in `src/lib/screenshots.ts`; a scene

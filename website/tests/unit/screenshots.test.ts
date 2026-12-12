@@ -6,7 +6,6 @@ import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 import { LOCALES } from "../../src/i18n/locales.ts";
 import { screenshotsSchema } from "../../src/lib/content/schemas.ts";
-import { GOLDEN_FILES, SCREENSHOTS } from "../../src/lib/screenshot-images.ts";
 import {
   checkDescribed,
   checkPlaced,
@@ -62,7 +61,11 @@ describe("collectScreenshots", () => {
   });
 
   test.each([
-    ["no golden at all", {}, `${GOLDENS_DIR} holds no store screenshots`],
+    [
+      "no golden at all, naming the glob as the other cause",
+      {},
+      `${GOLDENS_DIR} holds no store screenshots, or the glob in src/lib/screenshot-images.ts does not reach them: record the store screenshots again with \`make goldens\` (on Linux), or correct the glob`,
+    ],
     [
       "a misnamed file",
       { ...files(["01_dashboard.png"]), [key("ur", "02 money.png")]: "" },
@@ -233,7 +236,13 @@ describe("the store goldens in the repository", () => {
     }
   });
 
-  test("the build's glob finds exactly these files, and reads them in the stores' order", () => {
+  test("the build's glob finds exactly these files, and reads them in the stores' order", async () => {
+    // Imported here, not at the top of the file: the module checks the goldens and their places
+    // when it loads, so a mistyped glob or a scene with no place fails this test by name, and every
+    // other test in the file still runs and reports.
+    const loading = import("../../src/lib/screenshot-images.ts");
+    await expect(loading).resolves.toHaveProperty("SCREENSHOTS");
+    const { GOLDEN_FILES, SCREENSHOTS } = await loading;
     expect(Object.keys(GOLDEN_FILES).sort()).toEqual(
       LOCALES.flatMap((locale) => goldens[locale].map((name) => key(locale, name))).sort(),
     );
