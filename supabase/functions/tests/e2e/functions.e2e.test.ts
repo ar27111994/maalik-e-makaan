@@ -52,7 +52,8 @@ function call(name: string, token: string | null, init: RequestInit = {}, query 
 
 // The logins supabase/seed.sql makes for local development (its header lists them). The stack
 // loads the seed when it starts, so a seed that GoTrue cannot read fails here, not on a
-// developer's first sign-in.
+// developer's first sign-in. Their shared password is read from the seed, its one source.
+const SEED = new URL('../../../seed.sql', import.meta.url);
 const SEEDED = [
   ['ahmed@demo.maalik.local', 'owner'],
   ['imran@demo.maalik.local', 'manager'],
@@ -64,9 +65,11 @@ Deno.test({
   name: "the seed's demo logins sign in and see the demo portfolio in their role",
   ignore: !ENABLED,
   async fn() {
+    const password = (await Deno.readTextFile(SEED)).match(/extensions\.crypt\('([^']+)'/)?.[1];
+    assert(password, 'supabase/seed.sql no longer sets the demo password with extensions.crypt');
     for (const [email, role] of SEEDED) {
       const client = createClient(url, publishableKey, { auth: { persistSession: false } });
-      const session = await client.auth.signInWithPassword({ email, password: 'Maalik@2026' });
+      const session = await client.auth.signInWithPassword({ email, password });
       assert(session.data.session, `${email}: ${session.error?.message ?? 'no session'}`);
       const { data, error } = await client
         .from('portfolio_members')
