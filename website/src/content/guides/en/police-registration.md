@@ -120,9 +120,9 @@ In April 2026 the provincial government announced that registration would be enf
 
 **In practice.** The [Islamabad Capital Territory Police](https://islamabadpolice.gov.pk/srv-tr.php) say registration is mandatory for all tenants. You can register through the online form on their website, at any Police Khidmat Markaz, or at the local police station. They ask for the tenant's and owner's CNIC copies and the original rent agreement; the online form also asks for both sides of the CNIC, passport-size photos and a thumb impression photographed on plain paper. We could not confirm the fee from an official source.
 
-## How Maalik-e-Makaan will help
+## How Maalik-e-Makaan helps
 
-When version 1.0 is released, the app will keep each tenancy's police registration with it: the status, the channel, the reference number and the date. It will remind you before the deadline, counted the way each law does:
+The app keeps each tenancy's police registration with it: the status, the channel, the reference number and the date. It reminds you before the deadline, counted the way each law does:
 
 - **Punjab:** 15 days from the tenancy's start (possession);
 - **Sindh:** by the end of the second day after the tenancy's start. The app does not record the hour of possession, so this date can fall a few hours after the 48 hours end: register as soon as you can within 48 hours;

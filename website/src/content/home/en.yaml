@@ -10,7 +10,7 @@ title: "Maalik-e-Makaan: rent records for Pakistani landlords"
 description: "An app for Pakistani landlords: rent, receipts in English or Urdu, WhatsApp reminders, police registration and tax-year records in one place. Free in early access."
 hero:
   heading: "Rent, receipts and records for Pakistani landlords"
-  lede: "Maalik-e-Makaan replaces the register, the spreadsheet and the WhatsApp thread with one ledger you can trust. It shows who owes what, and since when, in English or Urdu. Version 1.0 is out: open the web app and create your account. It is free during early access."
+  lede: "Maalik-e-Makaan replaces the register, the spreadsheet and the WhatsApp thread with one ledger you can trust. It shows who owes what, and since when, in English or Urdu. Open the web app and create your account. It is free during early access."
   primaryCta:
     label: "Try the calculators"
     href: "/tools/"
@@ -86,7 +86,7 @@ faq:
     href: "/faq/"
 closing:
   heading: "Keep every rupee accounted for"
-  body: "Version 1.0 is out. The download page shows where to get it: the web app, installable files for Android and a build for iPhone testers."
+  body: "The download page shows where to get the app: the web app, installable files for Android and a build for iPhone testers."
   cta:
     label: "Where to get the app"
     href: "/download/"

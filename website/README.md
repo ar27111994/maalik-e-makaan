@@ -260,6 +260,17 @@ a page lacks its twin.
 - Legal and tax content is informational: dated, citing official sources inline, and saying
   plainly that it is not legal or tax advice. The facts come from
   [`.planning/research/website-facts.md`](../.planning/research/website-facts.md).
+- Copy about the app names no version number and speaks of the app in the present tense. The
+  footer, the download page and the release notes give the current version, from the release
+  manifest, and the first release keeps its date ("first released on 9 November 2026").
+  `tests/unit/content.test.ts` checks the version in the home, features, FAQ, how-it-works,
+  download, pricing and company pages, and in the guides and calculators, front matter included;
+  the licences (the SIL Open Font License is "version 1.1") and the legal pages are left out. It
+  checks the tense in part: every guide has a "How Maalik-e-Makaan helps" section in both
+  languages with no future tense in it, and the home, features, FAQ, how-it-works and download
+  pages never say, in English or Urdu, that the app is in development or not yet released. The
+  rest of the tense is for the writer and the reviewer, since some future is true ("the app is
+  coming to Google Play").
 
 ### Add a page
 

@@ -91,6 +91,6 @@ Premises in a cantonment, including the cantonments of Lahore, Karachi, Rawalpin
 - **Registration.** Under section 17 of the [Registration Act 1908](https://pakistancode.gov.pk/pdffiles/administrator0f29bc9f1e3dfed37c0034eed1e29d53.pdf), a lease from year to year, for more than a year, or reserving a yearly rent must be registered, and the courts have held that an unregistered document that needed registration does not create rights in the property (_Allah Diwaya v. Ghulam Fatima_, PLD 2008 SC 73, as cited by the [Sindh High Court in C.P. S-352/2018](https://caselaw.shc.gov.pk/caselaw/view-file/MTMwMzc1Y2Ztcy1kYzgz)). That is the usual reason agreements are written for 11 months, although no official source we found describes the practice itself.
 - **Stamp duty.** Agreements are written on e-stamp paper, bought through the provincial e-stamping systems, such as [Punjab's](https://pitb.gov.pk/estamping). We could not confirm the current duty on a rent agreement in any province, so we do not state an amount.
 
-## How Maalik-e-Makaan will help
+## How Maalik-e-Makaan helps
 
-Version 1.0 will keep the agreement with each tenancy: the date it was signed, the e-stamp number and amount, the Punjab Rent Registrar status, registration number and date, the permitted use and whether subletting is allowed. It will remind you when an agreement is about to end and when the yearly increase is due.
+The app keeps the agreement with each tenancy: the date it was signed, the e-stamp number and amount, the Punjab Rent Registrar status, registration number and date, the permitted use and whether subletting is allowed. It reminds you when an agreement is about to end and when the yearly increase is due.

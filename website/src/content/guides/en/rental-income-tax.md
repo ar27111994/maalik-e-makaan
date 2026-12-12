@@ -103,10 +103,10 @@ Tax deducted under section 155 is **adjustable**: it counts towards the landlord
 
 Send a text message to **9966** with the word ATL, a space and the 13-digit CNIC number (for a company or AOP, its 7-digit NTN), or search the [ATL on the FBR website](https://e.fbr.gov.pk/ATLSearchUtilityIT.aspx).
 
-## How Maalik-e-Makaan will help
+## How Maalik-e-Makaan helps
 
-The app does not estimate your final tax. When version 1.0 is released, it will:
+The app does not estimate your final tax. It:
 
-- record the tax a tenant withholds on each payment, with the certificate or CPR number, so that the cash plus the tax withheld settles the rent due;
-- work out the one-fifth repairs allowance;
-- give you a July–June statement for each property, with the gross rent, the tax withheld, the repairs allowance and other expenses, for your tax adviser. The statement is not tax advice.
+- records the tax a tenant withholds on each payment, with the certificate or CPR number, so that the cash plus the tax withheld settles the rent due;
+- works out the one-fifth repairs allowance;
+- gives you a July–June statement for each property, with the gross rent, the tax withheld, the repairs allowance and other expenses, for your tax adviser. The statement is not tax advice.

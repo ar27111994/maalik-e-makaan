@@ -59,7 +59,9 @@ MAILPIT_URL=$(field MAILPIT_URL)
 # A reset restarts Auth and the REST API (PostgREST reconnects with a
 # back-off of up to 32 seconds), and the reset command does not wait for them.
 # Each request has 5 seconds, so a service that holds a connection open
-# without answering cannot outlast the deadline.
+# without answering cannot stall the wait. The deadline is checked between
+# attempts: an attempt that starts just before 90 seconds can take 10 more,
+# and its success still counts, so the wait ends within about 100 seconds.
 ready() {
   curl -fs --max-time 5 -o /dev/null "$API_URL/auth/v1/health" \
     && curl -fs --max-time 5 -o /dev/null "$API_URL/rest-admin/v1/ready"

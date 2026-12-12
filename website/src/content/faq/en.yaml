@@ -8,14 +8,14 @@
 title: "Questions and answers"
 description: "Answers about Maalik-e-Makaan: getting the app, what it records, languages, caretakers, privacy, tax withholding, police registration and calculators."
 heading: "Questions and answers"
-intro: "Short answers about the app, the law it helps you keep track of, and this website. Version 1.0 of the app was released on 9 November 2026, and the answers about the app describe what it does today."
+intro: "Short answers about the app, the law it helps you keep track of, and this website. The app was first released on 9 November 2026, and the answers about the app describe what it does today."
 groups:
   - heading: "The app"
     items:
       - question: "What is Maalik-e-Makaan?"
         answer: "An app for landlords in Pakistan to keep one trustworthy record of their properties, tenants, rent, payments, receipts, utility bills and paperwork, in English or Urdu. It is meant for the owner of a few portions, flats or shops, the overseas owner whose property a relative looks after, and the small hostel or plaza owner."
       - question: "Can I use it now?"
-        answer: "Yes. Version 1.0 was released on 9 November 2026, and anyone can sign up. The web app works in any modern browser on a phone or computer. For Android, installable files are attached to each release on GitHub, and the app is coming to Google Play. On iPhone, until the App Store listing is ready, testers can sign the build on GitHub with their own Apple Account. The download page has the links."
+        answer: "Yes. The app has been available since 9 November 2026, and anyone can sign up. The web app works in any modern browser on a phone or computer. For Android, installable files are attached to each release on GitHub, and the app is coming to Google Play. On iPhone, until the App Store listing is ready, testers can sign the build on GitHub with their own Apple Account. The download page has the links."
       - question: "What does it cost?"
         answer: "Nothing for now: the app is free while it is in early access. The pricing page has the details."
       - question: "Does Maalik-e-Makaan collect rent online?"
@@ -27,7 +27,7 @@ groups:
       - question: "Is it open source?"
         answer: "Yes. The app, its database and this website are public on GitHub under the MIT licence, so anyone can check how they work."
       - question: "What is planned next?"
-        answer: "The roadmap page shows what is planned after version 1.0, and the release notes page lists what changed in each version."
+        answer: "The roadmap page shows what is planned next, and the release notes page lists what changed in each version."
   - heading: "Rent, receipts and caretakers"
     items:
       - question: "How are receipt numbers kept?"
