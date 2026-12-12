@@ -109,6 +109,8 @@ void main() {
 
   testWidgets('the check finds phone numbers, CNICs and IBANs', (tester) async {
     final iban = Iban.parse('PK36SCBL0000001123456702');
+    // An account number may hold letters as well as digits.
+    final lettered = Iban.parse('PK18HABB00AB12CD34EF56GH');
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
@@ -125,6 +127,9 @@ void main() {
             Text(iban.value),
             // As the app prints one: in groups of four.
             Text(iban.formatted),
+            Text(lettered.value),
+            Text(lettered.formatted),
+            Text(lettered.masked),
           ],
         ),
       ),
@@ -137,6 +142,8 @@ void main() {
       'CNIC 35202-1234567-1',
       'PK36SCBL0000001123456702',
       'PK36 SCBL 0000 0011 2345 6702',
+      'PK18HABB00AB12CD34EF56GH',
+      'PK18 HABB 00AB 12CD 34EF 56GH',
     ]);
   });
 }
@@ -262,12 +269,13 @@ List<String> personalNumbers(WidgetTester tester) => [
 ].where(_personalNumber.hasMatch).toList();
 
 /// Text shaped like a phone number (Pakistani, as `PhoneNumber.national`
-/// prints it, or any other in E.164), a CNIC, or an IBAN with or without
-/// the spaces `Iban.formatted` puts between its groups of four. A masked
-/// IBAN (`Iban.masked`) shows only its last four digits and passes.
+/// prints it, or any other in E.164), a CNIC, or a Pakistani IBAN (whose
+/// account part may hold letters) with or without the spaces
+/// `Iban.formatted` puts between its groups of four. A masked IBAN
+/// (`Iban.masked`) shows only its last four characters and passes.
 final _personalNumber = RegExp(
   r'\+\s?(?:92|\d[\d\s]{6,}\d)'
   r'|\b0\d{2,3}[\s-]?\d{6,8}\b'
   r'|\b\d{5}-?\d{7}-?\d\b'
-  r'|\bPK\d{2}\s?[A-Z]{4}(?:\s?\d{4}){4}\b',
+  r'|\bPK\d{2}\s?[A-Z]{4}(?:\s?[A-Z0-9]{4}){4}\b',
 );
