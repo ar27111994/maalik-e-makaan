@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.1](https://github.com/ar27111994/maalik-e-makaan/compare/v1.5.0...v1.5.1) (2026-12-12)
+
+
+### Documentation
+
+* **docs:** ask the owner to turn on auto-renew for mmakaan.app ([#154](https://github.com/ar27111994/maalik-e-makaan/issues/154)) ([2a38fd5](https://github.com/ar27111994/maalik-e-makaan/commit/2a38fd5e75aeaf7f88d9c5cbf780f8b2833bc102))
+* **docs:** record release 1.5.0, and re-running a build that never got a runner ([#122](https://github.com/ar27111994/maalik-e-makaan/issues/122)) ([faa8d6b](https://github.com/ar27111994/maalik-e-makaan/commit/faa8d6b364ba149f3f0d68e9f5300b2450b619c7))
+* **docs:** record that round one of the .tech fund is skipped ([#152](https://github.com/ar27111994/maalik-e-makaan/issues/152)) ([f65b795](https://github.com/ar27111994/maalik-e-makaan/commit/f65b795410cc6a63973763a25944408bd2e150b2))
+* **docs:** record the AWS credits, and ask the owner what they should pay for ([#134](https://github.com/ar27111994/maalik-e-makaan/issues/134)) ([542f751](https://github.com/ar27111994/maalik-e-makaan/commit/542f751b0a11d218b465dfec49647803f8ef3153))
+* **docs:** record the owner's AWS and .tech answers, and the fund's three rounds ([#151](https://github.com/ar27111994/maalik-e-makaan/issues/151)) ([8231fcc](https://github.com/ar27111994/maalik-e-makaan/commit/8231fcc05032389fde0025b3acb6fb260341512b))
+* **docs:** record what used the AWS credits, and the .tech fund decision ([#150](https://github.com/ar27111994/maalik-e-makaan/issues/150)) ([e5f0cec](https://github.com/ar27111994/maalik-e-makaan/commit/e5f0cec23a0a4928d81e63e27a7d96025428f7e6))
+
 ## [1.5.0](https://github.com/ar27111994/maalik-e-makaan/compare/v1.4.4...v1.5.0) (2026-11-23)
 
 
