@@ -86,7 +86,7 @@ faq:
     href: "/faq/"
 closing:
   heading: "Keep every rupee accounted for"
-  body: "The app is out. The download page shows where to get it: the web app, installable files for Android and a build for iPhone testers."
+  body: "The download page shows where to get the app: the web app, installable files for Android and a build for iPhone testers."
   cta:
     label: "Where to get the app"
     href: "/download/"
