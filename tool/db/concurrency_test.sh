@@ -854,7 +854,7 @@ for round in 1 2 3; do
   as_user "$RACER" "select public.delete_portfolio('${TRACK}', 'Racing ${round}');" \
     | psql_db >/dev/null 2>"$WORK/track_delete_${round}.err" &
   sleep 0.3
-  as_user "$RACER_MANAGER" "insert into public.reminder_logs (portfolio_id, lease_id, channel, template, language) values ('${TRACK}', '${TRACK_LEASES[0]}', 'whatsapp', 'rent_due', 'en');" \
+  as_user "$RACER_MANAGER" "insert into public.reminder_logs (portfolio_id, lease_id, channel, template, language) values ('${TRACK}', '${TRACK_LEASES[0]}', 'whatsapp', 'overdue', 'en');" \
     | psql_db >/dev/null 2>"$WORK/track_reminder_${round}.err" &
   as_user "$RACER_MANAGER" "insert into public.leases (id, portfolio_id, unit_id, tenant_id, start_date, monthly_rent) values ('00000000-0000-4000-8000-0000000000${round}0', '${TRACK}', '${ANNEX_UNIT}', '${ANNEX_TENANT}', '2026-09-01', 25000);" \
     | psql_db >/dev/null 2>"$WORK/track_lease_${round}.err" &
@@ -1826,7 +1826,7 @@ SQL
       ;;
     reminder_logs)
       RI_INSERT="insert into public.reminder_logs (portfolio_id, lease_id, channel, template, language)
-                 values ('${RI_ESTATE}', '${RI_LEASE}', 'whatsapp', 'rent_due', 'en');"
+                 values ('${RI_ESTATE}', '${RI_LEASE}', 'whatsapp', 'overdue', 'en');"
       ;;
     expenses)
       RI_INSERT="insert into public.expenses (portfolio_id, property_id, maintenance_request_id, category, amount, spent_on)
