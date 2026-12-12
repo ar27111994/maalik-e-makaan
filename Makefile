@@ -194,7 +194,7 @@ test-web: ## Website checks, unit tests, build, e2e and Lighthouse on a page sub
 	  && npm run lighthouse:ci
 
 .PHONY: test-tools
-test-tools: ## Unit tests of the repository tooling (coverage gate, text guard, plain-Urdu guard, markdownlint's relative-links rule, migration lint, tokens, icons, fonts, web and iOS packaging, Android manifest, roadmap, same-repository workflow calls and the actionlint canary, CI's commit-message ranges and concurrency, release provenance, the stack's reserved ports, formal installer, time-zone reference, amount lexicon and vector checks, the command map's rows)
+test-tools: ## Unit tests of the repository tooling (coverage gate, text guard, plain-Urdu guard, markdownlint's relative-links rule, migration lint, tokens, icons, fonts, web and iOS packaging, the store screenshots, Android manifest, roadmap, same-repository workflow calls and the actionlint canary, CI's commit-message ranges and concurrency, release provenance, the stack's reserved ports, formal installer, time-zone reference, amount lexicon and vector checks, the command map's rows)
 	python3 -m unittest discover -s tool -p 'test_*.py'
 	python3 -m unittest discover -s tool/coverage -p 'test_*.py'
 	python3 -m unittest discover -s tool/db -p 'test_*.py'
@@ -238,6 +238,14 @@ app-icons: ## Rebuild the app's launcher icons (Android, iOS, web, Google Play) 
 .PHONY: app-icons-check
 app-icons-check: ## Fail when the app's launcher icons are out of date with the brand mark or the tokens
 	python3 tool/design/build_app_icons.py --check
+
+.PHONY: store-screenshots
+store-screenshots: ## Write the Google Play and App Store screenshots, from the store goldens, to app/build/store-screenshots
+	python3 tool/design/export_store_screenshots.py
+
+.PHONY: store-screenshots-check
+store-screenshots-check: ## Fail when the store goldens are not the sizes, names or number of screens the stores take
+	python3 tool/design/export_store_screenshots.py --check
 
 .PHONY: test
 test: test-tools test-core test-ui test-app test-gallery test-db test-functions ## Run every fast test suite
