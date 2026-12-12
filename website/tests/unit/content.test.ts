@@ -160,9 +160,10 @@ describe("content facts", () => {
         expect(text, `${name}/${locale}.yaml`).not.toMatch(unreleased[locale]);
       }
     }
-    // Every guide says what the app does today under one heading in each language, and that
-    // section has no future tense: no "will" in English, and in Urdu no future ending (گا، گی
-    // or گے standing after a verb, as in "رکھے گی").
+    // Every guide says what the app does today under one heading in each language, in the
+    // present tense. The test catches the word "will" in English and, in Urdu, گا، گی or گے
+    // standing as a word (the future ending, as in "رکھے گی"). Other future forms, such as
+    // "going to", get through: they are for the writer and the reviewer.
     const future = {
       en: /\bwill\b/i,
       ur: /(?<![\p{L}\p{M}])(گا|گی|گے)(?![\p{L}\p{M}])/u,
@@ -188,7 +189,25 @@ describe("content facts", () => {
     // from the release manifest; a version named in the copy goes stale with the next release.
     // Out of scope on purpose: the licences (the SIL Open Font License is "version 1.1") and
     // the legal pages, whose wording is the owner's.
-    const fixedVersion = /\b[Vv]ersions?\s+[0-9٠-٩۰-۹]|ورژن(?:وں)?\s+[0-9٠-٩۰-۹]|\bv\d+\.\d/;
+    // Digits may be Latin, Arabic-Indic (٠-٩) or Extended Arabic-Indic (۰-۹), as Urdu text uses.
+    const digit = "[0-9٠-٩۰-۹]";
+    const fixedVersion = new RegExp(
+      `\\b[Vv]ersions?\\s+${digit}|ورژن(?:وں)?\\s+${digit}|\\bv${digit}+\\.${digit}`,
+    );
+    for (const named of [
+      "version 1",
+      "Versions 1.1 to 1.5",
+      "ورژن 1",
+      "ورژنوں ۱.۱",
+      "v1.2",
+      "v١.٢",
+      "v۱.۲",
+    ]) {
+      expect(named).toMatch(fixedVersion);
+    }
+    for (const plain of ["conversion 1", "nav1.2", "version history", "v.1"]) {
+      expect(plain).not.toMatch(fixedVersion);
+    }
     for (const name of [
       "home",
       "features",
