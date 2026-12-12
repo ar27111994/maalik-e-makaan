@@ -31,8 +31,8 @@ actions](release-readiness.md#owner-actions) keeps the history.
   ones](#later-decisions-not-due-yet).
 - **Checks by hand, any time:** [the e-mails in Gmail](#check-the-apps-e-mails-in-gmail), [the old
   address](#check-the-old-web-app-address), [your phones](#check-the-links-on-your-phones), [a 1.4.3
-  download](#check-a-143-download); [Checkly](#check-the-monitors-when-checklys-trial-ends) when its
-  trial ends.
+  download](#check-a-143-download), [the .tech terms](#read-the-tech-funds-terms-you-accepted);
+  [Checkly](#check-the-monitors-when-checklys-trial-ends) when its trial ends.
 - **Also:** [optional](#optional), [not sure if done](#not-sure-if-done), [standing
   rules](#standing-rules), [recently done](#recently-done).
 
@@ -534,6 +534,20 @@ to run the full check ([details](../SECURITY.md#checking-a-download)).
    ```
 
 **Done when:** it ends without an error. **Then tell the agent:** your `gh` version and the output.
+
+### Read the .tech fund's terms you accepted
+
+**Why:** you registered for round one before deciding to skip it. As reported, every applicant gives
+Radix a three-year licence to the project's name, logo and public material; nobody here has read
+whether registering alone gives it, or only submitting.
+
+1. In your .tech fund account, find the terms you agreed to when you registered.
+2. Read when the licence starts (registering or submitting) and whether withdrawing ends it.
+3. If registering alone gives it, withdraw the registration if the terms allow, or ask the
+   organisers in writing to release it.
+
+**Done when:** you know whether AR LABS has given the licence. **Then tell the agent:** what the
+terms say on both points, and what you did.
 
 ### Check the monitors when Checkly's trial ends
 
