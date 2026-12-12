@@ -1,7 +1,7 @@
 -- Utilities, expenses, maintenance, reminders, documents and storage RLS.
 begin;
 \ir _helpers.psql
-select plan(32);
+select plan(34);
 
 set local app.today_override = '2026-11-03';
 
@@ -113,8 +113,22 @@ select lives_ok(
 select tests.authenticate_as(:'accountant');
 select lives_ok(
   format($f$insert into public.reminder_logs (portfolio_id, lease_id, channel, template, language, message_preview)
-            values (%L, %L, 'whatsapp', 'overdue_gentle', 'roman_ur', 'Assalam-o-Alaikum…')$f$, :'pid', :'lease'),
+            values (%L, %L, 'whatsapp', 'overdue', 'roman_ur', 'Assalam-o-Alaikum…')$f$, :'pid', :'lease'),
   'reminders sent through WhatsApp are logged'
+);
+-- Exactly the app's templates (ReminderTemplate): any other name would make
+-- the tenancy's list of reminders fail to load.
+select lives_ok(
+  format($f$insert into public.reminder_logs (portfolio_id, lease_id, channel, template, language)
+            select %L, %L, 'whatsapp', t, 'en'
+            from unnest(array['upcoming', 'due_today', 'overdue', 'payment_received', 'utility_bill']) t$f$,
+         :'pid', :'lease'),
+  'every template the app sends is logged'
+);
+select throws_ok(
+  format($f$insert into public.reminder_logs (portfolio_id, lease_id, channel, template, language)
+            values (%L, %L, 'whatsapp', 'overdue_gentle', 'en')$f$, :'pid', :'lease'),
+  '23514', null, 'a template the app cannot read is refused'
 );
 select throws_ok(
   format($f$insert into public.reminder_logs (portfolio_id, lease_id, channel, template, language)

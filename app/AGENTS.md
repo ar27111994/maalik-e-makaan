@@ -7,18 +7,19 @@ Who may do what: [`docs/architecture/permissions.md`](../docs/architecture/permi
 
 ## Where things are
 
-| Path                                               | What                                                                                                           |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `lib/src/bootstrap.dart`, `app.dart`               | Start-up, `MaterialApp`, themes, localisation, `MmLicenses.register()`                                         |
-| `lib/src/config/app_config.dart`                   | Configuration from `--dart-define-from-file`; refuses secret keys                                              |
-| `lib/src/core/`                                    | `AppFailure` and `failureMessage`, dates, validation, text limits, SWR helper                                  |
-| `lib/src/data/`                                    | Supabase client providers, `SwrCache`, keyset `paging.dart` (50 rows), ids, retry, `device/` (the device wipe) |
-| `lib/src/auth/`, `settings/`, `routing/`, `shell/` | Sign-in, settings, routes, adaptive navigation shell                                                           |
-| `lib/src/features/<feature>/`                      | `data/` (models, repository), `application/` (providers, notifiers), `presentation/`                           |
-| `lib/l10n/arb/`                                    | `app_en.arb` (template) and `app_ur.arb`; `lib/l10n/generated/` is generated                                   |
-| `config/*.example.json`                            | Local and production configuration templates; the real files are not committed                                 |
-| `test/support/`                                    | `harness.dart` (`pumpScreen`, `testEveryVariant`, `screenGoldenEveryVariant`), fakes, fonts                    |
-| `test/src/goldens/`                                | Screen goldens; images in `test/src/goldens/goldens/`                                                          |
+| Path                                               | What                                                                                                                                           |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/src/bootstrap.dart`, `app.dart`               | Start-up, `MaterialApp`, themes, localisation, `MmLicenses.register()`                                                                         |
+| `lib/src/config/app_config.dart`                   | Configuration from `--dart-define-from-file`; refuses secret keys                                                                              |
+| `lib/src/core/`                                    | `AppFailure` and `failureMessage`, dates, validation, text limits, SWR helper                                                                  |
+| `lib/src/data/`                                    | Supabase client providers, `SwrCache`, keyset `paging.dart` (50 rows), ids, retry, `device/` (the device wipe)                                 |
+| `lib/src/auth/`, `settings/`, `routing/`, `shell/` | Sign-in, settings, routes, adaptive navigation shell                                                                                           |
+| `lib/src/features/<feature>/`                      | `data/` (models, repository), `application/` (providers, notifiers), `presentation/`                                                           |
+| `lib/l10n/arb/`                                    | `app_en.arb` (template) and `app_ur.arb`; `lib/l10n/generated/` is generated                                                                   |
+| `config/*.example.json`                            | Local and production configuration templates; the real files are not committed                                                                 |
+| `test/support/`                                    | `harness.dart` (`pumpScreen`, `pumpApp`, `captureWindow`, `testEveryVariant`, `screenGoldenEveryVariant`), fakes, fonts                        |
+| `test/src/goldens/`                                | Screen goldens; images in `test/src/goldens/goldens/`                                                                                          |
+| `test/src/store/`                                  | The store screenshots: the whole app at each store's size, as goldens in `goldens/<device>/<language>/`; `make store-screenshots` exports them |
 
 ## Rules here
 

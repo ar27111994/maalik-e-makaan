@@ -4,7 +4,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:maalik_e_makaan/src/app.dart';
 import 'package:maalik_e_makaan/src/auth/auth_controller.dart';
 import 'package:maalik_e_makaan/src/auth/auth_repository.dart';
 import 'package:maalik_e_makaan/src/auth/presentation/auth_callback_screen.dart';
@@ -17,7 +16,6 @@ import 'package:maalik_e_makaan/src/auth/presentation/welcome_screen.dart';
 import 'package:maalik_e_makaan/src/core/failure.dart';
 import 'package:maalik_e_makaan/src/features/account/presentation/delete_account_screen.dart';
 import 'package:maalik_e_makaan/src/features/portfolios/presentation/create_portfolio_screen.dart';
-import 'package:maalik_e_makaan/src/settings/app_settings.dart';
 import 'package:maalik_e_makaan/src/settings/presentation/settings_screen.dart';
 import 'package:maalik_e_makaan/src/shell/more_screen.dart';
 
@@ -143,7 +141,7 @@ void main() {
   // The adaptive frame, through the real app: its router, the portfolio
   // gate and the bottom bar or rail.
   testEveryVariant('shell golden', (tester, variant) async {
-    await _pumpShell(tester, variant, const Size(360, 740));
+    await pumpApp(tester, variant: variant);
     await expectAccessible(tester);
     await expectLater(
       find.byType(MaterialApp),
@@ -152,43 +150,11 @@ void main() {
   });
 
   testWidgets('shell golden (wide)', (tester) async {
-    await _pumpShell(tester, MmVariant.light, const Size(1024, 640));
+    await pumpApp(tester, size: const Size(1024, 640));
     await expectAccessible(tester);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/shell_wide.png'),
     );
   });
-}
-
-/// The whole app on its dashboard, set up as [variant] through the
-/// device's settings and text scale.
-Future<void> _pumpShell(
-  WidgetTester tester,
-  MmVariant variant,
-  Size size,
-) async {
-  tester.view
-    ..physicalSize = size
-    ..devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  tester.platformDispatcher.textScaleFactorTestValue = variant.textScale;
-  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  final app = TestApp(
-    language: variant.locale.languageCode,
-    settings: {
-      AppSettings.themeKey: variant.brightness == Brightness.dark
-          ? 'dark'
-          : 'light',
-      AppSettings.highContrastKey: variant.highContrast,
-    },
-  );
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: app.overrides,
-      retry: (_, _) => null,
-      child: const MaalikApp(),
-    ),
-  );
-  await tester.pumpAndSettle();
 }

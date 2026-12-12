@@ -159,6 +159,9 @@ figures come from server aggregates. Customer.io is not used to message tenants.
    app's `Etiquette` reads them and keeps its 08:00 to 22:00.
 5. **M:** migrations for schedules, the consent purpose, the queue, events and the
    `reminder_logs` marker; RLS and pgTAP; a concurrency scenario of a payment against the planner.
+   `reminder_logs.template` takes exactly the app's templates
+   ([restrict_reminder_templates.sql](../../supabase/migrations/20261212171459_restrict_reminder_templates.sql)),
+   so a new template changes that constraint and `ReminderTemplate` in the same pull request.
 6. **M:** `whatsapp-webhook`: signatures, idempotency by event and message ID, opt-in codes, STOP
    and START; Deno tests at 100% with signed fixtures.
 7. **M:** `whatsapp-send` and the planner: suppression, caps, retries.

@@ -31,7 +31,9 @@ actions](release-readiness.md#owner-actions) keeps the history.
   ones](#later-decisions-not-due-yet).
 - **Checks by hand, any time:** [the e-mails in Gmail](#check-the-apps-e-mails-in-gmail), [the old
   address](#check-the-old-web-app-address), [your phones](#check-the-links-on-your-phones), [a 1.4.3
-  download](#check-a-143-download), [the .tech terms](#read-the-tech-funds-terms-you-accepted);
+  download](#check-a-143-download), [auto-renew for
+  mmakaan.app](#turn-on-auto-renew-for-mmakaanapp-two-minutes), [the .tech
+  terms](#read-the-tech-funds-terms-you-accepted);
   [Checkly](#check-the-monitors-when-checklys-trial-ends) when its trial ends.
 - **Also:** [optional](#optional), [not sure if done](#not-sure-if-done), [standing
   rules](#standing-rules), [recently done](#recently-done).
@@ -137,7 +139,7 @@ many joined of each kind (never names or phone numbers).
 
 **Why:** the Edge Functions got a new version, 21, on 22 November between 13:09 and 13:14 Pakistan
 time (08:09 to 08:14 UTC), and no deploy made it. Your change of `ALLOWED_ORIGINS` most likely did;
-its time settles that ([details](../.planning/STATE.md#current-position-2026-12-10), release 1.4.3).
+its time settles that ([details](../.planning/STATE.md#current-position-2026-12-12), release 1.4.3).
 
 1. In the Supabase dashboard, open the project, then Edge Functions, then Secrets.
 2. Read when `ALLOWED_ORIGINS` and `APP_URL` were last updated. If it shows only "2 hours ago" or
@@ -152,7 +154,7 @@ November between 22:39 and 22:49 Pakistan time would also explain two earlier ve
 ### Delete the branch `claude/publish-dry-run` (two minutes)
 
 **Why:** a push to it would run a test workflow that makes real attestations, and the agent's own
-delete was refused ([details](../.planning/STATE.md#current-position-2026-12-10), "The dry run").
+delete was refused ([details](../.planning/STATE.md#current-position-2026-12-12), "The dry run").
 
 1. On <https://github.com/ar27111994/maalik-e-makaan/branches>, click the branch's bin icon, or run
    `git push origin --delete claude/publish-dry-run` from a clone signed in as you.
@@ -438,7 +440,9 @@ accept it ([details](../.planning/PROJECT.md#open-proposals)).
   on 8 December 2027. As reported, every applicant gives Radix a three-year licence to the
   project's name, logo and public material, and a winner keeps the site on .tech for 24 months.
 - Before the store artwork, with the launch milestone: screenshots plain or framed with captions,
-  and which screens come first (the overdue list, a receipt, the caretaker handover)
+  which screens come first, and whether the Urdu set shows the tenants' names in Urdu script. The
+  sets exist as plain screens in a provisional order, made by the tests on every change; they are
+  in `app/test/src/store/goldens/`
   ([app-icon](roadmap/app-icon.md#questions-for-the-owner)).
 
 ## Checks by hand
@@ -534,6 +538,20 @@ to run the full check ([details](../SECURITY.md#checking-a-download)).
    ```
 
 **Done when:** it ends without an error. **Then tell the agent:** your `gh` version and the output.
+
+### Turn on auto-renew for mmakaan.app (two minutes)
+
+**Why:** the website, the web app, the app's links and the company's e-mail all run on
+`mmakaan.app`, registered at Dynadot for one year in November 2026. If it lapses, all of them stop
+at once, and a lapsed name can be taken by someone else. Dynadot listed its renewal at $14.50 a
+year on 12 December 2026. `mmakaan.tech` needs nothing: it can lapse when its free year ends on
+8 December 2027, unless you enter a later round of the .tech fund.
+
+1. In Dynadot, open My Domains, then `mmakaan.app`.
+2. Turn on auto-renew, and check that the card or account balance it charges is current.
+3. Note the expiry date shown there.
+
+**Done when:** auto-renew is on. **Then tell the agent:** the expiry date, so it can be recorded.
 
 ### Read the .tech fund's terms you accepted
 
