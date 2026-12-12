@@ -41,7 +41,10 @@ UAT_CLEANUP_TOKEN=$(sed -n 's/^STORAGE_CLEANUP_TOKEN=//p' "$ENV_FILE" | tail -1)
 if ! "${SUPABASE[@]}" status >/dev/null 2>&1; then
   log "Starting the local Supabase stack"
   "${SUPABASE[@]}" start -x "$SERVICES_OFF"
-elif [[ ${UAT_RESET:-0} == 1 ]]; then
+fi
+# Even straight after a start: a stack started on an earlier run's database
+# volume keeps that database's rows and does not load the seed again.
+if [[ ${UAT_RESET:-0} == 1 ]]; then
   log "Resetting the database (every migration and the seed)"
   "${SUPABASE[@]}" db reset
 fi
@@ -52,6 +55,24 @@ API_URL=$(field API_URL)
 PUBLISHABLE_KEY=$(field PUBLISHABLE_KEY)
 DB_URL=$(field DB_URL)
 MAILPIT_URL=$(field MAILPIT_URL)
+
+# A reset restarts Auth and the REST API (PostgREST reconnects with a
+# back-off of up to 32 seconds), and the reset command does not wait for them.
+ready() {
+  curl -fs -o /dev/null "$API_URL/auth/v1/health" \
+    && curl -fs -o /dev/null "$API_URL/rest-admin/v1/ready"
+}
+if [[ ${UAT_RESET:-0} == 1 ]]; then
+  waited=0
+  until ready; do
+    if ((waited >= 90)); then
+      echo "error: Auth or the REST API was not ready 90 seconds after the reset" >&2
+      exit 1
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+fi
 
 mkdir -p "$OUT"
 if [[ ${UAT_SKIP_BUILD:-0} != 1 || ! -f $OUT/web/main.dart.js ]]; then
@@ -86,7 +107,7 @@ curl -fs -o /dev/null "http://127.0.0.1:$PORT/" || {
   exit 1
 }
 
-log "Running the journeys"
+log "Running Playwright"
 cd "$ROOT/app/uat"
 [[ -d node_modules/@playwright/test ]] || npm ci --no-audit --no-fund
 if [[ -n ${UAT_SCREENSHOTS:-} ]]; then mkdir -p "$UAT_SCREENSHOTS"; fi

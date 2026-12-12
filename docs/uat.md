@@ -11,6 +11,7 @@ what the screens show with the database.
 - Harness: [`tool/uat/run.sh`](../tool/uat/run.sh) and
   [`tool/uat/serve_app.py`](../tool/uat/serve_app.py).
 - Entry points: `make test-uat`, and the `uat` job in [`ci.yml`](../.github/workflows/ci.yml).
+- The same harness records the [product tour](#product-tour), a video of the app (`make tour`).
 
 ## How it works
 
@@ -419,6 +420,55 @@ TABLE`, fail. The earlier check ran `SET LOCAL` in psql's autocommit mode, which
   "Made with Maalik-e-Makaan on 9 November 2026" (see J12). Taller Nastaliq lines push the footer
   over. (Since D-19 the PDF's Urdu is Noto Sans Arabic on shorter lines; a voided receipt with tax
   withheld, a certificate and a note still takes two pages.)
+
+## Product tour
+
+`make tour` records a video of the app, about 75 seconds long, for the website, the pilot and the
+store listings. It uses the same release web build and stack as the journeys, and follows the
+demo portfolio in [`supabase/seed.sql`](../supabase/seed.sql) as two of its people use it:
+
+- **Imran**, the caretaker in Lahore, uses the app in Urdu. He records Rs 90,000 in cash from
+  Zafar Mobiles, gets a numbered receipt and opens its sharing (a PDF in Urdu or English).
+- **Ahmed**, the owner in the UK, uses it in English. He sees Imran's payment arrive, confirms in
+  Cash in hand the Rs 120,000 Imran sent him by Raast, and opens the tax-year statement.
+
+Each scene has a caption in English and Urdu. The spec is
+[`app/uat/tour/tour.spec.ts`](../app/uat/tour/tour.spec.ts), its helpers are in
+[`support/tour.ts`](../app/uat/support/tour.ts) and its settings in
+[`tour.config.ts`](../app/uat/tour.config.ts).
+
+```sh
+make tour                      # reset the database, build, record, encode
+UAT_SKIP_BUILD=1 make tour     # reuse app/build/uat/web
+```
+
+It needs what `make test-uat` needs, and `ffmpeg`. How it works:
+
+1. [`tool/uat/tour.sh`](../tool/uat/tour.sh) resets the database, because the story needs the
+   seed as it is, and runs `tool/uat/run.sh` with `tour.config.ts`.
+2. Each phone is a 443 × 960 page with a pixel ratio of 2, so Flutter draws, and every frame
+   is, 886 × 1920: the size the App Store takes for a 6.9-inch app preview. The spec checks the
+   ratio after signing in. Chrome's screencast saves a JPEG
+   whenever the screen changes, stamped with when it was painted.
+3. Taps are touch events, with a dot where the finger lands, and scrolling is the mouse wheel,
+   so the video shows what a person would do. A caption stays up for as long as it takes to read
+   (15 characters a second, from 2.2 to 6 seconds).
+4. The tour is also a test. Each step checks the screen: the receipt's number, Imran's payment
+   on Ahmed's phone, the handover marked confirmed and the statement's figures. On each screen
+   the tour stops on, the accessibility tree may hold nothing shaped like a phone number, CNIC or
+   IBAN. The time spent on these checks, and on waiting for data, is cut from the video.
+5. [`tool/uat/tour_video.py`](../tool/uat/tour_video.py) holds each frame until the next one and
+   takes out the cuts. It encodes H.264 at 30 frames a second with the index first, so the
+   video plays while it downloads, then checks the codec, size, rate, length (45 to 150 seconds)
+   and box order. It writes `app/uat/build/tour/maalik-e-makaan-tour.mp4` and a poster,
+   `maalik-e-makaan-tour.jpg`, taken from the Urdu receipt.
+
+In CI the `uat` job records the tour after the journeys and uploads the video and poster as the
+`product-tour` artifact, so every commit's run has a video of that commit. Nothing publishes it.
+For the website or a store, take the artifact from the CI run of the release's commit.
+
+The App Store takes app previews of 15 to 30 seconds, so this tour is too long to be one. A
+shorter cut for it is still to do.
 
 ## Environment
 
