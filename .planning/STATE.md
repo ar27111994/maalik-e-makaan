@@ -7,7 +7,29 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 
 # Project State: Maalik-e-Makaan
 
-## Current Position (2026-12-10)
+## Current Position (2026-12-12)
+
+- **The store screenshots are goldens, so they follow the app.** The owner asked on 12 December
+  2026 for the screenshots, a product video and a demo account, without moving to the .tech
+  domain, and whether the screenshots would refresh each release.
+  `app/test/src/store/store_screenshots_test.dart` draws the whole app through its router (not
+  one screen in a scaffold) at 3x: Google Play's phone set at 1,080 × 1,920 and the App Store's
+  6.9-inch iPhone set at 1,320 × 2,868, in English and Urdu, seven screens each, 28 images. It
+  draws the tests' made-up portfolio, with one occupant changed to drop the fakes' phone number,
+  and fails on any pixel that is not opaque (both stores refuse alpha) and on text shaped like a
+  phone number, CNIC or IBAN. Because they are goldens, CI fails a pull request that changes a screen
+  the stores show until they are re-recorded, and the test fails on a golden no scene records, so
+  every release tag carries its own screens and no others. The stores' copies are not refreshed
+  automatically: when a release changes them, they are uploaded by hand (`docs/operations.md`,
+  Store screenshots, and Releasing step 6). `make store-screenshots` writes the 8-bit RGB files the
+  stores take to `app/build/store-screenshots/` (`tool/design/export_store_screenshots.py`,
+  standard library, through `build_app_icons`' PNG reader and writer); its `--check`, in CI's
+  hygiene job, keeps the sizes, names and counts, and refuses a device or language folder it does
+  not know. Drawn on Linux, not a device: no status bar.
+  Chosen over emulator and simulator captures, which this container cannot run and which would
+  be a second mechanism beside the goldens. Still open for the owner: captions, the order, names
+  in Urdu script, and a second iPhone size if Apple asks. The website's use of them, the video
+  and the demo account follow.
 
 - **Relative links and anchors between the docs are now checked; nothing checked them before.**
   Pull requests #134, #146 and #148 each renamed this file's dated heading and left the two links

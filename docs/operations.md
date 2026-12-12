@@ -1313,6 +1313,8 @@ A debug build is signed with the debug key, which is not listed, so it stays unv
    its Auth template in the dashboard (E-mail, step 6), with the subject from
    `supabase/config.toml` if that changed too. Then send yourself the e-mail (sign up, reset a
    password or change an address) and check both halves.
+6. If the release changed a store screenshot, upload the new set to both stores (Store
+   screenshots, below).
 
 `RELEASE_PLEASE_TOKEN` (repository secret) is needed once `main` requires "CI passed" with no
 bypass. A
@@ -1570,6 +1572,25 @@ committed icon is stale (`make app-icons-check`).
   `app/ios/Runner/Assets.xcassets/AppIcon.appiconset/` ships in the build, and App Store Connect
   takes the store icon from it. The dark and tinted versions beside it are what iOS 18 and later
   show on a home screen set to those looks.
+
+### Store screenshots
+
+The screenshots are goldens of the whole app (`app/test/src/store/store_screenshots_test.dart`),
+so the repository's copies change with the screens: CI fails a pull request that changes a screen
+the stores show until they are re-recorded. The copies in the stores do not change on their own.
+Nothing uploads them, so after a release check whether they changed since the one before
+(`git diff --stat <previous tag> vX.Y.Z -- app/test/src/store/goldens/` lists them).
+
+When they did, check out the new tag and run `make store-screenshots`. It rewrites
+`app/build/store-screenshots/<device>/<language>/` from scratch, so run it right before
+uploading, never from an older checkout. Upload each folder in the order of its numbers:
+
+- **Google Play:** `play/en/` as the phone screenshots in Play Console, Grow users, Store
+  presence, Main store listing, Graphics; `play/ur/` in the same place in the Urdu translation
+  of the listing.
+- **App Store:** `iphone/en/` as the 6.9-inch iPhone screenshots of the version in App Store
+  Connect; `iphone/ur/` in the Urdu localisation of the listing, where App Store Connect offers
+  one.
 
 ## Code scanning and branch rules
 
