@@ -5350,8 +5350,13 @@ class AppLocalizationsUr extends AppLocalizations {
   String get scoreUnderADayLate => 'اوسطاً ایک دن سے کم لیٹ';
 
   @override
-  String scoreArrears(String months) {
-    return '$months مہینوں کا کرایہ باقی';
+  String scoreArrears(num count, String months) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$months مہینے کا کرایہ باقی',
+    );
+    return '$_temp0';
   }
 
   @override

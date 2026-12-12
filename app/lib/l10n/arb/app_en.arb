@@ -7367,12 +7367,16 @@
   "@scoreUnderADayLate": {
     "description": "Payment score: late on average by less than a day."
   },
-  "scoreArrears": "Owes {months} months' rent",
+  "scoreArrears": "{count, plural, =1{Owes 1 month's rent} other{Owes {months} months' rent}}",
   "@scoreArrears": {
-    "description": "Overdue rent in months of rent.",
+    "description": "Overdue rent in months of rent. count chooses the form (1.5 for a month and a half); months is count as shown, to one decimal place.",
     "placeholders": {
+      "count": {
+        "type": "num"
+      },
       "months": {
-        "type": "String"
+        "type": "String",
+        "example": "1.5"
       }
     }
   },

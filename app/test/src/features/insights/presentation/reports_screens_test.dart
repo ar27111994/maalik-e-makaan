@@ -2,7 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maalik_e_makaan/l10n/generated/app_localizations.dart';
+import 'package:maalik_e_makaan/src/app.dart';
 import 'package:maalik_e_makaan/src/core/failure.dart';
+import 'package:maalik_e_makaan/src/features/insights/application/payment_scores.dart';
 import 'package:maalik_e_makaan/src/features/insights/data/exports.dart';
 import 'package:maalik_e_makaan/src/features/insights/presentation/payment_score_section.dart';
 import 'package:maalik_e_makaan/src/features/insights/presentation/reports_screen.dart';
@@ -39,6 +42,40 @@ Future<void> _select(WidgetTester tester, String label, String option) async {
 Widget _reports() => const ReportsScreen();
 Widget _taxYear() => const TaxYearScreen();
 
+/// The arrears line of a score that owes [rupees] on a rent of Rs 1,000 a
+/// month, as [locale] shows it.
+Future<String> _arrearsLine(
+  WidgetTester tester,
+  Locale locale,
+  int rupees,
+) async {
+  late List<String> lines;
+  await tester.pumpWidget(
+    MaterialApp(
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: appLocalizationsDelegates,
+      home: Builder(
+        builder: (context) {
+          lines = scoreLines(
+            context,
+            PaymentScore(
+              score: 40,
+              duesCounted: 6,
+              onTime: 3,
+              averageDaysLate: 50,
+              arrears: Money.fromRupees(rupees),
+              monthlyRent: const Money.fromRupees(1000),
+            ),
+          );
+          return const SizedBox();
+        },
+      ),
+    ),
+  );
+  return lines.last;
+}
+
 void main() {
   group('reports', () {
     testWidgets('chart the year, the properties and the scores', (
@@ -73,6 +110,30 @@ void main() {
       expect(shown('100/100'), findsOneWidget);
       expect(shown('Owes 1.5 months'), findsOneWidget);
       expect(shown('Nothing overdue'), findsOneWidget);
+    });
+
+    testWidgets('the arrears line says one month in the singular', (
+      tester,
+    ) async {
+      const english = Locale('en');
+      const urdu = Locale('ur');
+      expect(await _arrearsLine(tester, english, 1000), "Owes 1 month's rent");
+      expect(
+        await _arrearsLine(tester, english, 1500),
+        "Owes 1.5 months' rent",
+      );
+      expect(await _arrearsLine(tester, english, 2000), "Owes 2 months' rent");
+      // Less than a month is still "months", as English says 0.5 months.
+      expect(await _arrearsLine(tester, english, 500), "Owes 0.5 months' rent");
+      // A tenth more than a month is not one month.
+      expect(
+        await _arrearsLine(tester, english, 1100),
+        "Owes 1.1 months' rent",
+      );
+      // Urdu's oblique "مہینے" reads right after any number.
+      expect(await _arrearsLine(tester, urdu, 1000), '1 مہینے کا کرایہ باقی');
+      expect(await _arrearsLine(tester, urdu, 1500), '1.5 مہینے کا کرایہ باقی');
+      expect(await _arrearsLine(tester, urdu, 0), 'کچھ لیٹ نہیں');
     });
 
     testWidgets('a score opens the tenant', (tester) async {

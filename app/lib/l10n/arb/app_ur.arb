@@ -1444,7 +1444,7 @@
   "scoreDaysLate": "{days, plural, =1{اوسطاً تقریباً 1 دن لیٹ} other{اوسطاً تقریباً {days} دن لیٹ}}",
   "scoreNeverLate": "کبھی لیٹ نہیں",
   "scoreUnderADayLate": "اوسطاً ایک دن سے کم لیٹ",
-  "scoreArrears": "{months} مہینوں کا کرایہ باقی",
+  "scoreArrears": "{count, plural, other{{months} مہینے کا کرایہ باقی}}",
   "scoreNoArrears": "کچھ لیٹ نہیں",
   "scoreSectionTitle": "ادائیگی کا اسکور",
   "scoreNotYet": "اسکور کے لیے ابھی کرائے کا کافی ریکارڈ نہیں۔",
