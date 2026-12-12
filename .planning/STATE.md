@@ -28,8 +28,20 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   not know. Drawn on Linux, not a device: no status bar.
   Chosen over emulator and simulator captures, which this container cannot run and which would
   be a second mechanism beside the goldens. Still open for the owner: captions, the order, names
-  in Urdu script, and a second iPhone size if Apple asks. The website's use of them, the video
-  and the demo account follow.
+  in Urdu script, and a second iPhone size if Apple asks. The video and the demo account follow.
+
+- **The website shows the app's own screens, from the next release.** The home page (three: the
+  dashboard, who owes what and one tenant's account) and the features page (one inside each of
+  five cards) show the Google Play goldens above, read when the site is built: Astro's image
+  service turns each into AVIF and WebP at 360, 540 and 720 pixels, lazy and below the first
+  screen on a phone. The Deploy workflow builds a release's tag, so every deploy shows that
+  release's screens with nothing copied. The words (`website/src/content/screenshots/`) carry no
+  figures, names or dates, and the build fails on a golden that has no words in either language
+  or no place in `website/src/lib/screenshots.ts`. The live site, built from v1.5.0, predates
+  the goldens, so it shows none until the next release. The Urdu goldens hide two things the
+  English show (the receipt's Share button and the tax-year statement's property card, under its
+  share buttons); the Urdu alt text says only what is visible, and an app change to those two
+  scenes would fix the stores and the site together.
 
 - **Relative links and anchors between the docs are now checked; nothing checked them before.**
   Pull requests #134, #146 and #148 each renamed this file's dated heading and left the two links

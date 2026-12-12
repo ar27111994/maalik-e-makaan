@@ -1,5 +1,6 @@
 ---
 import { getEntry } from "astro:content";
+import AppScreenshot from "../components/AppScreenshot.astro";
 import AppStatus from "../components/AppStatus.astro";
 import Receipt from "../components/Receipt.astro";
 import { APP_URL } from "../config/app-url.ts";
@@ -8,7 +9,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { contentHref } from "../lib/content/links.ts";
 import { ids, softwareApplicationNode } from "../lib/seo/json-ld.ts";
 import { documentTitle } from "../lib/seo/meta.ts";
-import { APP_STATUS } from "../lib/release.ts";
+import { APP_STATUS, CURRENT_VERSION } from "../lib/release.ts";
+import { HOME_SCENES } from "../lib/screenshots.ts";
 
 interface Props {
   locale: Locale;
@@ -18,6 +20,11 @@ const { locale } = Astro.props;
 const entry = await getEntry("home", locale);
 if (entry === undefined) throw new Error(`src/content/home/${locale}.yaml is missing`);
 const home = entry.data;
+const screenshots = await getEntry("screenshots", locale);
+if (screenshots === undefined) {
+  throw new Error(`src/content/screenshots/${locale}.yaml is missing`);
+}
+const shots = screenshots.data;
 if (Astro.site === undefined) throw new Error("Set `site` in astro.config.ts");
 const site = Astro.site;
 
@@ -28,6 +35,7 @@ const released = APP_STATUS === "available";
 const primaryCta = released ? home.hero.appCta : home.hero.primaryCta;
 const closingBody = released ? home.closing.appBody : home.closing.body;
 const closingCta = released ? home.closing.appCta : home.closing.cta;
+const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
 ---
 
 <BaseLayout
@@ -75,6 +83,46 @@ const closingCta = released ? home.closing.appCta : home.closing.cta;
           </li>
         ))}
       </ul>
+    </div>
+  </section>
+
+  {/* The app's own screens, below the first screen on every phone and desktop size the e2e
+       suite measures. The section has no aria-labelledby: the heading names the scrolling
+       region below, as a heading names a wide table's on the calculator pages, and naming both
+       would give two landmarks one name. */}
+  <section id="screenshots" class="section">
+    <div class="container">
+      <h2 id="screenshots-heading" class="section-heading screenshots__heading">
+        {shots.heading}
+      </h2>
+      <p class="screenshots__note">{screenshotsNote}</p>
+      {/* On a phone the screens scroll sideways in a box of their own, which keyboard users reach
+           too. From the tablet breakpoint all three fit and nothing scrolls, yet the box keeps its
+           tab stop, which then only says the section's name: the site runs no script that could
+           take it away, and the wide tables' boxes (src/lib/markdown/tables.ts) do the same. */}
+      <div
+        class="screenshots scroll-cue"
+        role="region"
+        tabindex="0"
+        aria-labelledby="screenshots-heading"
+      >
+        {/* WebKit drops the list role when list-style is none; the explicit role keeps it. */}
+        {/* eslint-disable-next-line astro/jsx-a11y/no-redundant-roles */}
+        <ul class="screenshots__list" role="list">
+          {HOME_SCENES.map((scene) => (
+            <li class="screenshots__item">
+              <AppScreenshot
+                locale={locale}
+                scene={scene}
+                sizes="(width >= 65rem) 20rem, (width >= 52.5rem) calc((100vw - 5rem) / 3), 16rem"
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p class="screenshots__more">
+        <a href={hrefOf(shots.more.href)}>{shots.more.label}</a>
+      </p>
     </div>
   </section>
 
@@ -227,6 +275,66 @@ const closingCta = released ? home.closing.appCta : home.closing.cta;
 
   .card__body {
     color: var(--mm-color-ink-muted);
+  }
+
+  /*
+   * The screens: a row that scrolls sideways on a phone, a screen and a part of the next in view
+   * so it is clear there are more, and three side by side from the tablet breakpoint. The grid's
+   * flow and the snapping follow the page's direction, so in Urdu the first screen is on the right.
+   * A column is 16rem but never more than 85% of the box, so with the reader's text at 200% a
+   * screen and its caption still fit in the box and the next screen still shows at its edge.
+   *
+   * The images' `sizes` follow these widths: 16rem on a phone; from 52.5rem, a third of what
+   * the container (the page less two 1.5rem gutters) leaves after the two 1rem gaps, which
+   * reaches the columns' 20rem at 65rem.
+   */
+  .screenshots__heading {
+    margin-block-end: var(--mm-space-s3);
+  }
+
+  .screenshots__note {
+    max-inline-size: var(--reading-max);
+    margin-block-end: var(--mm-space-s6);
+    color: var(--mm-color-ink-muted);
+  }
+
+  .screenshots {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline mandatory;
+    padding-block-end: var(--mm-space-s3);
+  }
+
+  .screenshots__list {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(16rem, 85%);
+    gap: var(--mm-space-s4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .screenshots__item {
+    scroll-snap-align: start;
+  }
+
+  .screenshots__more {
+    margin-block-start: var(--mm-space-s4);
+    font-weight: 600;
+  }
+
+  @media (width >= 52.5rem) {
+    .screenshots {
+      overflow-x: visible;
+      scroll-snap-type: none;
+    }
+
+    .screenshots__list {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(3, minmax(0, 20rem));
+      justify-content: space-between;
+    }
   }
 
   .steps {

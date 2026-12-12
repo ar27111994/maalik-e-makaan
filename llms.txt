@@ -33,7 +33,7 @@ Money is whole paisa in integers (numeric(14,2) in SQL); financial rows are void
 - [Design language](DESIGN.md): tokens, typography, colour, components, right-to-left and Urdu rules
 - [Components](packages/mm_ui/COMPONENTS.md): how mm_ui components are built, and the catalogue
 - [Domain library](packages/mm_core/README.md): the mm_core modules
-- [Website](website/README.md): code layout, content and translations, calculators, security headers, deployment
+- [Website](website/README.md): code layout, content and translations, calculators, the app's screenshots, security headers, deployment
 
 ## Operations
 

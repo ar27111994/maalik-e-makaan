@@ -14,6 +14,7 @@ import {
   licencesSchema,
   pricingSchema,
   companySchema,
+  screenshotsSchema,
 } from "../../src/lib/content/schemas.ts";
 
 const read = (path: string): unknown =>
@@ -28,6 +29,7 @@ const collections = [
   { name: "download", schema: downloadSchema },
   { name: "pricing", schema: pricingSchema },
   { name: "company", schema: companySchema },
+  { name: "screenshots", schema: screenshotsSchema },
 ] as const;
 
 /** The shape of a value: its keys and array lengths, without the text. */
@@ -188,7 +190,8 @@ describe("content facts", () => {
     // The footer, the download page and the release notes give the current version, read
     // from the release manifest; a version named in the copy goes stale with the next release.
     // Out of scope on purpose: the licences (the SIL Open Font License is "version 1.1") and
-    // the legal pages, whose wording is the owner's.
+    // the legal pages, whose wording is the owner's. The screenshots' note names the version
+    // only as "{version}", which the build fills in from the release manifest.
     // Digits may be Latin, Arabic-Indic (٠-٩) or Extended Arabic-Indic (۰-۹), as Urdu text uses.
     const digit = "[0-9٠-٩۰-۹]";
     const fixedVersion = new RegExp(
@@ -216,6 +219,7 @@ describe("content facts", () => {
       "download",
       "pricing",
       "company",
+      "screenshots",
     ]) {
       for (const locale of LOCALES) {
         for (const text of texts(read(`${name}/${locale}.yaml`))) {
@@ -275,6 +279,71 @@ describe("content facts", () => {
     expect(list("ur").map((file) => file.replace(/\.mdx?$/, ""))).toEqual(
       list("en").map((file) => file.replace(/\.mdx?$/, "")),
     );
+  });
+});
+
+describe("the words for the app's screenshots", () => {
+  const valid = {
+    heading: "See the app",
+    note: "Screens from version {version} of the app. The data in them are made up.",
+    more: { label: "More screens", href: "/features/" },
+    scenes: {
+      dashboard: {
+        caption: "This month at a glance",
+        alt: "The dashboard for this month: what has been paid, what is overdue and what is still owed.",
+      },
+    },
+  };
+  /** `valid` with the dashboard's words replaced by `scene`. */
+  const withScene = (scene: Partial<{ caption: string; alt: string }>) => ({
+    ...valid,
+    scenes: { dashboard: { ...valid.scenes.dashboard, ...scene } },
+  });
+  const refusal = (value: unknown): string =>
+    screenshotsSchema
+      .safeParse(value)
+      .error?.issues.map((issue) => issue.message)
+      .join("; ") ?? "";
+
+  test("the example the refusals start from is valid", () => {
+    expect(screenshotsSchema.safeParse(valid).error).toBeUndefined();
+  });
+
+  test("an alt text that only repeats its caption is refused", () => {
+    // The longest caption is as long as the shortest alt text, so the two can be the same.
+    const both = "This month at a glance: what is paid and what is still owed.";
+    expect(both).toHaveLength(60);
+    expect(refusal(withScene({ caption: both }))).toBe("");
+    expect(refusal(withScene({ alt: both }))).toBe("");
+    expect(refusal(withScene({ caption: both, alt: both }))).toMatch(/repeating the caption/);
+  });
+
+  test.each(["7", "٧", "۷"])("a figure (%s) in a caption or an alt text is refused", (figure) => {
+    expect(refusal(withScene({ caption: `This month at a glance ${figure}` }))).toMatch(
+      /a caption names no figure/,
+    );
+    expect(refusal(withScene({ alt: `${valid.scenes.dashboard.alt} ${figure}` }))).toMatch(
+      /alt text names no figure, name or date/,
+    );
+  });
+
+  test.each(["Screenshot of", "Image of", "picture of", "اسکرین شاٹ:", "تصویر:"])(
+    "an alt text that opens with %j is refused",
+    (opening) => {
+      expect(refusal(withScene({ alt: `${opening} ${valid.scenes.dashboard.alt}` }))).toMatch(
+        /not that it is a screenshot or an image/,
+      );
+    },
+  );
+
+  test("a note that does not say which version the screens are from is refused", () => {
+    expect(
+      refusal({ ...valid, note: "Screens from the app. The data in them are made up." }),
+    ).toMatch(/through \{version\}/);
+  });
+
+  test("a scene's key is a golden's scene name", () => {
+    expect(refusal({ ...valid, scenes: { "Tax year": valid.scenes.dashboard } })).not.toBe("");
   });
 });
 

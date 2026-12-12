@@ -181,6 +181,11 @@ final class Scene {
 /// The screenshots, in the order the stores show them. The first three are
 /// the ones a store's search results show: what is due and paid, who owes
 /// what, and a receipt.
+///
+/// The website shows the `play` set too: `website/src/lib/screenshots.ts`
+/// places each scene and `website/src/content/screenshots/` describes it, and
+/// its build fails on a scene with no place or words. Framing and captions
+/// belong in `tool/design/export_store_screenshots.py`, never in the goldens.
 final scenes = [
   const Scene('dashboard', Routes.home),
   const Scene('money', Routes.money),

@@ -323,19 +323,25 @@ for (const site of pages) {
 
     test("each language keeps to its script", async ({ page }) => {
       await page.goto(site.path);
-      // Text outside an element of the other language, by script.
+      // Text outside an element of the other language, by script, and the same for the alt text
+      // of images, which a screen reader reads in the page's language.
       const stray = await page.evaluate((pageLocale) => {
         const otherLang = pageLocale === "en" ? "ur" : "en";
         const pattern = pageLocale === "en" ? /[؀-ۿ]/ : /[A-Za-z]/;
         const found: string[] = [];
+        const inOtherLanguage = (element: Element) =>
+          (element.closest("[lang]")?.getAttribute("lang") ?? "").startsWith(otherLang);
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
           // With scripting on, <noscript> holds its markup as raw text, never shown.
           if (node.parentElement?.closest("noscript") !== null) continue;
           const text = node.textContent ?? "";
           if (!pattern.test(text)) continue;
-          const lang = node.parentElement.closest("[lang]")?.getAttribute("lang") ?? "";
-          if (!lang.startsWith(otherLang)) found.push(text.trim());
+          if (!inOtherLanguage(node.parentElement)) found.push(text.trim());
+        }
+        for (const image of document.querySelectorAll("img[alt]")) {
+          const alt = image.getAttribute("alt") ?? "";
+          if (pattern.test(alt) && !inOtherLanguage(image)) found.push(`alt: ${alt}`);
         }
         return found;
       }, site.locale);

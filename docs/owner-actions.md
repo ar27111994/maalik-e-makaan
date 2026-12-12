@@ -443,7 +443,10 @@ accept it ([details](../.planning/PROJECT.md#open-proposals)).
   which screens come first, and whether the Urdu set shows the tenants' names in Urdu script. The
   sets exist as plain screens in a provisional order, made by the tests on every change; they are
   in `app/test/src/store/goldens/`
-  ([app-icon](roadmap/app-icon.md#questions-for-the-owner)).
+  ([app-icon](roadmap/app-icon.md#questions-for-the-owner)). The same answers decide what the
+  website shows: its home and features pages show the Play set as it is, with captions of their
+  own, so they need no further website work (with captions drawn into the pictures, the site
+  drops its own).
 
 ## Checks by hand
 
