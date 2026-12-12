@@ -182,7 +182,7 @@ describe("checkPlaced", () => {
 
   test("says which scenes to place and which to drop", () => {
     const start =
-      "HOME_SCENES and FEATURE_SCENES in src/lib/screenshots.ts must show every store screenshot once: ";
+      "HOME_SCENES and FEATURE_SCENES in src/lib/screenshots.ts must give every store screenshot a place: ";
     expect(() => {
       checkPlaced(["dashboard", "money", "rent_due"], ["dashboard", "money"]);
     }).toThrow(`${start}place rent_due`);

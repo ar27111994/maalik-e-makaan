@@ -140,7 +140,7 @@ export function checkPlaced(
     ...(drop.length > 0 ? [`drop ${drop.join(", ")}, which ${GOLDENS_DIR} does not hold`] : []),
   ];
   throw new Error(
-    `HOME_SCENES and FEATURE_SCENES in src/lib/screenshots.ts must show every store screenshot once: ${parts.join("; ")}`,
+    `HOME_SCENES and FEATURE_SCENES in src/lib/screenshots.ts must give every store screenshot a place: ${parts.join("; ")}`,
   );
 }
 

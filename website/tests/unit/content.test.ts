@@ -189,7 +189,8 @@ describe("content facts", () => {
     // The footer, the download page and the release notes give the current version, read
     // from the release manifest; a version named in the copy goes stale with the next release.
     // Out of scope on purpose: the licences (the SIL Open Font License is "version 1.1") and
-    // the legal pages, whose wording is the owner's.
+    // the legal pages, whose wording is the owner's. The screenshots' note names the version
+    // only as "{version}", which the build fills in from the release manifest.
     const fixedVersion = /\b[Vv]ersions?\s+[0-9٠-٩۰-۹]|ورژن(?:وں)?\s+[0-9٠-٩۰-۹]|\bv\d+\.\d/;
     for (const name of [
       "home",
@@ -199,6 +200,7 @@ describe("content facts", () => {
       "download",
       "pricing",
       "company",
+      "screenshots",
     ]) {
       for (const locale of LOCALES) {
         for (const text of texts(read(`${name}/${locale}.yaml`))) {
