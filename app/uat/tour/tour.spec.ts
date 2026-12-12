@@ -45,6 +45,16 @@ const origins = JSON.parse(readFileSync(join(repository, "contracts", "origins.j
 const site = new URL(origins.site.origin).host;
 const app = new URL(origins.app.origin).host;
 
+/** Today's date where Imran is, as the app writes a date in English. */
+function lahoreToday(): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Karachi",
+  }).format(new Date());
+}
+
 /** A phone for [timezoneId]: its own browser context, so its own session. */
 async function phone(browser: Browser, baseURL: string, timezoneId: string): Promise<Page> {
   const context = await browser.newContext({
@@ -115,6 +125,7 @@ test("the product tour", async ({ browser, baseURL }) => {
   // The title is up before recording starts, so the first frame is the title.
   const title = await showCard(imran, {
     urdu: "مالکِ مکان",
+    wordmark: true,
     english: "Maalik-e-Makaan",
     smallUrdu: "مکان مالکوں کے لیے کرائے کا حساب، اردو اور انگریزی میں",
     smallEnglish: "Rent records for Pakistani landlords, in Urdu and English",
@@ -142,6 +153,9 @@ test("the product tour", async ({ browser, baseURL }) => {
     "The first screen shows who owes what.",
     "پہلی اسکرین پر ہی نظر آتا ہے کہ کس کے ذمے کتنا باقی ہے۔",
   );
+  // The payment form dates the payment today when it opens: the day before
+  // the tap, or the day after the receipt if midnight passes between them.
+  const formOpened = lahoreToday();
   await press(imran, recordZafar);
 
   const amount = imran.getByRole("textbox", { name: "کتنی رقم ملی" });
@@ -158,6 +172,7 @@ test("the product tour", async ({ browser, baseURL }) => {
     await see(imran, /RFP-\d{4}-\d+/);
     await expectNothingPersonal(imran, "the Urdu receipt");
   });
+  const paidOn = [...new Set([formOpened, lahoreToday()])];
   // The receipt shows a moment before its caption: the poster is taken there.
   const poster = { segment: "1-imran", at: Date.now() + 350 };
   await imran.waitForTimeout(700);
@@ -200,16 +215,11 @@ test("the product tour", async ({ browser, baseURL }) => {
   );
 
   await press(ahmed, control(ahmed, "Money"));
-  // Imran's payment, today, is Zafar's last.
-  const today = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Karachi",
-  }).format(new Date());
+  // Imran's payment is Zafar's last.
+  const lastPaid = new RegExp(paidOn.map((day) => loose(`Last paid ${day}`).source).join("|"));
   const zafar = ahmed.getByRole("button", { name: /^Zafar Iqbal/ });
   await ahmedFilm.offscreen(async () => {
-    await expect(zafar).toHaveAccessibleName(loose(`Last paid ${today}`));
+    await expect(zafar).toHaveAccessibleName(lastPaid);
     await expectNothingPersonal(ahmed, "Money");
   });
   await say(
@@ -275,6 +285,7 @@ test("the product tour", async ({ browser, baseURL }) => {
     ahmed,
     {
       urdu: "مالکِ مکان",
+      wordmark: true,
       english: "Maalik-e-Makaan",
       smallUrdu: "کرایہ، کرایہ دار اور رسیدیں، اردو اور انگریزی میں",
       smallEnglish: "Rent, tenants and receipts, in Urdu and English",
