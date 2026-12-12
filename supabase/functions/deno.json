@@ -45,7 +45,7 @@
   "tasks": {
     "test": "deno test --allow-env --allow-net=127.0.0.1,localhost --allow-read=.,../../contracts --ignore=tests/e2e/ --coverage=coverage --clean --coverage-raw-data-only && deno coverage coverage --lcov --output=coverage/lcov.info --exclude=/supabase/functions/tests/ && deno coverage coverage --exclude=/supabase/functions/tests/",
     "test:update-snapshots": "deno test --allow-env --allow-net=127.0.0.1,localhost --allow-read=.,../../contracts --allow-write=tests/__snapshots__ --ignore=tests/e2e/ -- --update",
-    "test:e2e": "MM_FUNCTIONS_E2E=1 deno test --allow-env --allow-net tests/e2e/",
+    "test:e2e": "MM_FUNCTIONS_E2E=1 deno test --allow-env --allow-net --allow-read=../seed.sql tests/e2e/",
     "check": "deno check .",
     "lint": "deno lint",
     "fmt": "deno fmt",

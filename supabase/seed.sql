@@ -71,11 +71,15 @@ begin
       jsonb_build_object('full_name', v_user.full_name, 'locale', v_user.locale),
       now(), now(), '', '', '', ''
     );
-    insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at)
+    -- GoTrue reads created_at and updated_at into non-null times, and the columns have no
+    -- default: an identity without them makes every sign-in answer 500.
+    insert into auth.identities (
+      provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at
+    )
     values (
       v_user.id::text, v_user.id,
       jsonb_build_object('sub', v_user.id::text, 'email', v_user.email, 'email_verified', true),
-      'email', now()
+      'email', now(), now(), now()
     );
   end loop;
 
