@@ -129,9 +129,9 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   neither Vercel project has the domain (checked 10 December). The agent
   could not read the rules (the site turns automated readers away); as reported, the submission
   must be a working build with the product's main website on .tech, not a redirect, and a winner
-  keeps it there for 24 months, which would change D-20's addresses. The agent advised skipping
-  round one; the decision is the owner's, by 12 December so that a move can be done before a
-  submission by 14 December (`docs/owner-actions.md`, By 12 December 2026).
+  keeps it there for 24 months, which would change D-20's addresses. On 12 December the owner
+  chose not to move the addresses, so round one is skipped; whether to enter a later round, once
+  one is dated, is in `docs/owner-actions.md` (Later decisions).
 - **One commit on `main` breaks the commit-message rules: 6dc2e6f**, #124's squash merge of
   9 December 2026, has a 102-character body line, over commitlint's 100. The agent wrote that
   message when it merged, and nothing checked it: no pull request run sees a squash message, and
