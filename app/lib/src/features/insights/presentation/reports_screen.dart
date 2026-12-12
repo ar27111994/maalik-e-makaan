@@ -393,7 +393,10 @@ List<String> scoreLines(BuildContext context, PaymentScore score) {
     l10n.scoreOnTime('${score.onTime}', '${score.duesCounted}'),
     averageLateText(l10n, score),
     if (score.arrears.isPositive)
-      l10n.scoreArrears(tenthsText(score.arrearsMonths))
+      l10n.scoreArrears(
+        score.arrearsMonths / 10,
+        tenthsText(score.arrearsMonths),
+      )
     else
       l10n.scoreNoArrears,
   ];
