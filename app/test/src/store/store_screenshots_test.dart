@@ -9,12 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:maalik_e_makaan/l10n/generated/app_localizations.dart';
 import 'package:maalik_e_makaan/src/features/leases/data/lease.dart';
 import 'package:maalik_e_makaan/src/routing/routes.dart';
+import 'package:mm_core/mm_core.dart';
 
 import '../../support/harness.dart';
 
-/// The store screenshots, and the website's pictures of the app: the whole
-/// app, through its router and its shell, at each store's size in pixels,
-/// in English and in Urdu, showing the fakes' made-up portfolio.
+/// The store screenshots: the whole app, through its router and its shell,
+/// at each store's size in pixels, in English and in Urdu, showing the
+/// fakes' made-up portfolio.
 ///
 /// Each image is a golden, so a change to a screen shown here fails until
 /// `make goldens` records it again, and every commit carries screenshots
@@ -106,23 +107,37 @@ void main() {
     expect(translucentPixels(rgba), 2);
   });
 
-  testWidgets('the check finds phone numbers and CNICs', (tester) async {
+  testWidgets('the check finds phone numbers, CNICs and IBANs', (tester) async {
+    final iban = Iban.parse('PK36SCBL0000001123456702');
     await tester.pumpWidget(
-      const Directionality(
+      Directionality(
         textDirection: TextDirection.ltr,
         child: Column(
           children: [
-            Text('Rs 122,450 owed, receipt MM-2026-00041, 6 Oct 2026'),
-            Text('To Ali Raza on 0300 1112233'),
-            Text('04235761234'),
-            Text('+92 300 1234567'),
-            Text('CNIC 35202-1234567-1'),
-            Text('PK36SCBL0000001123456702'),
+            const Text('Rs 122,450 owed, receipt MM-2026-00041, 6 Oct 2026'),
+            const Text('Rent up 10% from +5 days, Rs 50,000'),
+            Text(iban.masked),
+            const Text('To Ali Raza on 0300 1112233'),
+            const Text('04235761234'),
+            const Text('+92 300 1234567'),
+            Text(PhoneNumber.fromE164('+447700900123').national),
+            const Text('CNIC 35202-1234567-1'),
+            Text(iban.value),
+            // As the app prints one: in groups of four.
+            Text(iban.formatted),
           ],
         ),
       ),
     );
-    expect(personalNumbers(tester), hasLength(5));
+    expect(personalNumbers(tester), [
+      'To Ali Raza on 0300 1112233',
+      '04235761234',
+      '+92 300 1234567',
+      '+447700900123',
+      'CNIC 35202-1234567-1',
+      'PK36SCBL0000001123456702',
+      'PK36 SCBL 0000 0011 2345 6702',
+    ]);
   });
 }
 
@@ -246,9 +261,13 @@ List<String> personalNumbers(WidgetTester tester) => [
     field.controller.text,
 ].where(_personalNumber.hasMatch).toList();
 
+/// Text shaped like a phone number (Pakistani, as `PhoneNumber.national`
+/// prints it, or any other in E.164), a CNIC, or an IBAN with or without
+/// the spaces `Iban.formatted` puts between its groups of four. A masked
+/// IBAN (`Iban.masked`) shows only its last four digits and passes.
 final _personalNumber = RegExp(
-  r'\+\s?92'
+  r'\+\s?(?:92|\d[\d\s]{6,}\d)'
   r'|\b0\d{2,3}[\s-]?\d{6,8}\b'
   r'|\b\d{5}-?\d{7}-?\d\b'
-  r'|\bPK\d{2}[A-Z]{4}\d{16}\b',
+  r'|\bPK\d{2}\s?[A-Z]{4}(?:\s?\d{4}){4}\b',
 );

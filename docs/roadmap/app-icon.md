@@ -102,7 +102,8 @@ in the consoles.
   the tests' made-up portfolio, and CI compares every image on every pull request. CI fails a
   change to a screen the stores show until its screenshots are re-recorded and reviewed, and fails
   on a golden that no scene records any more, so every release tag carries its own screens and no
-  others. `make store-screenshots` writes the files the stores take
+  others. Uploading them stays a manual step of a release that changes them
+  ([operations](../operations.md#store-screenshots)). `make store-screenshots` writes the files the stores take
   (8-bit RGB, no alpha) to `app/build/store-screenshots/`, and `make store-screenshots-check` keeps
   the sizes, names and counts in CI. The test fails on any pixel that is not opaque and on
   anything shaped like a phone number, CNIC or IBAN. They are drawn on Linux, not on an emulator

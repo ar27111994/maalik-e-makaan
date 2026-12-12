@@ -19,7 +19,9 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   and fails on any pixel that is not opaque (both stores refuse alpha) and on text shaped like a
   phone number, CNIC or IBAN. Because they are goldens, CI fails a pull request that changes a screen
   the stores show until they are re-recorded, and the test fails on a golden no scene records, so
-  every release tag carries its own screens and no others; nothing extra runs at release. `make store-screenshots` writes the 8-bit RGB files the
+  every release tag carries its own screens and no others. The stores' copies are not refreshed
+  automatically: when a release changes them, they are uploaded by hand (`docs/operations.md`,
+  Store screenshots, and Releasing step 6). `make store-screenshots` writes the 8-bit RGB files the
   stores take to `app/build/store-screenshots/` (`tool/design/export_store_screenshots.py`,
   standard library, through `build_app_icons`' PNG reader and writer); its `--check`, in CI's
   hygiene job, keeps the sizes, names and counts, and refuses a device or language folder it does
