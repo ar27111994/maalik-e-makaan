@@ -114,7 +114,13 @@ jobs:
       - name: Lint (make lint)
         run: make lint
       - name: Repository tooling tests
-        run: make test-tools
+        # tool/uat's encoder tests run ffmpeg (and fail without it in CI).
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          fi
+          make test-tools
       - name: Generated files are up to date
         run: make tokens-check icons-check fonts-check app-icons-check store-screenshots-check contracts-check roadmap-check docs-check
       - name: DESIGN.md is valid
@@ -464,8 +470,8 @@ jobs:
   uat:
     name: UAT (web app on the Supabase stack)
     runs-on: ubuntu-24.04
-    # About 12 minutes: stack 3, Flutter web build 4, Playwright browser 1,
-    # the journeys 2.
+    # About 15 minutes: stack 3, Flutter web build 4, Playwright browser 1,
+    # the journeys 2, the product tour 3 (a database reset, the recording, the encoding).
     timeout-minutes: 25
     steps:
       # First, before anything connects out: take the stack's host ports out of the kernel's
@@ -508,6 +514,17 @@ jobs:
         env:
           UAT_SCREENSHOTS: ${{ runner.temp }}/uat-screenshots
         run: make test-uat
+      # The product tour (docs/uat.md): the journeys' build, the seed reset, the
+      # story recorded and encoded. ffmpeg from Ubuntu when the image lacks it.
+      - name: The product tour (make tour)
+        env:
+          UAT_SKIP_BUILD: "1"
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          fi
+          make tour
       - name: Upload the Playwright report and screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -516,9 +533,29 @@ jobs:
           path: |
             app/uat/build/report/
             app/uat/build/test-results/
+            app/uat/build/tour-results/
             ${{ runner.temp }}/uat-screenshots/
           if-no-files-found: ignore
           retention-days: 14
+      - name: Upload the product tour
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: product-tour
+          path: |
+            app/uat/build/tour/maalik-e-makaan-tour.mp4
+            app/uat/build/tour/maalik-e-makaan-tour.jpg
+          if-no-files-found: error
+          retention-days: 30
+      # A tour that failed: its frames up to the failure (about 50 MB), the
+      # screen as it was at each step.
+      - name: Upload the tour's frames
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: product-tour-frames
+          path: app/uat/build/tour/
+          if-no-files-found: ignore
+          retention-days: 7
       # If the stack could not bind a port, show what holds it and what was reserved.
       - name: Sockets on the stack's ports
         if: failure()
@@ -531,7 +568,7 @@ jobs:
         if: failure()
         run: |
           shopt -s nullglob
-          for file in app/uat/build/test-results/*/error-context.md; do
+          for file in app/uat/build/{test,tour}-results/*/error-context.md; do
             echo "::group::$file"
             cat "$file"
             echo "::endgroup::"

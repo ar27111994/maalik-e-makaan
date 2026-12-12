@@ -188,6 +188,10 @@ test-functions-e2e: ## Edge Functions against a running local stack (supabase st
 test-uat: ## UAT: the web app in Chromium against a local Supabase stack, every journey (docs/uat.md)
 	tool/uat/run.sh
 
+.PHONY: tour
+tour: ## The product tour: the web app recorded through the demo portfolio, encoded to app/uat/build/tour/ (docs/uat.md)
+	tool/uat/tour.sh
+
 .PHONY: test-web
 test-web: ## Website checks, unit tests, build, e2e and Lighthouse on a page subset (CI's website job)
 	cd website && npm run check && npm test && npm run deck && npm run build && npm run test:e2e \
@@ -201,6 +205,7 @@ test-tools: ## Unit tests of the repository tooling (coverage gate, text guard, 
 	python3 -m unittest discover -s tool/design -p 'test_*.py'
 	python3 -m unittest discover -s tool/docs -p 'test_*.py'
 	python3 -m unittest discover -s tool/web -p 'test_*.py'
+	python3 -m unittest discover -s tool/uat -p 'test_*.py'
 	python3 -m unittest discover -s tool/formal -p 'test_*.py'
 	python3 -m unittest discover -s tool/ios -p 'test_*.py'
 	python3 -m unittest discover -s tool/android -p 'test_*.py'
