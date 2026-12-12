@@ -8828,11 +8828,11 @@ abstract class AppLocalizations {
   /// **'Less than a day late on average'**
   String get scoreUnderADayLate;
 
-  /// Overdue rent in months of rent.
+  /// Overdue rent in months of rent. count chooses the form (1.5 for a month and a half); months is count as shown, to one decimal place.
   ///
   /// In en, this message translates to:
-  /// **'Owes {months} months\' rent'**
-  String scoreArrears(String months);
+  /// **'{count, plural, =1{Owes 1 month\'s rent} other{Owes {months} months\' rent}}'**
+  String scoreArrears(num count, String months);
 
   /// No overdue rent.
   ///

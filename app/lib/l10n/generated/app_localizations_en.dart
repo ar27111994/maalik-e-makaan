@@ -5355,8 +5355,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scoreUnderADayLate => 'Less than a day late on average';
 
   @override
-  String scoreArrears(String months) {
-    return 'Owes $months months\' rent';
+  String scoreArrears(num count, String months) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Owes $months months\' rent',
+      one: 'Owes 1 month\'s rent',
+    );
+    return '$_temp0';
   }
 
   @override
