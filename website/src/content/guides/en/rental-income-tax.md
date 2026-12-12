@@ -109,4 +109,4 @@ The app does not estimate your final tax. It:
 
 - records the tax a tenant withholds on each payment, with the certificate or CPR number, so that the cash plus the tax withheld settles the rent due;
 - works out the one-fifth repairs allowance;
-- gives you a July–June statement for each property, with the gross rent, the tax withheld, the repairs allowance and other expenses, for your tax adviser. The statement is not tax advice.
+- gives you a July–June statement for each property, with the gross rent (late fees paid are counted in it), the tax withheld, the repairs allowance and other expenses, for your tax adviser. The statement is not tax advice.
