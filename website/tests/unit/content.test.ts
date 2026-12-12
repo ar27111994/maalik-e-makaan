@@ -58,6 +58,51 @@ function texts(value: unknown): string[] {
 /** Values that are identifiers, not copy: hrefs and licence slugs. */
 const IDENTIFIER = /^(#[a-z-]+|app|\/([a-z0-9-]+\/)*|ofl-[a-z-]+|\d{4}-\d{4})$/;
 
+const LOCALES = ["en", "ur"] as const;
+
+/** A Markdown page of a collection: its file name, its parsed front matter and its body. */
+interface MarkdownPage {
+  file: string;
+  data: Record<string, unknown>;
+  body: string;
+}
+
+/** Each Markdown page of a collection in one language, by file name. */
+function markdownPages(collection: "guides" | "tools", locale: string): MarkdownPage[] {
+  const folder = new URL(`../../src/content/${collection}/${locale}/`, import.meta.url);
+  return readdirSync(folder)
+    .filter((file) => /\.mdx?$/.test(file))
+    .sort()
+    .map((file) => {
+      const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(
+        readFileSync(new URL(file, folder), "utf8"),
+      );
+      if (match === null) throw new Error(`${collection}/${locale}/${file} has no front matter`);
+      return { file, data: parse(match[1] ?? "") as Record<string, unknown>, body: match[2] ?? "" };
+    });
+}
+
+/** A Markdown page's own copy: its body and its front matter, without the sources it cites. */
+const pageCopy = ({ data, body }: MarkdownPage): string[] => [
+  ...texts(Object.fromEntries(Object.entries(data).filter(([key]) => key !== "sources"))),
+  body,
+];
+
+/** The heading of the section in which a guide says what the app does for the reader. */
+const APP_SECTION_HEADING = {
+  en: "## How Maalik-e-Makaan helps",
+  ur: "## مالکِ مکان ایپ کیسے مدد کرتی ہے",
+} as const;
+
+/** The text under [heading] up to the next heading of its level, or undefined if there is none. */
+function section(body: string, heading: string): string | undefined {
+  const start = body.indexOf(`\n${heading}\n`);
+  if (start === -1) return undefined;
+  const rest = body.slice(start + heading.length + 2);
+  const end = rest.search(/^## /m);
+  return end === -1 ? rest : rest.slice(0, end);
+}
+
 describe.each(collections)("the $name collection", ({ name, schema }) => {
   const en = read(`${name}/en.yaml`);
   const ur = read(`${name}/ur.yaml`);
@@ -96,18 +141,81 @@ describe("content facts", () => {
     expect(en).not.toMatch(/\b(calculates|estimates|works out) your (income )?tax\b/i);
   });
 
-  test("now that version 1.0 is out, the pages speak of the app in the present tense", () => {
+  test("now that the app is out, the pages and the guides speak of it in the present tense", () => {
     const en = read("home/en.yaml") as { description: string; hero: { lede: string } };
     expect(en.description).not.toMatch(/in development/i);
     expect(en.hero.lede).not.toMatch(/\bwill (replace|show)\b/);
     const ur = read("home/ur.yaml") as { hero: { lede: string } };
     // The product's name is also the word for "landlord": as a subject it is "مالکِ مکان ایپ".
     expect(ur.hero.lede).toMatch(/^مالکِ مکان ایپ /);
+    // No page says the app is still being made, in English or in Urdu. The Urdu words are
+    // those of the "in development" notice (src/i18n/ui.ts): "تیار ہو رہی ہے", "جاری نہیں ہوا".
+    const unreleased = {
+      en: /in development|has not been released|not out yet|being built now/i,
+      ur: /تیار ہو رہی|جاری نہیں ہو/,
+    } as const;
     for (const name of ["home", "features", "how-it-works", "faq", "download"]) {
-      const text = JSON.stringify(read(`${name}/en.yaml`));
-      expect(text, name).not.toMatch(
-        /in development|has not been released|not out yet|being built now/i,
-      );
+      for (const locale of LOCALES) {
+        const text = JSON.stringify(read(`${name}/${locale}.yaml`));
+        expect(text, `${name}/${locale}.yaml`).not.toMatch(unreleased[locale]);
+      }
+    }
+    // Every guide says what the app does today under one heading in each language, and that
+    // section has no future tense: no "will" in English, and in Urdu no future ending (گا، گی
+    // or گے standing after a verb, as in "رکھے گی").
+    const future = {
+      en: /\bwill\b/i,
+      ur: /(?<![\p{L}\p{M}])(گا|گی|گے)(?![\p{L}\p{M}])/u,
+    } as const;
+    for (const locale of LOCALES) {
+      const guides = markdownPages("guides", locale);
+      expect(guides.length).toBeGreaterThan(0);
+      for (const { file, body } of guides) {
+        const where = `guides/${locale}/${file}`;
+        expect(body, where).not.toMatch(
+          /\bwill (keep|record|remind|warn|help)\b|How Maalik-e-Makaan will help|مالکِ مکان ایپ کیسے مدد کرے گی/,
+        );
+        const text = section(body, APP_SECTION_HEADING[locale]);
+        expect(text, `${where} has no "${APP_SECTION_HEADING[locale]}" section`).toBeDefined();
+        expect(text?.trim(), where).not.toBe("");
+        expect(text, where).not.toMatch(future[locale]);
+      }
+    }
+  });
+
+  test("copy about the app names no fixed version", () => {
+    // The footer, the download page and the release notes give the current version, read
+    // from the release manifest; a version named in the copy goes stale with the next release.
+    // Out of scope on purpose: the licences (the SIL Open Font License is "version 1.1") and
+    // the legal pages, whose wording is the owner's.
+    const fixedVersion = /\b[Vv]ersions?\s+[0-9٠-٩۰-۹]|ورژن(?:وں)?\s+[0-9٠-٩۰-۹]|\bv\d+\.\d/;
+    for (const name of [
+      "home",
+      "features",
+      "faq",
+      "how-it-works",
+      "download",
+      "pricing",
+      "company",
+    ]) {
+      for (const locale of LOCALES) {
+        for (const text of texts(read(`${name}/${locale}.yaml`))) {
+          expect(text, `${name}/${locale}.yaml`).not.toMatch(fixedVersion);
+        }
+      }
+    }
+    // The guides and the calculators: the body, and the front matter that is the page's
+    // title, its description in search results and on the index cards, and its other copy.
+    for (const collection of ["guides", "tools"] as const) {
+      for (const locale of LOCALES) {
+        const pages = markdownPages(collection, locale);
+        expect(pages.length).toBeGreaterThan(0);
+        for (const page of pages) {
+          for (const text of pageCopy(page)) {
+            expect(text, `${collection}/${locale}/${page.file}`).not.toMatch(fixedVersion);
+          }
+        }
+      }
     }
   });
 

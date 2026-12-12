@@ -72,6 +72,6 @@ A "protected" domestic consumer is a residential consumer, not on a time-of-use 
 5. **For gas,** a tenant who wants the connection in their own name needs your no-objection certificate, and a disconnected supply comes back only once the arrears are cleared.
 6. **On shared or sub-metered portions,** watch the 200-unit protected threshold.
 
-## How Maalik-e-Makaan will help
+## How Maalik-e-Makaan helps
 
-Version 1.0 will keep each property's or unit's electricity, gas, water and internet connections, with whose name the bill is in and who is responsible. You will record each month's bill, its due date, the units used and who paid it, with a photo, and can charge it to the tenant's ledger. It will warn you about unpaid bills on connections in your name, and when usage nears the 200-unit protected threshold, and keep the meter readings from move-in and move-out.
+The app keeps each property's or unit's electricity, gas, water and internet connections, with whose name the bill is in and who is responsible. You record each month's bill, its due date, the units used and who paid it, with a photo, and can charge it to the tenant's ledger. It warns you about unpaid bills on connections in your name, and when usage nears the 200-unit protected threshold, and keeps the meter readings from move-in and move-out.
