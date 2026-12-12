@@ -254,6 +254,12 @@ a page lacks its twin.
 - Legal and tax content is informational: dated, citing official sources inline, and saying
   plainly that it is not legal or tax advice. The facts come from
   [`.planning/research/website-facts.md`](../.planning/research/website-facts.md).
+- Copy about the app names no version number and speaks of the app in the present tense. The
+  footer, the download page and the release notes give the current version, from the release
+  manifest, and the first release keeps its date ("first released on 9 November 2026").
+  `tests/unit/content.test.ts` checks the home, features, FAQ, how-it-works and download pages
+  and the guides; the licences (the SIL Open Font License is "version 1.1") and the legal pages
+  are left out.
 
 ### Add a page
 

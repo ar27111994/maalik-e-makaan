@@ -35,6 +35,10 @@ draft: false # optional: drafts are validated but not published
 - Use only facts from `.planning/research/website-facts.md` that are not marked **Low** or
   **UNVERIFIED**. Where sources disagree or are unclear, say so instead of choosing one.
 - Never estimate anyone's final income tax (decision D-10 in `.planning/PROJECT.md`).
+- Say what the app does today in a section headed "How Maalik-e-Makaan helps", in Urdu
+  "مالکِ مکان ایپ کیسے مدد کرتی ہے", in the present tense, and claim only what the features page
+  lists as in the app. Name no version number: the footer and the download page give the current
+  one. `tests/unit/content.test.ts` checks the tense, the heading in both languages and the version.
 - English is British English. Urdu is in Urdu script only, never Roman Urdu. A Latin-script word
   in an Urdu guide goes in `<kbd lang="en" dir="ltr">…</kbd>` when it is text to type (the repository's markdownlint allows `kbd`, not `span`), or is written in Urdu script; the
   end-to-end suite fails otherwise.

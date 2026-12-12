@@ -10,7 +10,7 @@ intro: "Every section below is in the app today, apart from the last, which is p
 status:
   v1: "In the app"
   later: "Planned"
-  note: "Version 1.0 was released on 9 November 2026, and the app is free while it is in early access. What is planned next is on the roadmap page, and what changed in each version is in the release notes."
+  note: "The app was first released on 9 November 2026, and it is free while it is in early access. What is planned next is on the roadmap page, and what changed in each version is in the release notes."
 sections:
   - id: "ledger"
     heading: "A rent ledger with numbered receipts"
@@ -80,7 +80,7 @@ sections:
   - id: "later"
     heading: "Planned for later versions"
     status: "later"
-    body: "These are planned after version 1.0 and are not in the app yet. The roadmap page has the latest plans."
+    body: "These are planned for later versions and are not in the app yet. The roadmap page has the latest plans."
     points:
       - "A read-only link for tenants to see their own ledger and receipts."
       - "Reminders sent automatically through the WhatsApp Business service, once it is set up."

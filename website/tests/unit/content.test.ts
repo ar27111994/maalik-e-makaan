@@ -58,6 +58,38 @@ function texts(value: unknown): string[] {
 /** Values that are identifiers, not copy: hrefs and licence slugs. */
 const IDENTIFIER = /^(#[a-z-]+|app|\/([a-z0-9-]+\/)*|ofl-[a-z-]+|\d{4}-\d{4})$/;
 
+const LOCALES = ["en", "ur"] as const;
+
+/** Each guide's file name and Markdown body (without its front matter), in one language. */
+function guideBodies(locale: string): [file: string, body: string][] {
+  const folder = new URL(`../../src/content/guides/${locale}/`, import.meta.url);
+  return readdirSync(folder)
+    .filter((file) => /\.mdx?$/.test(file))
+    .sort()
+    .map((file) => {
+      const match = /^---\n[\s\S]*?\n---\n([\s\S]*)$/.exec(
+        readFileSync(new URL(file, folder), "utf8"),
+      );
+      if (match === null) throw new Error(`guides/${locale}/${file} has no front matter`);
+      return [file, match[1] ?? ""];
+    });
+}
+
+/** The heading of the section in which a guide says what the app does for the reader. */
+const APP_SECTION_HEADING = {
+  en: "## How Maalik-e-Makaan helps",
+  ur: "## مالکِ مکان ایپ کیسے مدد کرتی ہے",
+} as const;
+
+/** The text under [heading] up to the next heading of its level, or undefined if there is none. */
+function section(body: string, heading: string): string | undefined {
+  const start = body.indexOf(`\n${heading}\n`);
+  if (start === -1) return undefined;
+  const rest = body.slice(start + heading.length + 2);
+  const end = rest.search(/^## /m);
+  return end === -1 ? rest : rest.slice(0, end);
+}
+
 describe.each(collections)("the $name collection", ({ name, schema }) => {
   const en = read(`${name}/en.yaml`);
   const ur = read(`${name}/ur.yaml`);
@@ -96,7 +128,7 @@ describe("content facts", () => {
     expect(en).not.toMatch(/\b(calculates|estimates|works out) your (income )?tax\b/i);
   });
 
-  test("now that version 1.0 is out, the pages speak of the app in the present tense", () => {
+  test("now that the app is out, the pages and the guides speak of it in the present tense", () => {
     const en = read("home/en.yaml") as { description: string; hero: { lede: string } };
     expect(en.description).not.toMatch(/in development/i);
     expect(en.hero.lede).not.toMatch(/\bwill (replace|show)\b/);
@@ -108,6 +140,50 @@ describe("content facts", () => {
       expect(text, name).not.toMatch(
         /in development|has not been released|not out yet|being built now/i,
       );
+    }
+    // The guides say what the app does today under one heading in each language, and that
+    // section has no future tense: no "will" in English, and in Urdu no future ending (گا، گی
+    // or گے standing after a verb, as in "رکھے گی").
+    const future = {
+      en: /\bwill\b/i,
+      ur: /(?<![\p{L}\p{M}])(گا|گی|گے)(?![\p{L}\p{M}])/u,
+    } as const;
+    const guidesWithAppSection = (locale: (typeof LOCALES)[number]): string[] =>
+      guideBodies(locale).flatMap(([file, body]) => {
+        expect(body, `guides/${locale}/${file}`).not.toMatch(
+          /\bwill (keep|record|remind|warn|help)\b|How Maalik-e-Makaan will help|مالکِ مکان ایپ کیسے مدد کرے گی/,
+        );
+        const text = section(body, APP_SECTION_HEADING[locale]);
+        if (text === undefined) return [];
+        expect(text.trim(), `guides/${locale}/${file}`).not.toBe("");
+        expect(text, `guides/${locale}/${file}`).not.toMatch(future[locale]);
+        return [file];
+      });
+    const english = guidesWithAppSection("en");
+    expect(english.length).toBeGreaterThan(0);
+    // A guide that has the section in one language has it in the other.
+    expect(guidesWithAppSection("ur")).toEqual(english);
+  });
+
+  test("copy about the app names no fixed version", () => {
+    // The footer, the download page and the release notes give the current version, read
+    // from the release manifest; a version named in the copy goes stale with the next release.
+    // Out of scope on purpose: the licences (the SIL Open Font License is "version 1.1") and
+    // the legal pages, whose wording is the owner's.
+    const fixedVersion = /\b[Vv]ersion\s+[0-9٠-٩۰-۹]|ورژن\s+[0-9٠-٩۰-۹]|\bv\d+\.\d/;
+    for (const name of ["home", "features", "faq", "how-it-works", "download"]) {
+      for (const locale of LOCALES) {
+        for (const text of texts(read(`${name}/${locale}.yaml`))) {
+          expect(text, `${name}/${locale}.yaml`).not.toMatch(fixedVersion);
+        }
+      }
+    }
+    for (const locale of LOCALES) {
+      const guides = guideBodies(locale);
+      expect(guides.length).toBeGreaterThan(0);
+      for (const [file, body] of guides) {
+        expect(body, `guides/${locale}/${file}`).not.toMatch(fixedVersion);
+      }
     }
   });
 
