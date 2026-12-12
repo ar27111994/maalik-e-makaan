@@ -35,6 +35,10 @@ design system, calculators, content, adding a page or a guide, security headers.
 - The contact address is `contactEmail` in `src/config/site.ts`, a mailbox on the site's own
   domain. Pages, `llms.txt`, the structured data and the deck (`{{contactEmail}}`) read it; the
   two privacy pages repeat it in their Markdown, and `tests/unit/content.test.ts` checks them.
+- The app's screens come only from the store goldens (`app/test/src/store/goldens/play/`), read
+  through `src/lib/screenshot-images.ts`; never copy them into `public/` or `src/`. Their words
+  live in `src/content/screenshots/{en,ur}.yaml`, with no figures, names or dates, and a scene
+  that changes what it shows has its alt text re-read in the same pull request.
 - `dist/llms.txt` and `dist/llms-full.txt` are built from the content (`src/lib/llms.ts`); the
   repository's own [`llms.txt`](../llms.txt) indexes the code documentation instead.
 

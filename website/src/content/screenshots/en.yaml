@@ -1,0 +1,36 @@
+# The words around the app's screenshots on the home and features pages. Its Urdu twin is
+# ur.yaml; keep both in step. The pictures are the app's Google Play store screenshots
+# (app/test/src/store/goldens/play/), read when the site is built, so they change by themselves
+# with each release; these words do not. Keep them true of every release: no figures, names or
+# dates. When a scene in store_screenshots_test.dart changes what it shows, re-read its alt text
+# here and in ur.yaml in the same pull request. Where the English and Urdu alt texts differ, they
+# differ because the goldens do. Each scene is keyed by its name in the goldens (01_dashboard.png
+# is "dashboard"), and the build fails unless every golden has words here; where each one goes is
+# src/lib/screenshots.ts. {version} is the app's version, filled in when the site is built.
+heading: "See the app"
+note: "Screens from version {version} of the app. The names, properties and amounts in them are made up."
+more:
+  label: "More screens on the features page"
+  href: "/features/"
+scenes:
+  dashboard:
+    caption: "This month at a glance"
+    alt: "The dashboard for this month: how much of the month's dues have been paid, the money received this month, the amount overdue and the total still owed. Below are the units let and the app's menu."
+  money:
+    caption: "Who owes what, and since when"
+    alt: "The Money screen: the totals owed, overdue and held as credit, then who owes what, the longest overdue first. Each tenant has their unit, when they last paid, and a warning of how much is overdue and for how long."
+  receipt:
+    caption: "A numbered receipt for every payment"
+    alt: "A numbered rent receipt, with the landlord's name at the top: the amount received, who paid it and for which unit, the date, how it was paid, the reference, and the month of rent it pays."
+  tenant_ledger:
+    caption: "A tenant's account, with a WhatsApp reminder"
+    alt: "One tenant's account: a warning of how much is overdue and for how long, what they owe now, their tenancy and when they last paid, with buttons to record a payment and to remind them on WhatsApp."
+  cash_in_hand:
+    caption: "The cash each person holds"
+    alt: "The Cash in hand screen: for each person who handles cash, such as a manager or the owner, the cash collected, handed on and spent, and what they still hold, with a button to record a handover."
+  police_registration:
+    caption: "Police registration and its deadline"
+    alt: "A tenancy's police registration: its status, then a warning with the deadline the law sets, what the law asks and a link to the registration website. Below it, the tenancy's terms begin."
+  tax_year:
+    caption: "A tax-year statement for your adviser"
+    alt: "The tax-year statement: a note that it is not tax advice, a choice of July-to-June tax year, a property's rent received and tax withheld, and buttons to share it as a CSV file or a PDF."

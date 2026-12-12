@@ -10,6 +10,7 @@ import {
   licencesSchema,
   pricingSchema,
   companySchema,
+  screenshotsSchema,
   textPageSchema,
   toolSchema,
 } from "./lib/content/schemas.ts";
@@ -38,6 +39,8 @@ export const collections = {
   pricing: defineCollection({ loader: yamlPair("pricing"), schema: pricingSchema }),
   /** The app page (/download/). */
   download: defineCollection({ loader: yamlPair("download"), schema: downloadSchema }),
+  /** The words around the app's screenshots on the home and features pages. */
+  screenshots: defineCollection({ loader: yamlPair("screenshots"), schema: screenshotsSchema }),
   /** Guides: src/content/guides/<en|ur>/<slug>.md or .mdx, the same slug in both folders. */
   guides: defineCollection({
     loader: glob({ pattern: "{en,ur}/*.{md,mdx}", base: "./src/content/guides" }),

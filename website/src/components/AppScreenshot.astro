@@ -1,0 +1,87 @@
+---
+import { Picture } from "astro:assets";
+import { getEntry } from "astro:content";
+import type { Locale } from "../i18n/locales.ts";
+import { screenshotImage, SCREENSHOTS } from "../lib/screenshot-images.ts";
+import { checkDescribed, GOLDEN_SIZE, GOLDENS_DIR } from "../lib/screenshots.ts";
+
+/**
+ * One of the app's screens: the store screenshot of `scene` in the page's language (a golden of
+ * the app's tests, read when the site is built), with its caption. The words come from
+ * src/content/screenshots/, which must describe every golden: the build fails otherwise.
+ *
+ * The image is lazy and decoded off the main thread (Astro's defaults), and its width and height
+ * reserve its place, so it never shifts the page. Each page puts it below the first screen on a
+ * phone, so it is never the largest paint there.
+ */
+interface Props {
+  locale: Locale;
+  /** A scene of the goldens, such as "dashboard" (src/lib/screenshots.ts). */
+  scene: string;
+  /** The image's width on the page, for the browser's choice of file. */
+  sizes: string;
+}
+
+const { locale, scene, sizes } = Astro.props;
+const where = `src/content/screenshots/${locale}.yaml`;
+const entry = await getEntry("screenshots", locale);
+if (entry === undefined) throw new Error(`${where} is missing`);
+checkDescribed(
+  SCREENSHOTS[locale].map((shot) => shot.scene),
+  Object.keys(entry.data.scenes),
+  where,
+);
+const copy = entry.data.scenes[scene];
+if (copy === undefined) throw new Error(`${where} does not describe ${scene}`);
+const image = screenshotImage(locale, scene);
+if (image.width !== GOLDEN_SIZE.width || image.height !== GOLDEN_SIZE.height) {
+  throw new Error(
+    `${GOLDENS_DIR}/${locale}'s ${scene} is ${String(image.width)} × ${String(image.height)}, not ${String(GOLDEN_SIZE.width)} × ${String(GOLDEN_SIZE.height)}`,
+  );
+}
+---
+
+<figure class="app-screenshot" data-scene={scene}>
+  {/* width={720}: the fallback <img> is the 720 px WebP, and its width and height reserve the
+       9:16 box; no file wider than 720 px is made. Lazy loading and async decoding are Astro's
+       defaults. */}
+  <Picture
+    src={image}
+    alt={copy.alt}
+    formats={["avif"]}
+    fallbackFormat="webp"
+    width={720}
+    widths={[360, 540, 720]}
+    sizes={sizes}
+    class="app-screenshot__image"
+  />
+  <figcaption class="app-screenshot__caption">{copy.caption}</figcaption>
+</figure>
+
+<style>
+  /* global.css resets only the block margins of a figure. */
+  .app-screenshot {
+    display: grid;
+    gap: var(--mm-space-s3);
+    align-content: start;
+    margin: 0;
+    inline-size: 100%;
+  }
+
+  /*
+   * The screens are the bare app window, whose grey is the page's own: a hairline and the
+   * rounded corners of a phone's screen set them off the page, in light and dark mode alike.
+   */
+  .app-screenshot__image {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border: var(--mm-size-hairline) solid var(--mm-color-outline);
+    border-radius: var(--mm-radius-lg);
+    background-color: var(--mm-color-surface-sunken);
+  }
+
+  .app-screenshot__caption {
+    color: var(--mm-color-ink-muted);
+  }
+</style>

@@ -1,0 +1,35 @@
+# The words around the app's screenshots on the Urdu home and features pages. Its English twin
+# is en.yaml; keep both in step. The pictures are the app's Urdu Google Play store screenshots
+# (app/test/src/store/goldens/play/ur/), read when the site is built, so they change by
+# themselves with each release; these words do not. Keep them true of every release: no figures,
+# names or dates. Urdu script only: no Latin letters, apart from the {version} placeholder the
+# page fills in. The alt texts differ from the English where the Urdu goldens do: in
+# 07_tax_year the share buttons cover the property's figures, so the alt text leaves them out
+# until the app's scene shows them again.
+heading: "ایپ کی ایک جھلک"
+note: "یہ ایپ کے ورژن {version} کی اسکرینیں ہیں۔ ان میں نام، جائیدادیں اور رقمیں فرضی ہیں۔"
+more:
+  label: "فیچرز کے صفحے پر مزید اسکرینیں"
+  href: "/features/"
+scenes:
+  dashboard:
+    caption: "اس مہینے کا حساب، ایک نظر میں"
+    alt: "اس مہینے کا ڈیش بورڈ۔ اوپر لکھا ہے کہ اس مہینے کے چارجز میں سے کتنا ادا ہوا، اور اس مہینے کتنی رقم ملی۔ پھر کتنی رقم لیٹ ہے اور کل کتنی باقی ہے۔ نیچے کرائے پر دیے گئے یونٹس اور ایپ کا مینو ہے۔"
+  money:
+    caption: "کس کے ذمے کتنا باقی ہے، اور کب سے"
+    alt: "حساب کی اسکرین۔ اوپر کل باقی رقم، لیٹ رقم اور کریڈٹ ہے۔ نیچے فہرست ہے کہ کس کے ذمے کتنا باقی ہے، سب سے زیادہ دن سے لیٹ پہلے۔ ہر کرایہ دار کے ساتھ اس کا یونٹ، آخری ادائیگی، اور وارننگ ہے کہ کتنی رقم کتنے دن سے لیٹ ہے۔"
+  receipt:
+    caption: "ہر ادائیگی کی نمبر والی رسید"
+    alt: "کرائے کی نمبر والی رسید، جس پر اوپر مالک مکان کا نام ہے۔ اس میں لکھا ہے کہ کتنی رقم ملی، کس سے ملی اور کس یونٹ کے لیے۔ پھر تاریخ، ادائیگی کا طریقہ، حوالہ نمبر، اور یہ کس مہینے کا کرایہ ہے۔"
+  tenant_ledger:
+    caption: "کرایہ دار کا کھاتہ، اور واٹس ایپ پر یاد دہانی"
+    alt: "ایک کرایہ دار کا کھاتہ۔ اوپر وارننگ ہے کہ کتنی رقم کتنے دن سے لیٹ ہے۔ پھر ابھی کتنا باقی ہے، کرایہ داری، اور آخری ادائیگی کب ہوئی۔ نیچے ادائیگی درج کرنے اور واٹس ایپ پر یاد دلانے کے بٹن ہیں۔"
+  cash_in_hand:
+    caption: "کس کے پاس کتنی نقدی ہے"
+    alt: "ہاتھ میں نقدی کی اسکرین۔ نقدی سنبھالنے والے ہر شخص کا الگ حساب ہے، جیسے منیجر کا۔ اس میں ہے کہ کتنی نقدی وصول ہوئی، کتنی آگے دی، کتنی خرچ ہوئی، اور ابھی پاس کتنی ہے۔ نیچے نقدی دینے کی انٹری کا بٹن ہے۔"
+  police_registration:
+    caption: "پولیس رجسٹریشن اور اس کی آخری تاریخ"
+    alt: "ایک کرایہ داری کی پولیس رجسٹریشن۔ اس کا اسٹیٹس، اور ایک وارننگ جس میں قانون کی آخری تاریخ، قانون کی شرط، اور رجسٹریشن کی ویب سائٹ کا لنک ہے۔ نیچے کرایہ داری کی شرائط شروع ہوتی ہیں۔"
+  tax_year:
+    caption: "ٹیکس سال کی اسٹیٹمنٹ، آپ کے ٹیکس مشیر کے لیے"
+    alt: "ٹیکس سال کی اسٹیٹمنٹ۔ اوپر لکھا ہے کہ یہ ٹیکس کا مشورہ نہیں۔ پھر جولائی سے جون تک کا ٹیکس سال چننے کی جگہ ہے۔ نیچے اسٹیٹمنٹ کو فائل یا پی ڈی ایف کی شکل میں بھیجنے کے بٹن ہیں۔"

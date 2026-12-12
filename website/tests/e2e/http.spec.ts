@@ -42,6 +42,29 @@ test("hashed assets are cached for a year; pages are not cached that way", async
   expect((await request.get("/ur/")).headers()["cache-control"]).toBeUndefined();
 });
 
+test("the app's screenshots are served as AVIF and WebP, cached for a year", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  const avif = await page
+    .locator('.app-screenshot source[type="image/avif"]')
+    .first()
+    .getAttribute("srcset");
+  const webp = await page.locator(".app-screenshot img").first().getAttribute("src");
+  const avifUrl = avif?.split(",")[0]?.trim().split(/\s+/)[0] ?? "";
+  for (const [url, type] of [
+    [avifUrl, "image/avif"],
+    [webp ?? "", "image/webp"],
+  ] as const) {
+    expect(url).toMatch(/^\/_astro\//);
+    const response = await request.get(url);
+    expect(response.status(), url).toBe(200);
+    expect(response.headers()["content-type"], url).toBe(type);
+    expect(response.headers()["cache-control"], url).toBe("public, max-age=31536000, immutable");
+  }
+});
+
 test("paths without a trailing slash redirect permanently to the slashed page", async ({
   request,
 }) => {

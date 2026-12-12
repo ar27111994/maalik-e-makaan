@@ -251,6 +251,11 @@ human version; `.planning/PROJECT.md` (<!-- docs:decision-range from .planning/P
   number, CNIC or IBAN in the forms the app prints them, so a screen that starts showing one is answered by changing the made-up data, never the check.
   A change that alters a screen the stores show re-records them with `make goldens`, and the
   pull request says so; `make store-screenshots` turns them into the files the stores take.
+- The website shows the Play set (`website/src/lib/screenshots.ts`), read when it is built. A new
+  or renamed scene needs its caption and alt text in `website/src/content/screenshots/` and a
+  place in `HOME_SCENES` or `FEATURE_SCENES`, or the website job fails; a scene that changes
+  what it shows has its alt text re-read in the same pull request. Framing and captions drawn
+  into the pictures belong in `tool/design/export_store_screenshots.py`, never in the goldens.
 
 ## Generated files
 

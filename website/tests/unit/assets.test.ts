@@ -3,15 +3,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { markSvg, MARK_GLYPH_PATH } from "../../src/lib/brand.ts";
 import { ogImage } from "../../src/lib/seo/meta.ts";
+import { pngSize } from "./png.ts";
 
 const file = (path: string) => readFileSync(new URL(`../../public/${path}`, import.meta.url));
-
-/** Width and height from a PNG's IHDR chunk. */
-function pngSize(png: Buffer): { width: number; height: number } {
-  expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
-  expect(png.subarray(12, 16).toString("ascii")).toBe("IHDR");
-  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
-}
 
 describe("Open Graph images", () => {
   test.each(["en", "ur"] as const)("the %s card is a 1200 × 630 PNG under 100 KiB", (locale) => {

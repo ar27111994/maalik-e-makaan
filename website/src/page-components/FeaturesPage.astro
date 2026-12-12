@@ -1,5 +1,6 @@
 ---
 import { getEntry } from "astro:content";
+import AppScreenshot from "../components/AppScreenshot.astro";
 import AppStatus from "../components/AppStatus.astro";
 import PageHeader from "../components/PageHeader.astro";
 import StatusChip from "../components/StatusChip.astro";
@@ -7,6 +8,8 @@ import { APP_URL } from "../config/app-url.ts";
 import type { Locale } from "../i18n/locales.ts";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { contentHref } from "../lib/content/links.ts";
+import { CURRENT_VERSION } from "../lib/release.ts";
+import { FEATURE_SCENES } from "../lib/screenshots.ts";
 import { ids } from "../lib/seo/json-ld.ts";
 import { documentTitle } from "../lib/seo/meta.ts";
 
@@ -18,6 +21,11 @@ const { locale } = Astro.props;
 const entry = await getEntry("features", locale);
 if (entry === undefined) throw new Error(`src/content/features/${locale}.yaml is missing`);
 const page = entry.data;
+const screenshots = await getEntry("screenshots", locale);
+if (screenshots === undefined) {
+  throw new Error(`src/content/screenshots/${locale}.yaml is missing`);
+}
+const screenshotsNote = screenshots.data.note.replace("{version}", CURRENT_VERSION);
 if (Astro.site === undefined) throw new Error("Set `site` in astro.config.ts");
 const site = Astro.site;
 ---
@@ -34,25 +42,43 @@ const site = Astro.site;
   <div class="container">
     <PageHeader heading={page.heading} intro={page.intro}>
       <AppStatus locale={locale} variant="notice" />
+      <p class="features__screenshots-note">{screenshotsNote}</p>
     </PageHeader>
     {/* WebKit drops the list role when list-style is none; the explicit role keeps it. */}
     {/* eslint-disable-next-line astro/jsx-a11y/no-redundant-roles */}
     <ul class="features" role="list">
-      {page.sections.map((section) => (
-        <li class="card features__item" id={section.id}>
-          <h2 class="features__heading">{section.heading}</h2>
-          <StatusChip
-            status={section.status === "v1" ? "paid" : "planned"}
-            label={page.status[section.status]}
-          />
-          <p>{section.body}</p>
-          <ul class="features__points">
-            {section.points.map((point) => (
-              <li>{point}</li>
-            ))}
-          </ul>
-        </li>
-      ))}
+      {page.sections.map((section) => {
+        // The app's screen that shows this feature, if any (src/lib/screenshots.ts). It comes
+        // after the words, so a phone reads them first; from the tablet breakpoint it sits beside them.
+        const scene = FEATURE_SCENES[section.id];
+        return (
+          <li
+            class:list={[
+              "card",
+              "features__item",
+              scene !== undefined && "features__item--screenshot",
+            ]}
+            id={section.id}
+          >
+            <h2 class="features__heading">{section.heading}</h2>
+            <StatusChip
+              status={section.status === "v1" ? "paid" : "planned"}
+              label={page.status[section.status]}
+            />
+            <p>{section.body}</p>
+            <ul class="features__points">
+              {section.points.map((point) => (
+                <li>{point}</li>
+              ))}
+            </ul>
+            {scene !== undefined && (
+              <div class="features__screenshot">
+                <AppScreenshot locale={locale} scene={scene} sizes="16rem" />
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
     <p class="features__note">{page.status.note}</p>
     <section class="closing-band" aria-labelledby="features-closing">
@@ -94,10 +120,44 @@ const site = Astro.site;
 
   .features__points {
     display: grid;
+    align-content: start;
     gap: var(--mm-space-s2);
     margin: 0;
     padding-inline-start: var(--mm-space-s5);
     color: var(--mm-color-ink-muted);
+  }
+
+  /* A card with a screen takes the whole row: the words, then the screen beside them. */
+  .features__item--screenshot {
+    grid-column: 1 / -1;
+  }
+
+  .features__screenshot {
+    inline-size: min(100%, 16rem);
+  }
+
+  .features__screenshots-note {
+    max-inline-size: var(--reading-max);
+    color: var(--mm-color-ink-muted);
+  }
+
+  @media (width >= 52.5rem) {
+    .features__item--screenshot {
+      grid-template-columns: minmax(0, var(--reading-max)) 16rem;
+      grid-template-rows: auto auto auto 1fr;
+      justify-content: space-between;
+      column-gap: var(--mm-space-s8);
+    }
+
+    /* Every child but the screen, the status chip (another component's element) included. */
+    .features__item--screenshot > :global(:not(.features__screenshot)) {
+      grid-column: 1;
+    }
+
+    .features__screenshot {
+      grid-column: 2;
+      grid-row: 1 / span 4;
+    }
   }
 
   .features__note {

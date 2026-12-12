@@ -61,8 +61,21 @@ const pages = walk(dist)
   .sort();
 
 /**
+ * The bytes of images a page may load in Lighthouse's mobile run: 120 KiB. Only the home and
+ * features pages have images (the app's screenshots, src/components/AppScreenshot.astro). On
+ * this profile (412 px wide at 1.75) the browser picks each one's 540 px AVIF, 16 to 20 KB, and
+ * loads three on each page: the features page's last two are lazy and further down. The medians
+ * of three runs in December 2026 were 53,385 bytes on /, 53,538 on /features/, 54,555 on /ur/
+ * and 54,718 on /ur/features/; every other page reports 0. The PNG originals (about 550 KB for
+ * three) fail it; the 540 px WebP (about 75 KB for three) would pass, so the e2e suite checks
+ * the AVIF source instead (tests/e2e/screenshots.spec.ts). Raise it on purpose when a screen is
+ * added.
+ */
+const IMAGE_BYTES = 120 * 1024;
+
+/**
  * The 95 budget, judged on the median of the runs (Lighthouse CI's default
- * would take the best run).
+ * would take the best run), and the image byte budget.
  * @param {boolean} seo
  */
 const scores = (seo) => {
@@ -72,6 +85,10 @@ const scores = (seo) => {
     "categories:accessibility": budget,
     "categories:best-practices": budget,
     "categories:seo": seo ? budget : "off",
+    "resource-summary:image:size": [
+      "error",
+      { maxNumericValue: IMAGE_BYTES, aggregationMethod: "median" },
+    ],
   };
 };
 

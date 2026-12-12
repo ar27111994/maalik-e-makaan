@@ -453,7 +453,7 @@ project's domain setting redirects to `mmakaan.app`) and to the project's first 
 `maalik-e-makaan-site.vercel.app`, which `website/vercel.json` redirects to `mmakaan.app` with
 the path and the query ([Domains](#domains)).
 
-Three things on the site update themselves, so a release needs no copy edits for them:
+Four things on the site update themselves, so a release needs no copy edits for them:
 
 - **The release.** The download page's "Version …" block, the footer's version line, the
   release notes page (`/releases/`) and `llms.txt` are built from `CHANGELOG.md` and
@@ -493,6 +493,13 @@ Three things on the site update themselves, so a release needs no copy edits for
   `npm run deck` (`website/scripts/render-deck.ts`) with the release's version and date and the
   app's current screens; the `site` job renders it before every build. Edit the slides in
   `website/deck/slides/`; their format is the one in that folder's README.
+- **The app's screenshots.** The home and features pages show the Google Play store screenshots
+  (`app/test/src/store/goldens/play/`, below) of the checkout being built, which the build turns
+  into AVIF and WebP files: every Deploy and Site refresh shows the screens of the tag it builds,
+  under that tag's version number. Their captions and alt text
+  (`website/src/content/screenshots/`) name no figures, names or dates, so they stay true; a new
+  or renamed scene fails the website build until it has words in both languages and a place in
+  `website/src/lib/screenshots.ts`.
 
 ## Domains
 
@@ -1591,6 +1598,9 @@ uploading, never from an older checkout. Upload each folder in the order of its 
 - **App Store:** `iphone/en/` as the 6.9-inch iPhone screenshots of the version in App Store
   Connect; `iphone/ur/` in the Urdu localisation of the listing, where App Store Connect offers
   one.
+
+The website needs no step: each deploy reads the Play goldens of the tag it builds
+([The website on Vercel](#the-website-on-vercel)).
 
 ## Code scanning and branch rules
 

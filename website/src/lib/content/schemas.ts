@@ -343,6 +343,57 @@ export const downloadSchema = z.strictObject({
   requirements: z.strictObject({ heading: text(3, 70), items: z.array(text(10, 300)).min(1) }),
 });
 
+/** No figure in any script: Latin, Arabic-Indic or Extended Arabic-Indic (Urdu) digits. */
+const noFigure = (value: string) => !/[0-9٠-٩۰-۹]/.test(value);
+
+/** Alt text that opens by naming the medium ("Screenshot of…"), which a screen reader already says. */
+const namesTheMedium = (value: string) =>
+  /^(screenshot|image|picture|اسکرین شاٹ|تصویر)/i.test(value);
+
+/**
+ * The words for one store screenshot. The picture is a golden of the app's tests and changes with
+ * every release that changes the screen; these words do not, so they describe what the screen is
+ * for and what it shows, never its made-up figures, names or dates.
+ */
+const screenshotCopy = z
+  .strictObject({
+    /** Under the picture: what the screen is for, in a few words. */
+    caption: text(3, 60).refine(noFigure, {
+      error: "a caption names no figure: the screens' figures change with each release",
+    }),
+    /** The picture's alt text: what the screen shows, for a reader who cannot see it. */
+    alt: text(60, 240)
+      .refine(noFigure, {
+        error:
+          "alt text names no figure, name or date: the screens' made-up data change with each release",
+      })
+      .refine((value) => !namesTheMedium(value), {
+        error:
+          'alt text says what the screen shows, not that it is a screenshot or an image (screen readers say "image")',
+      }),
+  })
+  .refine((copy) => copy.alt !== copy.caption, {
+    error:
+      "the alt text describes the screen; repeating the caption, which is read next to it, says nothing new",
+  });
+
+/**
+ * The words around the app's screenshots (src/content/screenshots/), one file per language: the
+ * home page's section and the note on both pages, and the caption and alt text of every store
+ * screenshot, keyed by its scene ("dashboard" for 01_dashboard.png). The build fails unless the
+ * keys are exactly the goldens' scenes (src/lib/screenshots.ts).
+ */
+export const screenshotsSchema = z.strictObject({
+  heading: text(3, 60),
+  /** Under the heading: the app's version, filled in at build time, and that the data are made up. */
+  note: text(20, 200).refine((value) => value.includes("{version}"), {
+    error: "the note says which version the screens are from, through {version}",
+  }),
+  /** The home page's link to the features page, which shows the other screens. */
+  more: link,
+  scenes: z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), screenshotCopy),
+});
+
 /**
  * A page of running text in Markdown (src/content/pages/<locale>/<slug>.md),
  * served at /<slug>/: the privacy notice and the terms.
@@ -386,4 +437,5 @@ export type ToolData = z.infer<typeof toolSchema>;
 export type HomeContent = z.infer<typeof homeSchema>;
 export type LicencesContent = z.infer<typeof licencesSchema>;
 export type GuideData = z.infer<typeof guideSchema>;
+export type ScreenshotsContent = z.infer<typeof screenshotsSchema>;
 export type Source = z.infer<typeof sourceSchema>;
