@@ -9,10 +9,13 @@
 // accessibility tree of a screen the tour stops on holds something shaped
 // like a phone number, CNIC or IBAN. The captions' and the closing card's words
 // are read from narration.json beside this file, their one source, and each is
-// held, from its first frame, while its voice says it. tool/uat/tour.sh resets
-// the database first (the story needs the seed as it is) and turns the frames
-// written here into the videos, with the music fitted to the marks in tour.json
-// and the voice placed by them.
+// held, from its first frame, while its voice says it. After the closing card
+// comes one more stretch, kept out of the tour's own: the end card of its App
+// Store preview, which tool/uat/tour_video.py cuts from the tour (Imran's lines
+// from who owes what to sharing the receipt, then that card; docs/uat.md, App
+// Store preview). tool/uat/tour.sh resets the database first (the story needs
+// the seed as it is) and turns the frames written here into the videos, with
+// the music fitted to the marks in tour.json and the voice placed by them.
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,6 +29,7 @@ import {
   lines,
   loadCaptionFonts,
   press,
+  readingTime,
   Recording,
   say,
   scrollIntoView,
@@ -47,6 +51,17 @@ const size = { width: viewport.width * scale, height: viewport.height * scale };
 const password = readFileSync(join(repository, "supabase", "seed.sql"), "utf8").match(
   /extensions\.crypt\('([^']+)'/,
 )?.[1];
+
+/**
+ * The App Store preview's end card: under the brand, the account the app needs, which Apple
+ * asks a preview of an app that needs one to say, in its footage or its end frame. It is up
+ * for at least three seconds, and as long as its words take to read.
+ */
+const previewEnd = {
+  english: "An account is needed to use the app",
+  urdu: "ایپ استعمال کرنے کے لیے اکاؤنٹ ضروری ہے",
+};
+const PREVIEW_END_MS = Math.max(3_000, readingTime(previewEnd.english, previewEnd.urdu));
 
 /** The website's and the web app's addresses (contracts/origins.json, D-20). */
 const origins = JSON.parse(readFileSync(join(repository, "contracts", "origins.json"), "utf8"));
@@ -293,6 +308,22 @@ test("the product tour", async ({ browser, baseURL }) => {
   const closing = { segment: "2-ahmed", at: shown.at };
   ahmedFilm.said("11-closing", shown, [0, 1]);
   segments.push(await ahmedFilm.stop());
+
+  // The App Store preview's end card, recorded as its own stretch and kept out of
+  // `segments`: the tour's own videos end on their closing card. It carries no web
+  // address, which Apple's best practices for a preview leave out. It is up before
+  // recording starts, so the stretch's first frame is the card, as the title's is.
+  const endCard = await showCard(ahmed, {
+    urdu: "مالکِ مکان",
+    wordmark: true,
+    english: "Maalik-e-Makaan",
+    smallUrdu: previewEnd.urdu,
+    smallEnglish: previewEnd.english,
+  });
+  const endFilm = await Recording.start(ahmed, out, "3-preview-end", size);
+  await ahmed.waitForTimeout(PREVIEW_END_MS);
+  const end = await endFilm.stop();
+  await endCard.dispose();
   // Every line in narration.json was said, once each and in its order.
   const spoken = [...imranFilm.spoken, ...ahmedFilm.spoken];
   expect(
@@ -309,6 +340,7 @@ test("the product tour", async ({ browser, baseURL }) => {
         marks: { closing, spoken },
         voice: { leadMs: LEAD_MS, tailMs: TAIL_MS },
         segments,
+        preview: { end },
       },
       null,
       1,

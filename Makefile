@@ -189,7 +189,7 @@ test-uat: ## UAT: the web app in Chromium against a local Supabase stack, every 
 	tool/uat/run.sh
 
 .PHONY: tour
-tour: ## The product tour: the web app recorded through the demo portfolio and encoded to app/uat/build/tour/ three times, with its music alone and narrated in English and in Urdu, and a poster (docs/uat.md)
+tour: ## The product tour: the web app recorded through the demo portfolio and encoded to app/uat/build/tour/ three times, with its music alone and narrated in English and in Urdu, and a poster, then cut to a 15 to 30-second App Store preview in its preview/ (docs/uat.md)
 	tool/uat/tour.sh
 
 .PHONY: tour-voice

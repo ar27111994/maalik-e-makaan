@@ -63,8 +63,8 @@ def colour_of(image: Path) -> tuple[int, int, int]:
 
 
 def held(video: Path) -> list[int]:
-    """How many frames in a row [video] shows each picture for, in order."""
-    command = ["ffmpeg", "-v", "error", "-i", str(video), "-f", "framemd5", "-"]
+    """How many frames in a row [video] shows each picture for, in order (its sound aside)."""
+    command = ["ffmpeg", "-v", "error", "-i", str(video), "-an", "-f", "framemd5", "-"]
     # ffmpeg from PATH, on a video the test wrote.
     done = subprocess.run(command, check=True, capture_output=True, text=True)  # noqa: S603
     report = done.stdout
@@ -718,6 +718,16 @@ class MusicMarksTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "needs a second segment"):
             tour_video.music_marks({"segments": [segment("a", [0], 1000)]})
 
+    def test_the_short_form_has_no_change_of_phone_and_needs_no_second_segment(self) -> None:
+        self.assertEqual(tour_video.music_marks(marked(), change=False), (None, 42.0))
+        one = {
+            "marks": {"closing": {"segment": "a", "at": 4_000}},
+            "segments": [segment("a", [0, 5_000], 10_000)],
+        }
+        self.assertEqual(tour_video.music_marks(one, change=False), (None, 5.0))
+        with self.assertRaisesRegex(ValueError, "no marks.closing"):
+            tour_video.music_marks({"segments": one["segments"]}, change=False)
+
 
 class MeasureTest(unittest.TestCase):
     def test_reads_ebur128s_summary(self) -> None:
@@ -917,6 +927,264 @@ def entry(line: str, language: str, duration: int, speech: int) -> tour_voice.En
     )  # fmt: skip
 
 
+# Six lines, as narration.json has them: five said over captions on one phone, the last over the
+# closing card on the other.
+FIVE_LINES = [
+    {"id": "01-one", "english": "One.", "urdu": "ایک"},
+    {"id": "02-two", "english": "Two.", "urdu": "دو"},
+    {"id": "03-three", "english": "Three.", "urdu": "تین"},
+    {"id": "04-four", "english": "Four.", "urdu": "چار"},
+    {"id": "05-five", "english": "Five.", "urdu": "پانچ"},
+    {"id": "06-end", "english": "The end.", "urdu": "ختم", "card": True},
+]
+# The lines a preview of five_lines() says, as PREVIEW_LINES are the tour's.
+FIVE_PREVIEW = ("02-two", "03-three", "04-four", "05-five")
+# five_lines()'s frames: each segment's colours, in order.
+FIVE_COLOURS = {
+    "a": ("blue", "black", "gray", "white", "green", "yellow", "red", "cyan"),
+    "b": ("navy", "black", "white"),
+    "c": ("black", "blue", "blue"),
+}
+
+
+def five_lines() -> dict:
+    """A tour.json that a preview can be cut from, as tour.spec.ts writes one (FIVE_LINES).
+
+    a, 30 s: the title card (blue) for 4 s, then 01-one's caption from 15 s to 19 s (gray),
+    a still screen (white) from 20 s, and the preview's lines' captions from 21 s to 37.5 s
+    (green, yellow, red and cyan). b, 35 s: its closing card (white) at 130 s, with 06-end said
+    over it. The preview's end card, c: 3 s once the 300 ms settle from the clock's start is
+    cut, its first frame (black) painted in the settle and its card (blue, as the title is)
+    after. (Black and gray after blue, and red after yellow: red and green are one grey to
+    scenes().)
+    """
+    return {
+        "size": {"width": 64, "height": 128},
+        "poster": {"segment": "a", "at": 22_000},
+        "marks": {
+            "closing": {"segment": "b", "at": 130_000},
+            "spoken": [
+                {"id": "01-one", "segment": "a", "at": 15_000, "until": 19_000,
+                 "band": [0.82, 0.98]},
+                {"id": "02-two", "segment": "a", "at": 21_000, "until": 24_500,
+                 "band": [0.82, 0.98]},
+                {"id": "03-three", "segment": "a", "at": 25_000, "until": 28_500,
+                 "band": [0.82, 0.98]},
+                {"id": "04-four", "segment": "a", "at": 29_000, "until": 33_000,
+                 "band": [0.82, 0.98]},
+                {"id": "05-five", "segment": "a", "at": 33_500, "until": 37_500,
+                 "band": [0.82, 0.98]},
+                {"id": "06-end", "segment": "b", "at": 130_000, "until": 134_900,
+                 "band": [0, 1]},
+            ],
+        },
+        "voice": {"leadMs": 250, "tailMs": 450},
+        "segments": [
+            segment("a", [10_000, 14_000, 15_000, 20_000, 21_000, 25_000, 29_000, 33_500],
+                    40_000),
+            segment("b", [100_000, 105_000, 130_000], 135_000),
+        ],
+        "preview": {"end": segment("c", [200_000, 200_080, 200_800], 203_300, [(0, 200_300)])},
+    }  # fmt: skip
+
+
+class PreviewTest(unittest.TestCase):
+    def cut(self, tour: dict, lines: tuple[str, ...] = FIVE_PREVIEW) -> dict:
+        return tour_video.preview(tour, lines, 300)
+
+    def test_keeps_the_stretch_from_the_lead_in_to_the_last_captions_end(self) -> None:
+        tour = five_lines()
+        made = self.cut(tour)
+        frames = tour["segments"][0]["frames"]
+        self.assertEqual(
+            made,
+            {
+                "size": tour["size"],
+                "marks": {
+                    "closing": {"segment": "c", "at": 200_000},
+                    "spoken": tour["marks"]["spoken"][1:5],
+                },
+                "voice": tour["voice"],
+                "segments": [
+                    {
+                        "name": "a",
+                        # The screen as it was 300 ms before 02-two's caption, held from then.
+                        "frames": [{"file": frames[3]["file"], "at": 20_700}, *frames[4:]],
+                        "end": 37_500,
+                        "cuts": [],
+                    },
+                    tour["preview"]["end"],
+                ],
+            },
+        )
+        # The tour is left as it was, and the preview has no poster JPG.
+        self.assertEqual(tour, five_lines())
+        self.assertNotIn("poster", made)
+
+    def test_it_makes_a_video_of_the_stretch_and_its_end_card(self) -> None:
+        made = self.cut(five_lines())
+        shots = tour_video.shots(made, Path("/t"))
+        self.assertEqual(
+            [(str(shot.file), shot.first, shot.last) for shot in shots],
+            [("/t/a/000003.jpg", 0, 9), ("/t/a/000004.jpg", 9, 129),
+             ("/t/a/000005.jpg", 129, 249), ("/t/a/000006.jpg", 249, 384),
+             ("/t/a/000007.jpg", 384, 504),
+             # The end card's frame painted in the settle is held for none; the card from 16.8 s.
+             ("/t/c/000001.jpg", 504, 519), ("/t/c/000002.jpg", 519, 594)],
+        )  # fmt: skip
+        self.assertEqual(tour_video.music_marks(made, change=False), (None, 16.8))
+        shown = tour_video.captions(made, list(FIVE_PREVIEW))
+        self.assertEqual([caption.frame for caption in shown], [9, 129, 249, 384])
+        self.assertAlmostEqual(shown[-1].end, 16.8)
+
+    def test_it_opens_on_the_screen_as_it_was_at_its_start(self) -> None:
+        """The last frame painted at or before the start, whatever was painted in the lead-in."""
+        for ats, held, after in (
+            # Nothing painted in the lead-in: the frame from before it.
+            ([20_000, 21_000], (20_000, 20_700), [21_000]),
+            # A frame painted on the start itself.
+            ([20_000, 20_700, 21_000], (20_700, 20_700), [21_000]),
+            # A scroll still painting through the lead-in.
+            ([20_000, 20_600, 20_750, 20_900, 21_000], (20_600, 20_700), [20_750, 20_900, 21_000]),
+        ):
+            with self.subTest(ats=ats):
+                tour = five_lines()
+                tour["segments"][0] = segment("a", [10_000, 15_000, *ats, 25_000], 40_000)
+                files = {frame["at"]: frame["file"] for frame in tour["segments"][0]["frames"]}
+                frames = self.cut(tour)["segments"][0]["frames"]
+                self.assertEqual(frames[0], {"file": files[held[0]], "at": held[1]})
+                self.assertEqual([frame["at"] for frame in frames[1:]], [*after, 25_000])
+
+    def test_with_no_frame_painted_by_its_start_it_never_guesses(self) -> None:
+        tour = five_lines()
+        tour["segments"][0] = segment("a", [20_800, 21_000], 40_000)
+        tour["marks"]["spoken"] = tour["marks"]["spoken"][1:]
+        with self.assertRaisesRegex(
+            ValueError,
+            r"^no frame of a was painted by the preview's start, 300 ms before 02-two's caption$",
+        ):
+            self.cut(tour)
+
+    def test_keeps_only_the_cuts_that_overlap_the_stretch(self) -> None:
+        tour = five_lines()
+        tour["segments"][0]["cuts"] = [
+            {"from": 5_000, "to": 20_700},
+            {"from": 20_600, "to": 20_800},
+            {"from": 30_000, "to": 30_500},
+            {"from": 37_400, "to": 38_000},
+            {"from": 37_500, "to": 39_000},
+        ]
+        made = self.cut(tour)
+        self.assertEqual(made["segments"][0]["cuts"], tour["segments"][0]["cuts"][1:4])
+        # The video counts from the stretch's start, less the cuts inside it.
+        self.assertAlmostEqual(tour_video.video_time(made, "a", 37_500), 16.8 - 0.1 - 0.5 - 0.1)
+
+    def test_lines_it_does_not_say_or_says_apart(self) -> None:
+        tour = five_lines()
+        for lines, message in (
+            (("02-two", "09-nine", "10-ten"), "tour.json does not say the preview's lines 09-nine,"
+             " 10-ten$"),
+            (("02-two", "04-four"), "does not say the preview's lines 02-two, 04-four one after"
+             " the other \\(it says 01-one, 02-two, 03-three, 04-four, 05-five, 06-end\\)$"),
+            (("03-three", "02-two"), "one after the other"),
+            (("05-five", "06-end"), "^the preview's lines are said in more than one segment: a,"
+             " b$"),
+        ):  # fmt: skip
+            with self.subTest(lines=lines), self.assertRaisesRegex(ValueError, message):
+                self.cut(tour, lines)
+
+    def test_lines_said_in_a_segment_it_lacks(self) -> None:
+        tour = five_lines()
+        for mark in tour["marks"]["spoken"][1:5]:
+            mark["segment"] = "z"
+        with self.assertRaisesRegex(ValueError, "^the preview's lines are said in z, a segment"):
+            self.cut(tour)
+
+    def test_another_caption_up_in_the_stretch(self) -> None:
+        # The lead-in reaching back into 01-one's caption.
+        tour = five_lines()
+        tour["marks"]["spoken"][0]["until"] = 20_800
+        with self.assertRaisesRegex(
+            ValueError,
+            r"^the caption of 01-one is up in the preview, which runs from 300 ms before"
+            r" 02-two's caption to the end of 05-five's$",
+        ):
+            self.cut(tour)
+        # A caption of the stretch's segment listed after its lines, and one of another
+        # segment at the same moments, which is not.
+        tour = five_lines()
+        tour["marks"]["spoken"] += [
+            {"id": "07-late", "segment": "a", "at": 37_400, "until": 39_000, "band": [0, 1]},
+            {"id": "08-other", "segment": "b", "at": 25_000, "until": 26_000, "band": [0, 1]},
+        ]
+        with self.assertRaisesRegex(ValueError, "^the caption of 07-late is up in the preview,"):
+            self.cut(tour)
+        # Captions that end on its start, or go up on its end, are not up in it.
+        tour = five_lines()
+        tour["marks"]["spoken"][0]["until"] = 20_700
+        tour["marks"]["spoken"][5] = {**tour["marks"]["spoken"][5], "segment": "a",
+                                      "at": 37_500}  # fmt: skip
+        self.assertEqual(len(self.cut(tour)["marks"]["spoken"]), 4)
+
+    def test_without_its_end_card_it_never_guesses(self) -> None:
+        message = (
+            "^tour.json has no preview.end \\(tour.spec.ts records it\\): record the tour again$"
+        )
+        for change in (
+            lambda tour: tour.pop("preview"),
+            lambda tour: tour.update(preview={}),
+            lambda tour: tour["preview"]["end"].update(frames=[]),
+        ):
+            tour = five_lines()
+            change(tour)
+            with self.subTest(tour.get("preview")), self.assertRaisesRegex(ValueError, message):
+                self.cut(tour)
+
+    def test_an_end_card_named_as_the_stretch_is(self) -> None:
+        tour = five_lines()
+        tour["preview"]["end"]["name"] = "a"
+        with self.assertRaisesRegex(
+            ValueError, "^tour.json's preview.end is named a, as the preview's lines' segment is$"
+        ):
+            self.cut(tour)
+
+
+class PreviewLinesTest(unittest.TestCase):
+    """The App Store preview's lines, against the tour's own narration.json."""
+
+    def test_the_tour_says_them_one_after_the_other_over_captions(self) -> None:
+        ids = [line.id for line in tour_voice.load_lines(tour_voice.NARRATION)]
+        self.assertTrue(set(tour_video.PREVIEW_LINES) <= set(ids))
+        first = ids.index(tour_video.PREVIEW_LINES[0])
+        self.assertEqual(
+            tuple(ids[first : first + len(tour_video.PREVIEW_LINES)]), tour_video.PREVIEW_LINES
+        )
+        cards = {line.id for line in tour_voice.load_lines(tour_voice.NARRATION) if line.card}
+        self.assertFalse(cards & set(tour_video.PREVIEW_LINES))
+        self.assertIn(tour_video.PREVIEW.poster_frame[0], tour_video.PREVIEW_LINES)
+
+    def test_its_files_are_its_own(self) -> None:
+        tour, cut = tour_video.TOUR, tour_video.PREVIEW
+        self.assertNotEqual(cut.directory, tour.directory)
+        names = {cut.video, *cut.narrated.values()}
+        self.assertEqual(len(names), 3)
+        self.assertFalse(names & {tour.video, *tour.narrated.values()})
+        self.assertEqual(set(cut.narrated), set(tour_voice.LANGUAGES))
+
+
+class TimecodeTest(unittest.TestCase):
+    def test_hours_minutes_seconds_and_frames(self) -> None:
+        for frame, code in (
+            (0, "00:00:00:00"),
+            (29, "00:00:00:29"),
+            (442, "00:00:14:22"),
+            (1800, "00:01:00:00"),
+            (3600 * 30 + 61 * 30 + 5, "01:01:01:05"),
+        ):
+            with self.subTest(frame=frame):
+                self.assertEqual(tour_video.timecode(frame), code)
+
+
 class CaptionsTest(unittest.TestCase):
     def test_each_line_from_its_first_frame_to_when_it_came_down(self) -> None:
         found = tour_video.captions(spoken_tour(), ["01-a", "02-b", "03-card"])
@@ -1082,6 +1350,15 @@ class DuckTest(unittest.TestCase):
         self.assertLess(gain[0], 1.0)
         self.assertLess(gain[39_999], 0.3)
 
+    def test_a_window_past_the_end_only_ramps_down_inside_the_samples(self) -> None:
+        ramp = round(tour_video.DUCK_RAMP * tour_video.AUDIO_RATE)
+        gain = tour_video.envelope([(40_000 + ramp // 2, 41_000)], 40_000)
+        self.assertEqual(len(gain), 40_000)
+        # Half the ramp falls inside the samples, and nothing is held down.
+        self.assertEqual(gain[: -ramp // 2 - 1], array.array("f", [1.0]) * (40_000 - ramp // 2 - 1))
+        self.assertLess(gain[-1], 1.0)
+        self.assertGreater(gain[-1], 10 ** (-tour_video.DUCK_DB / 20) * 1.5)
+
     def test_written_as_ffmpeg_reads_f32le(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "gain.f32"
@@ -1182,6 +1459,7 @@ def narration(**changes: object) -> tour_video.Narration:
     clip = tour_video.Placed("01-a", "ur", Path(), 0, 4_800, 96_000, 2.5, 3.0)
     fields = {
         "language": "ur",
+        "file": tour_video.NARRATED["ur"],
         "stream": GOOD_STREAM,
         "seconds": 70.0,
         "order": FASTSTART,
@@ -1297,7 +1575,9 @@ class NarrateTest(unittest.TestCase):
         self.placed = tour_video.place(self.shown, self.entries, "en", 250, voices)
 
     def narrate(self) -> tour_video.Narration:
-        return tour_video.narrate(self.placed, self.video, 300, self.music, {}, self.root, "en")
+        return tour_video.narrate(
+            self.placed, self.video, 300, self.music, {}, self.root, "en", tour_video.NARRATED["en"]
+        )
 
     def problems(self, made: tour_video.Narration) -> list[str]:
         # A ten-second video: its length is not what these tests are about.
@@ -1595,6 +1875,64 @@ class AppStoreTest(unittest.TestCase):
         self.assertEqual(found, ["level 42, not 1 to 40 (Level 4.0, the App Store's highest)"])
 
 
+class EndCardTest(unittest.TestCase):
+    """end_card_problems() on real encodes: a title card, and previews that end on its colour
+    or not, and hold or not."""
+
+    def setUp(self) -> None:
+        need_ffmpeg(self)
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        # Cards on blue with their words (a white box) in different places: they differ, but
+        # not above them, in CARD_BAND.
+        self.title = self.video("title", [("blue", 40, 30)])
+
+    def video(self, name: str, shots: list[tuple[str, int | None, int]]) -> Path:
+        """A 64 x 128 video of [shots]: each a colour, the top of a white box on it (None for
+        none) and how many frames it holds, encoded as the tour is."""
+        items = []
+        first = 0
+        for index, (colour, box_top, frames) in enumerate(shots):
+            path = self.root / name / f"{index}.jpg"
+            path.parent.mkdir(exist_ok=True)
+            source = f"color={colour}:size=64x128"
+            if box_top is not None:
+                source += f",drawbox=x=8:y={box_top}:w=48:h=20:color=white:t=fill"
+            make = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-frames:v", "1"]
+            subprocess.run([*make, str(path)], check=True)  # noqa: S603 - a test fixture
+            items.append(tour_video.Shot(path, first, first + frames))
+            first += frames
+        listing = self.root / f"{name}.ffconcat"
+        listing.write_text(tour_video.concat_list(items), encoding="utf-8")
+        video = self.root / f"{name}.mp4"
+        subprocess.run(tour_video.encode_command(listing, video), check=True)  # noqa: S603
+        return video
+
+    def test_an_end_card_on_the_title_cards_colour_that_holds_has_none(self) -> None:
+        video = self.video("good", [("white", None, 30), ("blue", 70, 30)])
+        self.assertEqual(tour_video.end_card_problems(video, 30, 59, self.title), [])
+
+    def test_names_each_fault(self) -> None:
+        # The app behind the card (white at the top), and a card that gives way to another.
+        unlike = self.video("unlike", [("blue", 70, 30), ("white", 70, 30)])
+        found = tour_video.end_card_problems(unlike, 30, 59, self.title)
+        self.assertEqual(len(found), 1, found)
+        self.assertRegex(
+            found[0],
+            r"^the end card \(frame 30\) is not the title card's colour: \d+\.\d from it at the"
+            r" top of the screen, not under 8$",
+        )
+        moving = self.video("moving", [("white", None, 30), ("blue", 70, 20), ("navy", 70, 10)])
+        found = tour_video.end_card_problems(moving, 30, 59, self.title)
+        self.assertEqual(len(found), 1, found)
+        self.assertRegex(
+            found[0],
+            r"^the end card does not hold from its first frame \(30\) to the last \(59\):"
+            r" \d+\.\d, over 1$",
+        )
+
+
 class MainTest(unittest.TestCase):
     def need_ffmpeg(self) -> None:
         need_ffmpeg(self)
@@ -1689,10 +2027,10 @@ class MainTest(unittest.TestCase):
                 mock.patch.object(tour_music, "make", side_effect=fake_music()) as make,
                 mock.patch("sys.stdout") as stdout,
             ):
-                self.assertEqual(tour_video.main([str(root)]), 0)
+                self.assertEqual(tour_video.build(tour, root, tour_video.TOUR), 0)
             # The music fits the video: its frames, the change of phone at
             # 28 s and the closing card at 59 s (the frame after the mark).
-            self.assertEqual(make.call_args.args, (63.0, 28.0, 59.0, root))
+            self.assertEqual(make.call_args_list, [mock.call(63.0, 28.0, 59.0, root)])
             stream, seconds = tour_video.probe(root / tour_video.VIDEO)
             self.assertAlmostEqual(seconds, 63.0, delta=0.1)
             self.assertEqual((stream["width"], stream["height"]), (64, 128))
@@ -1886,7 +2224,6 @@ class MainTest(unittest.TestCase):
                 "poster": {"segment": "a", "at": 0},
                 "segments": [segment("a", ats, 61_300)],
             }
-            (root / "tour.json").write_text(json.dumps(tour), encoding="utf-8")
             # The frames' timing only: no music (one segment has no change of phone).
             with (
                 mock.patch.object(
@@ -1895,12 +2232,164 @@ class MainTest(unittest.TestCase):
                 mock.patch.object(tour_video, "add_voices", return_value=({}, [])),
                 mock.patch("sys.stdout"),
             ):
-                self.assertEqual(tour_video.main([str(root)]), 0)
+                self.assertEqual(tour_video.build(tour, root, tour_video.TOUR), 0)
             _, seconds = tour_video.probe(root / tour_video.VIDEO)
             self.assertAlmostEqual(seconds, 61.3, delta=1 / tour_video.FPS)
             runs = held(root / tour_video.VIDEO)
             self.assertEqual(len(runs), 100)
             self.assertEqual(set(runs), {18, 19})
+
+    @staticmethod
+    def five_phones(root: Path) -> dict:
+        """five_lines()'s frames in [root], and its tour.json."""
+        for name, colours in FIVE_COLOURS.items():
+            for index, colour in enumerate(colours):
+                still(root / name / f"{index:06d}.jpg", colour)
+        return five_lines()
+
+    # The fixture's preview: its lines, and a size that is the fixture's (64 x 128).
+    FIVE = dataclasses.replace(
+        tour_video.PREVIEW, lines=FIVE_PREVIEW, size=(64, 128), poster_frame=("04-four", 30)
+    )
+
+    def test_cuts_the_app_store_preview_from_the_tour(self) -> None:
+        self.need_ffmpeg()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            tour = self.five_phones(root)
+            (root / "tour.json").write_text(json.dumps(tour), encoding="utf-8")
+            with (
+                fake_voices(root / "voices", FIVE_LINES),
+                mock.patch.object(tour_video, "PREVIEW", self.FIVE),
+                mock.patch.object(tour_music, "make", side_effect=fake_music()) as make,
+                mock.patch("sys.stdout") as stdout,
+            ):
+                self.assertEqual(tour_video.main([str(root)]), 0)
+            preview = root / "preview"
+            # The tour's music, then the preview's: 16.8 s from 300 ms before 02-two's caption
+            # to 05-five's end, then 3 s of its end card, with no change of phone.
+            self.assertEqual(
+                make.call_args_list,
+                [mock.call(65.0, 30.0, 60.0, root), mock.call(19.8, None, 16.8, preview)],
+            )
+            self.assertEqual(tour_music.fit_short(16.8).bars, 5)
+            cut = json.loads((preview / "tour.json").read_text(encoding="utf-8"))
+            self.assertEqual(cut, tour_video.preview(tour, FIVE_PREVIEW, 300))
+            written = "".join(call.args[0] for call in stdout.write.call_args_list)
+            video = preview / tour_video.PREVIEW.video
+            self.assertIn(f"✓ {video} · 19.8 s · 64x128 · ", written)
+            self.assertIn("· poster frame 00:00:09:09 (frame 279, 9.300 s)\n", written)
+            for language, name in tour_video.PREVIEW.narrated.items():
+                voice = tour_video.LANGUAGE_NAMES[language]
+                with self.subTest(language):
+                    self.assertIn(f"✓ {preview / name} · {voice} voice · -16.", written)
+                    stream, seconds = tour_video.probe(preview / name)
+                    self.assertAlmostEqual(seconds, 19.8, delta=0.1)
+                    self.assertEqual((stream["width"], stream["height"]), (64, 128))
+            # The preview's picture: 02-two's caption (green) from frame 9, the end card (blue,
+            # as the title card) from frame 504 to the end.
+            runs = held(video)
+            self.assertEqual(runs, [9, 120, 120, 135, 120, 90])
+            self.assertEqual(written.count("poster frame"), 1)
+            self.assertEqual(written.count("✓"), 6)
+            # The tour's files are as they were, and the preview's are in preview/, with its
+            # tour.json and nothing of the mixing (noise.wav is fake_music()'s).
+            leftovers = {path.name for path in root.iterdir()} - {"a", "b", "c", "voices"}
+            self.assertEqual(
+                leftovers,
+                {"tour.json", "frames.ffconcat", "noise.wav", "tour-music.wav", "preview",
+                 tour_video.VIDEO, tour_video.POSTER, *tour_video.NARRATED.values()},
+            )  # fmt: skip
+            self.assertEqual(
+                {path.name for path in preview.iterdir()},
+                {"tour.json", "frames.ffconcat", "noise.wav", "tour-music.wav",
+                 tour_video.PREVIEW.video, *tour_video.PREVIEW.narrated.values()},
+            )  # fmt: skip
+
+    def test_without_the_preview_end_it_stops_once_the_tours_files_are_made(self) -> None:
+        self.need_ffmpeg()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            tour = self.five_phones(root)
+            del tour["preview"]
+            (root / "tour.json").write_text(json.dumps(tour), encoding="utf-8")
+            with (
+                fake_voices(root / "voices", FIVE_LINES),
+                mock.patch.object(tour_video, "PREVIEW", self.FIVE),
+                mock.patch.object(tour_music, "make", side_effect=fake_music()) as make,
+                mock.patch("sys.stdout"),
+                mock.patch("sys.stderr") as stderr,
+            ):
+                self.assertEqual(tour_video.main([str(root)]), 1)
+            self.assertEqual(make.call_count, 1)
+            written = "".join(c.args[0] for c in stderr.write.call_args_list)
+            self.assertEqual(
+                written,
+                "✗ the App Store preview: tour.json has no preview.end (tour.spec.ts records it):"
+                " record the tour again\n",
+            )
+            for name in (tour_video.VIDEO, tour_video.POSTER, *tour_video.NARRATED.values()):
+                self.assertTrue((root / name).exists(), name)
+            self.assertFalse((root / "preview").exists())
+
+    def test_a_preview_that_fails_its_checks_is_reported_as_the_previews(self) -> None:
+        self.need_ffmpeg()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cut = tour_video.preview(self.five_phones(root), FIVE_PREVIEW, 300)
+            (root / "preview").mkdir()
+            unsized = dataclasses.replace(self.FIVE, size=tour_video.PREVIEW_SIZE)
+            with (
+                mock.patch.object(tour_video, "add_music") as add_music,
+                mock.patch("sys.stderr") as stderr,
+            ):
+                self.assertEqual(tour_video.build(cut, root, unsized), 1)
+            add_music.assert_not_called()
+            written = "".join(c.args[0] for c in stderr.write.call_args_list)
+            self.assertEqual(written, "✗ the App Store preview: size 64x128, not 886x1920\n")
+
+    def test_a_poster_frame_outside_its_caption_is_reported(self) -> None:
+        self.need_ffmpeg()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cut = tour_video.preview(self.five_phones(root), FIVE_PREVIEW, 300)
+            (root / "preview").mkdir()
+            sound = dataclasses.replace(GOOD_SOUND, onsets={"the closing card": 0.004})
+            captioned = {
+                line: tour_video.Picture(frame=frame, change=100.0, drift=0.0)
+                for line, frame in zip(FIVE_PREVIEW, (9, 129, 249, 384), strict=True)
+            }
+            # 04-four's caption runs from frame 249 to 369: 119 frames in is its last.
+            for poster_frame, ok in (
+                (("04-four", 119), True),
+                (("04-four", 120), False),
+                (("01-one", 0), False),
+            ):
+                line, offset = poster_frame
+                with (
+                    self.subTest(poster_frame=poster_frame),
+                    mock.patch.object(tour_video, "add_music", return_value=(sound, {}, None, {})),
+                    mock.patch.object(tour_video, "add_voices", return_value=(captioned, [])),
+                    mock.patch("sys.stdout") as stdout,
+                    mock.patch("sys.stderr") as stderr,
+                ):
+                    made = tour_video.build(
+                        cut,
+                        root,
+                        dataclasses.replace(self.FIVE, poster_frame=poster_frame, title=None),
+                    )
+                    printed = "".join(c.args[0] for c in stdout.write.call_args_list)
+                    written = "".join(c.args[0] for c in stderr.write.call_args_list)
+                    if ok:
+                        self.assertEqual(made, 0)
+                        self.assertIn("poster frame 00:00:12:08 (frame 368, 12.267 s)", printed)
+                    else:
+                        self.assertEqual(made, 1)
+                        self.assertEqual(
+                            written,
+                            f"✗ the App Store preview: the poster frame, {offset} frames into"
+                            f" {line}'s caption, is not inside that caption and the video\n",
+                        )
 
     def test_a_video_that_fails_its_checks_is_reported(self) -> None:
         self.need_ffmpeg()

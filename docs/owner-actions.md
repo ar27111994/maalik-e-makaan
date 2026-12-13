@@ -33,8 +33,8 @@ actions](release-readiness.md#owner-actions) keeps the history.
   address](#check-the-old-web-app-address), [your phones](#check-the-links-on-your-phones), [a 1.4.3
   download](#check-a-143-download), [auto-renew for
   mmakaan.app](#turn-on-auto-renew-for-mmakaanapp-two-minutes), [the .tech
-  terms](#read-the-tech-funds-terms-you-accepted), [the product tour's music and
-  voice](#listen-to-the-product-tour);
+  terms](#read-the-tech-funds-terms-you-accepted), [the product tour's music and voice, and its App
+  Store preview](#listen-to-the-product-tour);
   [Checkly](#check-the-monitors-when-checklys-trial-ends) when its trial ends.
 - **Also:** [optional](#optional), [not sure if done](#not-sure-if-done), [standing
   rules](#standing-rules), [recently done](#recently-done).
@@ -226,9 +226,18 @@ web app ([details](roadmap/app-store.md#questions-for-the-owner)).
    production, and who resets it.
 4. Later, when the agent says a build is ready: add the pilot's iPhone users to TestFlight, internal
    testers first, then submit the app to App Review.
+5. With the listing, if you want an app preview (it is optional): upload the preview file you
+   choose ([which](roadmap/app-store.md#questions-for-the-owner)) from the `product-tour` artifact
+   of the release's CI run to "iPhone with Dynamic Island (large display)", under English (U.K.),
+   and an Urdu one under Urdu (ur-PK) if you want one there too. Before you submit, set each
+   preview's poster frame to the time code the agent gives you (the receipt, a second into its
+   caption; [why](uat.md#app-store-preview)): Apple's default, 5 seconds in, falls on a tap between
+   captions, and a poster frame cannot be changed once the preview is approved. Processing takes up
+   to 24 hours.
 
-**Done when:** the membership is active (steps 1 to 3); step 4 follows. **Then tell the agent:**
-that, the Team ID and your choices.
+**Done when:** the membership is active (steps 1 to 3); steps 4 and 5 follow, and step 5 is done
+when each preview you uploaded shows the receipt as its poster in App Store Connect. **Then tell
+the agent:** that, the Team ID and your choices.
 
 ### Get the lawyer's review back and settle it
 
@@ -590,16 +599,20 @@ afterwards the plan's new name.
 **Why:** `make tour` makes three videos from one picture: `maalik-e-makaan-tour.mp4` with the
 music alone ([details](uat.md#soundtrack)), and `maalik-e-makaan-tour-en.mp4` and
 `maalik-e-makaan-tour-ur.mp4` with the voice you chose saying each caption in English or in Urdu
-([details](uat.md#narration)). They pass the checks `make tour` runs (loudness and peaks, the
-music's balance and its timing at the phone change and the closing card, and each line's voice
-in its place and clear of the music). You listened to all three on 13 December 2026 and passed
-them ("Done. Good to go"). You may send a video to other programmes. Listen again, with the steps
-below, when a pull request changes the music, the words or the voice: it should not merge until a
-person has heard it.
+([details](uat.md#narration)). From the same recording it cuts a preview of 15 to 30 seconds for
+the App Store, the same three ways, in `preview/`: `maalik-e-makaan-preview.mp4`,
+`maalik-e-makaan-preview-en.mp4` and `maalik-e-makaan-preview-ur.mp4`, with a short form of the
+music and an end card that says an account is needed ([details](uat.md#app-store-preview)). They
+pass the checks `make tour` runs (loudness and peaks, the music's balance and its timing at the
+phone change and the closing card, and each line's voice in its place and clear of the music). You
+listened to the tour's three on 13 December 2026 and passed them ("Done. Good to go"); nobody has
+heard the preview's yet. You may send a video to other programmes. Listen again, with the steps
+below, when a pull request changes the music, the words or the voice, or adds a cut such as the
+preview: it should not merge until a person has heard it.
 
 1. Download the `product-tour` artifact from the latest CI run on `main`, or from the pull request
-   that changes the music or the words (Actions, CI, the run, Artifacts). Unzip it: it holds the
-   three videos and their poster.
+   that changes the music or the words (Actions, CI, the run, Artifacts). Unzip it: it holds six
+   videos (the tour's three, and the preview's three in `preview/`) and one poster.
 2. Play `maalik-e-makaan-tour.mp4` once on a phone's own speaker and once on headphones. Listen
    for:
    - the lead line's level against the keys: it should sit with them, not over them;
@@ -626,8 +639,14 @@ person has heard it.
    clip again with `make tour-voice`, on your cloud environment, which adds the service's key.
 
 4. Watch `maalik-e-makaan-tour.mp4` once with the sound off: the captions should carry everything.
+5. Play the preview's three files the same two ways, and `maalik-e-makaan-preview.mp4` once with
+   the sound off too. Listen and look for:
+   - the music's short form: a few bars, then the tour's closing cadence as the end card goes up;
+   - each line starting as its caption appears, as in the tour;
+   - the end card's words, in English and in Urdu, and whether you want them worded otherwise;
+   - how it starts and ends, since a preview plays again from the start on its own.
 
-**Done when:** you have heard all three both ways. **Then tell the agent:** that the music and the
+**Done when:** you have heard the tour's three and the preview's three, both ways. **Then tell the agent:** that the music and the
 voice are fine as they are, or what to change: the music (quieter, a different ending, or none), a
 word to say differently, or the Urdu voice.
 
@@ -635,7 +654,8 @@ word to say differently, or the Urdu voice.
 public repository outside its MIT licence, with a note that they may not be used to train or
 improve speech models (D-28, [their note](../app/uat/tour/voice/README.md)). What Google's terms
 allow for Text-to-Speech audio, including in a narrated video you publish, was read only in part
-and is still open, on the [lawyer's list](roadmap/legal-review.md#design).
+and is still open, on the [lawyer's list](roadmap/legal-review.md#design). A narrated preview in
+the App Store listing would be such a video; the preview with the music alone has no voice in it.
 
 ## Optional
 

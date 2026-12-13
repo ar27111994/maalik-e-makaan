@@ -58,8 +58,38 @@ relying on them.
 - **TestFlight** allows up to 10,000 external testers once the first build passes Beta App Review
   ([TestFlight](https://developer.apple.com/testflight/)).
 - **Urdu metadata** has been possible since 31 March 2026
-  ([9to5Mac](https://9to5mac.com/2026/03/31/app-store-connect-adds-11-new-languages-for-localized-app-metadata/)).
-  One walkthrough says the locale code is `ur-PK`; this is unverified.
+  ([Apple Developer news](https://developer.apple.com/news/?id=97t4mt64), read 13 December 2026),
+  under the locale Urdu, `ur-PK`
+  ([locale shortcodes](https://developer.apple.com/documentation/appstoreconnectapi/managing-metadata-in-your-app-by-using-locale-shortcodes)).
+  Pakistan's storefront shows English (U.K.) by default, with Urdu as its additional language
+  ([App Store localizations](https://developer.apple.com/help/app-store-connect/reference/app-information/app-store-localizations)).
+- **App previews** (read 13 December 2026 on
+  [the specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/app-preview-specifications),
+  [the poster frame](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-preview-poster-frame/),
+  [managing the assets](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-your-app-store-assets),
+  [Apple's guidance on previews](https://developer.apple.com/app-store/app-previews/) and
+  [its asset best practices](https://developer.apple.com/app-store/asset-best-practices/)):
+  - optional, up to three for each device size and language, 15 to 30 seconds and at most 500 MB;
+    a missing language falls back to "the next best available language";
+  - one 886 × 1920 portrait file, uploaded to "iPhone with Dynamic Island (large display)" (which
+    holds the 6.9-inch phones), also serves the 6.5-inch class and the smaller phones that accept
+    the same size; Apple takes the dimensions exactly;
+  - H.264 "up to High Profile Level 4.0", progressive, at most 30 frames a second, with 10 to
+    12 Mb/s its target; 256 kb/s AAC stereo at 44.1 or 48 kHz, and "all tracks should be
+    enabled"; a `.mov`, `.m4v` or `.mp4` file; processing takes up to 24 hours;
+  - the poster is a frame of the video, 5 seconds in unless another is picked, and "poster frames
+    can't be edited after assets have been approved"; previews autoplay muted;
+  - guideline 2.3.4: "video screen captures of the app itself", with narration and "video or
+    textual overlays" allowed; 2.3: they must "accurately reflect the app's core experience"; 2.3.9:
+    fictional account information; 2.3.10: no other mobile platforms;
+  - an app that "requires login" must say so, "within the footage or in the end frame"; Apple's
+    guidance also asks for no specific prices and no dates, and its best practices for no website
+    URLs.
+
+  `make tour` cuts such a preview from the product tour, in English and Urdu, with the sign-in
+  disclosure on its end card, and checks it against the numbers above
+  ([docs/uat.md](../uat.md#app-store-preview)).
+
 - **Repository:**
   - deployment target iOS 15.0, iPhone and iPad both enabled (`TARGETED_DEVICE_FAMILY = "1,2"`,
     [project.pbxproj](../../app/ios/Runner.xcodeproj/project.pbxproj));
@@ -143,7 +173,10 @@ consent table as analytics.
 6. **M:** `PrivacyInfo.xcprivacy`, the plugin manifest audit, and the App Privacy answers.
 7. **S:** iPhone-only device family (unless the owner keeps iPad) and the age-rating questionnaire.
 8. **M:** listing in English and Urdu kept in `app/store/apple/` (to be created); review notes and
-   the demo account with its reset script.
+   the demo account with its reset script. The app preview is made: `make tour` cuts it from the
+   product tour ([docs/uat.md](../uat.md#app-store-preview)). **Owner:** choose which file goes in
+   which language, upload it with the listing and set its poster frame
+   ([owner actions](../owner-actions.md#enrol-in-the-apple-developer-program), step 5).
 9. **Owner:** storefronts, and the EU decision (trader details published, or EU storefronts
    excluded).
 10. **Owner:** internal, then external TestFlight groups for the pilot; App Review submission.
@@ -171,6 +204,14 @@ consent table as analytics.
   upload's own validation fail CI.
 - **No Mac in this container.** iOS changes are verified only in CI; keep the signing job's logs and
   a TestFlight install check in the definition of done.
+- **The app preview is a capture of the web build**, in Chrome, not of the iOS app. It shows the
+  same screens, words and data, and Apple's rule is about what a preview shows ("screen captures
+  of the app itself"), not how it was captured, so it will probably pass. But Flutter draws the
+  web build as on a desktop: its page changes zoom where iOS slides, its lists show a scroll bar,
+  and no keyboard rises while the amount is typed. A reviewer comparing it with the iOS build
+  could read that as not reflecting the app (2.3). If it is refused: record the iOS build on a Mac
+  (the Simulator or an iPhone), or have the web capture take Flutter's iOS paths by giving the
+  browser an iPhone's platform.
 
 ## Done when
 
@@ -190,3 +231,16 @@ consent table as analytics.
 - iPhone only at launch, or iPad too?
 - Which storefronts, and the EU or not?
 - Is a demo account in production acceptable, and who resets it?
+- Which app preview goes in the listing ([the three files](../uat.md#app-store-preview)): the one
+  with the music alone under English (U.K.), the default, keeps the voice out of Google's open
+  terms question ([legal review](legal-review.md#design)); a narrated one says more to a viewer
+  who turns the sound on. And the Urdu one under Urdu (ur-PK), or none there, so that Urdu viewers
+  see the English one?
+- The end card's words: "An account is needed to use the app" and "ایپ استعمال کرنے کے لیے اکاؤنٹ
+  ضروری ہے". Keep them, or word them otherwise?
+- Caption 03 says "Rs 90,000", and its voice "90,000 rupees". Apple asks a preview not to show
+  specific prices; this is the demo tenant's rent, not the app's price, and the receipt shows the
+  figure anyway. Keep it, or drop the figure from the caption? Dropping it changes the tour too,
+  and needs that line's two clips made again (`make tour-voice`).
+- A second preview, for Ahmed's side (the payment arriving abroad, cash in hand and the tax
+  year)? Apple takes up to three.
