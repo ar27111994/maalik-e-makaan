@@ -240,18 +240,25 @@ def snap(seconds: float) -> float:
 
 
 def marks(length: float, change: float, closing: float) -> tuple[float, float, float]:
-    """L, M and C snapped to the frame grid, or a ValueError naming what is wrong."""
-    length, change, closing = snap(length), snap(change), snap(closing)
-    if not 0 < change < closing < length:
+    """L, M and C snapped to the frame grid, or a ValueError naming what is wrong.
+
+    The guards count whole frames: a span of exactly 25, 2 or 8 s is in range,
+    whatever float division makes of the seconds at its two ends.
+    """
+    frames_l, frames_m, frames_c = (round(mark * FPS) for mark in (length, change, closing))
+    length, change, closing = frames_l / FPS, frames_m / FPS, frames_c / FPS
+    if not 0 < frames_m < frames_c < frames_l:
         raise ValueError(
             f"the marks are out of order: M {change:.3f} s, C {closing:.3f} s, L {length:.3f} s"
         )
-    if change < 25:
+    if frames_m < 25 * FPS:
         raise ValueError(f"M is {change:.3f} s: section A needs at least 25 s")
-    if closing - change < 25:
-        raise ValueError(f"C - M is {closing - change:.3f} s: section B needs at least 25 s")
-    if not 2.0 <= length - closing <= 8.0:
-        raise ValueError(f"L - C is {length - closing:.3f} s: the coda needs 2 to 8 s")
+    if frames_c - frames_m < 25 * FPS:
+        raise ValueError(
+            f"C - M is {(frames_c - frames_m) / FPS:.3f} s: section B needs at least 25 s"
+        )
+    if not 2 * FPS <= frames_l - frames_c <= 8 * FPS:
+        raise ValueError(f"L - C is {(frames_l - frames_c) / FPS:.3f} s: the coda needs 2 to 8 s")
     return length, change, closing
 
 

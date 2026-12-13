@@ -90,6 +90,40 @@ class MarksTest(unittest.TestCase):
         self.assertEqual(tour_music.marks(58, 25, 50), (58, 25, 50))
         self.assertEqual(tour_music.marks(52, 25, 50), (52, 25, 50))
 
+    def test_the_guards_count_frames_not_float_seconds(self) -> None:
+        # 1922/30 - 1862/30 is 1.999999999999993 and 1924/30 - 1684/30 is 8.000000000000007:
+        # a coda of exactly 60 or 240 frames, and a section B of exactly 750, are in range.
+        for frames in ((1922, 900, 1862), (1924, 900, 1684), (1621, 751, 1501)):
+            with self.subTest(frames=frames):
+                length, change, closing = (frame / 30 for frame in frames)
+                self.assertEqual(
+                    tour_music.marks(length, change, closing), (length, change, closing)
+                )
+
+    def test_every_frame_on_each_guards_edge(self) -> None:
+        # C on every frame from 50 to 100 s, with B exactly 25 s: a coda of 60 or 240 frames
+        # passes and one of 59 or 241 fails, and B a frame short fails.
+        for closing in range(1500, 3001):
+            change = closing - 750
+            for coda, fits in ((59, False), (60, True), (240, True), (241, False)):
+                marks = ((closing + coda) / 30, change / 30, closing / 30)
+                with self.subTest(closing=closing, coda=coda):
+                    if fits:
+                        self.assertEqual(tour_music.marks(*marks), marks)
+                    else:
+                        self.assertRaisesRegex(
+                            ValueError, "the coda needs", tour_music.marks, *marks
+                        )
+            with self.subTest(closing=closing, span_b=749):
+                self.assertRaisesRegex(
+                    ValueError,
+                    "section B needs",
+                    tour_music.marks,
+                    (closing + 120) / 30,
+                    (change + 1) / 30,
+                    closing / 30,
+                )
+
 
 class FitTest(unittest.TestCase):
     def test_the_measured_table(self) -> None:
