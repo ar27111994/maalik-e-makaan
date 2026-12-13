@@ -35,9 +35,12 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   the last frame, and the poster frame at `00:00:14:21` (the receipt, a second into caption 04);
   the tour from the same run 87.4 seconds. `CI=1 make test-tools` now takes 7.1 minutes here (3.7
   before), 6.0 of them the tour tools' tests under coverage (2.7 before); main's CI ran it in 4.3
-  minutes, so about 8 are to be expected there, inside the hygiene job's 15. Nobody has heard the
-  preview yet; the owner's listening step and the upload with its poster frame are in
-  `docs/owner-actions.md`.
+  minutes, so about 8 are to be expected there, inside the hygiene job's 15. The owner watched the
+  preview's three files the same day and passed them ("Done"), with the agent's proposals: the one
+  with the music alone under English (U.K.) and none under Urdu (ur-PK) yet, the web capture
+  submitted as it is, "Rs 90,000" and the end card's words kept, the bit rates as they are, and a
+  second preview for Ahmed's side later (`docs/roadmap/app-store.md`, What is true now). The
+  upload with its poster frame is step 5 of the Apple enrolment in `docs/owner-actions.md`.
 
 - **The product tour is narrated in English and Urdu (13 December 2026).** The owner chose Charon, a
   Chirp 3 HD voice of Google Cloud Text-to-Speech, for both languages, from eight voices on a

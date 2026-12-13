@@ -226,26 +226,24 @@ web app ([details](roadmap/app-store.md#questions-for-the-owner)).
    production, and who resets it.
 4. Later, when the agent says a build is ready: add the pilot's iPhone users to TestFlight, internal
    testers first.
-5. With the listing, before you submit it, if you want an app preview (it is optional): answer
-   its questions first ([which file, the capture and the bit rates, with the agent's
-   proposals](roadmap/app-store.md#questions-for-the-owner)), then upload the file you choose to
-   "iPhone with Dynamic Island (large display)", under English (U.K.), and the Urdu-voiced one
-   under Urdu (ur-PK) if you want one there too. Every preview shows the app in Urdu, with
-   captions in English and Urdu: the files differ only in their sound, the music alone or with an
-   English or an Urdu voice. Then set each preview's poster frame to the time code the agent gives
-   you (the receipt, a second into its caption; [why](uat.md#app-store-preview)): Apple's default,
-   5 seconds in, falls on a tap between captions. App Store Connect takes previews, and changes to
+5. With the listing, before you submit it, upload the app preview you chose on 13 December 2026
+   ([your choices](roadmap/app-store.md#what-is-true-now)): `maalik-e-makaan-preview.mp4`, with
+   the music alone, to "iPhone with Dynamic Island (large display)" under English (U.K.), and none
+   under Urdu (ur-PK) for now, so Urdu viewers see the same file. Then set its poster frame to the
+   time code the agent gives you (the receipt, a second into its caption;
+   [why](uat.md#app-store-preview)): Apple's default, 5 seconds in, falls on a tap between
+   captions. App Store Connect takes previews, and changes to
    a poster frame, only while the version is being prepared for submission or after it is
    rejected, and a poster frame cannot be changed once the preview is approved. A preview takes up
    to 24 hours to process after upload, and so does a poster frame, so leave a day before step 6.
-   The files are in the `product-tour` artifact of the release's CI run, which CI keeps for 30 days;
-   if it has expired, the agent runs CI again on the release's tag and gives you the files and the
-   poster frame's time code from that run, since the time code belongs to the file it was printed
-   with.
+   The file is in the `product-tour` artifact of the release's CI run (in `preview/`), which CI
+   keeps for 30 days; if it has expired, the agent runs CI again on the release's tag and gives you
+   the file and the poster frame's time code from that run, since the time code belongs to the
+   file it was printed with.
 6. Then submit the app to App Review.
 
 **Done when:** the membership is active (steps 1 to 3); steps 4 to 6 follow, and step 5 is done
-when each preview you uploaded shows the receipt as its poster in App Store Connect, before step 6.
+when the preview you uploaded shows the receipt as its poster in App Store Connect, before step 6.
 **Then tell the agent:** that, the Team ID and your choices.
 
 ### Get the lawyer's review back and settle it
@@ -469,6 +467,10 @@ accept it ([details](../.planning/PROJECT.md#open-proposals)).
   website shows: its home and features pages show the Play set as it is, with captions of their
   own, so they need no further website work (with captions drawn into the pictures, the site
   drops its own).
+- After the first App Store listing: whether a preview goes under Urdu (ur-PK), which for a
+  narrated one waits on Google's terms ([lawyer's list](roadmap/legal-review.md#design)), and
+  whether to make a second preview, for Ahmed's side with the app in English
+  ([your choices](roadmap/app-store.md#what-is-true-now)).
 
 ## Checks by hand
 
@@ -617,10 +619,11 @@ the App Store, the same three ways, in `preview/`: `maalik-e-makaan-preview.mp4`
 music and an end card that says an account is needed ([details](uat.md#app-store-preview)). They
 pass the checks `make tour` runs (loudness and peaks, the music's balance and its timing at the
 phone change and the closing card, and each line's voice in its place and clear of the music). You
-listened to the tour's three on 13 December 2026 and passed them ("Done. Good to go"); nobody has
-heard the preview's yet. You may send a video to other programmes. Listen again, with the steps
-below, when a pull request changes the music, the words or the voice, or adds a cut such as the
-preview: it should not merge until a person has heard it.
+listened to the tour's three on 13 December 2026 and passed them ("Done. Good to go"), and
+watched the preview's three the same day and passed them too ("Done"). You may send a video to
+other programmes. Listen again, with the steps below, when a pull request changes the music, the
+words or the voice, or adds a cut such as a second preview: it should not merge until a person has
+heard it.
 
 1. Download the `product-tour` artifact from the latest CI run on `main`, or from the pull request
    that changes the music or the words (Actions, CI, the run, Artifacts). Unzip it: it holds six
@@ -643,8 +646,9 @@ preview: it should not merge until a person has heard it.
    - any word said wrongly, above all the brand name (Maalik-e-Makaan, مالکِ مکان), Raast,
      rupees and Zafar Mobiles;
    - the two amounts, 90,000 and 120,000 rupees. The Urdu lines give them to the voice in
-     figures, and nobody has heard how it reads them: they should sound as نوے ہزار and
-     ایک لاکھ بیس ہزار (a lakh and twenty thousand, not a hundred and twenty thousand).
+     figures, and you passed how it read them on 13 December 2026: they should still sound as
+     نوے ہزار and ایک لاکھ بیس ہزار (a lakh and twenty thousand, not a hundred and twenty
+     thousand).
 
    Tell the agent the word or amount and how it should sound: it respells it in that line's
    `spokenEnglish` or `spokenUrdu` (`app/uat/tour/narration.json`) and makes only that line's
@@ -655,7 +659,7 @@ preview: it should not merge until a person has heard it.
    the sound off too. Listen and look for:
    - the music's short form: a few bars, then the tour's closing cadence as the end card goes up;
    - each line starting as its caption appears, as in the tour;
-   - the end card's words, in English and in Urdu, and whether you want them worded otherwise;
+   - the end card's words, in English and in Urdu (you kept them as they are on 13 December 2026);
    - how it starts and ends, since a preview plays again from the start on its own.
 
 **Done when:** you have heard the tour's three and the preview's three, both ways. **Then tell the agent:** that the music and the
@@ -667,7 +671,8 @@ public repository outside its MIT licence, with a note that they may not be used
 improve speech models (D-28, [their note](../app/uat/tour/voice/README.md)). What Google's terms
 allow for Text-to-Speech audio, including in a narrated video you publish, was read only in part
 and is still open, on the [lawyer's list](roadmap/legal-review.md#design). A narrated preview in
-the App Store listing would be such a video; the preview with the music alone has no voice in it.
+the App Store listing would be such a video; the preview you chose, with the music alone, has no
+voice in it.
 
 ## Optional
 
@@ -738,6 +743,12 @@ DNS record, a Vercel project or an Auth setting.
 
 ## Recently done
 
+- 13 December 2026: you watched the App Store preview's three files and passed them, with the
+  agent's proposals: the one with the music alone under English (U.K.) and none under Urdu yet,
+  the web capture submitted as it is, "Rs 90,000" and the end card's words kept, the bit rates as
+  they are, and a second preview for Ahmed's side later
+  ([details](roadmap/app-store.md#what-is-true-now)). Uploading it is
+  [step 5 of the Apple enrolment](#enrol-in-the-apple-developer-program).
 - 13 December 2026: you agreed that the product tour's voice clips go into the public repository
   outside its MIT licence, with a note that they may not be used to train or improve speech models
   (D-28). What Google Cloud's terms allow for Text-to-Speech audio is still open, on the

@@ -90,6 +90,20 @@ relying on them.
   disclosure on its end card, and checks it against the numbers above
   ([docs/uat.md](../uat.md#app-store-preview)).
 
+- **The owner's choices for the preview** (13 December 2026, after watching its three files):
+  - `maalik-e-makaan-preview.mp4`, with the music alone, goes under English (U.K.), and none
+    under Urdu (ur-PK) for now, so Urdu viewers see the same file. It keeps the voice out of
+    Google's open terms question ([legal review](legal-review.md#design));
+  - the web capture is submitted as it is made; if App Review refuses it, the remedies are under
+    [Risks](#risks);
+  - caption 03 keeps "Rs 90,000": it is the demo tenant's rent, not the app's price;
+  - the end card keeps its words, "An account is needed to use the app" and "ایپ استعمال کرنے کے
+    لیے اکاؤنٹ ضروری ہے";
+  - the file is uploaded at the bit rates it is made with, since Apple's 10 to 12 Mb/s is a
+    target, not a minimum; if App Store Connect refuses it for them, "Its bit rates" in
+    [docs/uat.md](../uat.md#app-store-preview) says what changes;
+  - a second preview, for Ahmed's side with the app in English, is for later.
+
 - **Repository:**
   - deployment target iOS 15.0, iPhone and iPad both enabled (`TARGETED_DEVICE_FAMILY = "1,2"`,
     [project.pbxproj](../../app/ios/Runner.xcodeproj/project.pbxproj));
@@ -174,9 +188,9 @@ consent table as analytics.
 7. **S:** iPhone-only device family (unless the owner keeps iPad) and the age-rating questionnaire.
 8. **M:** listing in English and Urdu kept in `app/store/apple/` (to be created); review notes and
    the demo account with its reset script. The app preview is made: `make tour` cuts it from the
-   product tour ([docs/uat.md](../uat.md#app-store-preview)). **Owner:** choose which file goes in
-   which language, upload it with the listing and set its poster frame
-   ([owner actions](../owner-actions.md#enrol-in-the-apple-developer-program), step 5).
+   product tour ([docs/uat.md](../uat.md#app-store-preview)), and the owner has chosen the file
+   ([What is true now](#what-is-true-now)). **Owner:** upload it with the listing and set its
+   poster frame ([owner actions](../owner-actions.md#enrol-in-the-apple-developer-program), step 5).
 9. **Owner:** storefronts, and the EU decision (trader details published, or EU storefronts
    excluded).
 10. **Owner:** internal, then external TestFlight groups for the pilot; App Review submission.
@@ -211,8 +225,8 @@ consent table as analytics.
   and no keyboard rises while the amount is typed. A reviewer comparing it with the iOS build
   could read that as not reflecting the app (2.3). If it is refused: record the iOS build on a Mac
   (the Simulator or an iPhone), or have the web capture take Flutter's iOS paths by giving the
-  browser an iPhone's platform. Whether to submit the web capture first is a question for the
-  owner ([below](#questions-for-the-owner)).
+  browser an iPhone's platform. The owner chose to submit the web capture first (13 December
+  2026, [What is true now](#what-is-true-now)).
 
 ## Done when
 
@@ -227,38 +241,7 @@ consent table as analytics.
 
 ## Questions for the owner
 
-- Which domain, and which work e-mail address?
 - Who is the Account Holder?
 - iPhone only at launch, or iPad too?
 - Which storefronts, and the EU or not?
 - Is a demo account in production acceptable, and who resets it?
-- Which app preview goes in the listing ([the three files](../uat.md#app-store-preview))? All
-  three show the app as Imran uses it, in Urdu, with every caption in English and Urdu, and differ
-  only in their sound: the music alone, or the music with an English or an Urdu voice. So the file
-  under English (U.K.), the language Pakistan's storefront shows by default and the only one on
-  the UK storefront, shows an Urdu interface. The one with the music alone there, the default,
-  keeps the voice out of Google's open terms question ([legal review](legal-review.md#design)); a
-  narrated one says more to a viewer who turns the sound on. And the Urdu-voiced one under Urdu
-  (ur-PK), or none there, so that Urdu viewers see the one under English (U.K.)? The alternative
-  under English (U.K.) is a cut with the app in English, from Ahmed's side (the last question).
-- The end card's words: "An account is needed to use the app" and "ایپ استعمال کرنے کے لیے اکاؤنٹ
-  ضروری ہے". Keep them, or word them otherwise?
-- Caption 03 says "Rs 90,000", and its voice "90,000 rupees". Apple asks a preview not to show
-  specific prices; this is the demo tenant's rent, not the app's price, and the receipt shows the
-  figure anyway. Keep it, or drop the figure from the caption? Dropping it changes the tour too,
-  and needs that line's two clips made again (`make tour-voice`).
-- A second preview, for Ahmed's side (the payment arriving abroad, cash in hand and the tax
-  year), with the app in English? Apple takes up to three, and it could also be the one under
-  English (U.K.) in place of a cut of Imran's Urdu screens.
-- Submit the preview as it is made, a capture of the web build in Chrome, or record the iOS build
-  first? Proposed: the web capture. It shows the app's own screens, words and data, and Apple's
-  rule is about what a preview shows ("video screen captures of the app itself", 2.3.4), so it
-  will probably pass, and recording the iOS build needs a Mac (the Simulator or an iPhone), which
-  the agent's container does not have. If it is refused, record the iOS build on a Mac, or capture
-  the web build on Flutter's iOS paths ([Risks](#risks)).
-- Upload the files at the bit rates they are made with, or re-encode the picture at a constant
-  10 Mb/s first? The preview's picture averages about 0.22 Mb/s against Apple's target of 10 to
-  12 Mb/s, and its sound a little under Apple's 256 kb/s, which `ffmpeg`'s encoder does not reach
-  ([why](../uat.md#app-store-preview), "Its bit rates"). Proposed: upload them as they are, since
-  Apple calls the video's figure a target, not a minimum, and the app's flat screens need far
-  less; re-encode the picture only if App Store Connect refuses a file for it.
