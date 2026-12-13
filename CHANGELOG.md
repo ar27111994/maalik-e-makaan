@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.6.0](https://github.com/ar27111994/maalik-e-makaan/compare/v1.5.0...v1.6.0) (2026-12-13)
+
+
+### Features
+
+* **app:** make the store screenshots golden tests of the whole app ([#155](https://github.com/ar27111994/maalik-e-makaan/issues/155)) ([bf75e85](https://github.com/ar27111994/maalik-e-makaan/commit/bf75e85304bf06c9942254d70c7c2f17158c26b0))
+* **web:** show the app's own screens, read from the store goldens ([#162](https://github.com/ar27111994/maalik-e-makaan/issues/162)) ([7a0bad5](https://github.com/ar27111994/maalik-e-makaan/commit/7a0bad573312038ae2c1d8b16b7d4823a91200dd))
+
+
+### Bug fixes
+
+* **app:** keep the receipt's share and the tax-year figures in view in Urdu ([#163](https://github.com/ar27111994/maalik-e-makaan/issues/163)) ([b88218c](https://github.com/ar27111994/maalik-e-makaan/commit/b88218ce64d15402f2d35dfa41ee5bdc2d9b4cce))
+* **app:** say "1 month's rent" when a tenant owes one month ([#157](https://github.com/ar27111994/maalik-e-makaan/issues/157)) ([b74b3bb](https://github.com/ar27111994/maalik-e-makaan/commit/b74b3bbae288d1b9e76f011ec08332c39685db19))
+* **db:** accept only the reminder templates the app can read ([#156](https://github.com/ar27111994/maalik-e-makaan/issues/156)) ([fbdc75d](https://github.com/ar27111994/maalik-e-makaan/commit/fbdc75dfcd27a585bdfa8ed8e386040078488b14))
+* **db:** let the seeded demo logins sign in on the local stack ([#153](https://github.com/ar27111994/maalik-e-makaan/issues/153)) ([52c5c3d](https://github.com/ar27111994/maalik-e-makaan/commit/52c5c3dd3ef40e2fd2525b750d2f15d676979e44))
+* **web:** describe the app without naming version 1.0 as the latest ([#160](https://github.com/ar27111994/maalik-e-makaan/issues/160)) ([fd85188](https://github.com/ar27111994/maalik-e-makaan/commit/fd85188f073c60351a4ed63c62587ea2de9f10b0))
+* **web:** say late fees are in the statement's gross rent, and state the copy checks exactly ([#161](https://github.com/ar27111994/maalik-e-makaan/issues/161)) ([4bda322](https://github.com/ar27111994/maalik-e-makaan/commit/4bda3220cf71f3999598f9fbc98f03f59921bcaa))
+
+
+### Documentation
+
+* **docs:** ask the owner to turn on auto-renew for mmakaan.app ([#154](https://github.com/ar27111994/maalik-e-makaan/issues/154)) ([2a38fd5](https://github.com/ar27111994/maalik-e-makaan/commit/2a38fd5e75aeaf7f88d9c5cbf780f8b2833bc102))
+* **docs:** record release 1.5.0, and re-running a build that never got a runner ([#122](https://github.com/ar27111994/maalik-e-makaan/issues/122)) ([faa8d6b](https://github.com/ar27111994/maalik-e-makaan/commit/faa8d6b364ba149f3f0d68e9f5300b2450b619c7))
+* **docs:** record that round one of the .tech fund is skipped ([#152](https://github.com/ar27111994/maalik-e-makaan/issues/152)) ([f65b795](https://github.com/ar27111994/maalik-e-makaan/commit/f65b795410cc6a63973763a25944408bd2e150b2))
+* **docs:** record the AWS credits, and ask the owner what they should pay for ([#134](https://github.com/ar27111994/maalik-e-makaan/issues/134)) ([542f751](https://github.com/ar27111994/maalik-e-makaan/commit/542f751b0a11d218b465dfec49647803f8ef3153))
+* **docs:** record the owner's AWS and .tech answers, and the fund's three rounds ([#151](https://github.com/ar27111994/maalik-e-makaan/issues/151)) ([8231fcc](https://github.com/ar27111994/maalik-e-makaan/commit/8231fcc05032389fde0025b3acb6fb260341512b))
+* **docs:** record what used the AWS credits, and the .tech fund decision ([#150](https://github.com/ar27111994/maalik-e-makaan/issues/150)) ([e5f0cec](https://github.com/ar27111994/maalik-e-makaan/commit/e5f0cec23a0a4928d81e63e27a7d96025428f7e6))
+
 ## [1.5.0](https://github.com/ar27111994/maalik-e-makaan/compare/v1.4.4...v1.5.0) (2026-11-23)
 
 
