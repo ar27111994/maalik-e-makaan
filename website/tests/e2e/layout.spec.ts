@@ -139,23 +139,32 @@ test("Urdu text is set in Noto Sans Arabic on the Urdu body line, the brand name
 });
 
 /**
- * How far the middle of the ink of a control's text lies below the middle of the control, in
- * CSS pixels (negative: above), from a screenshot: the rows holding pixels unlike the
- * control's background. `inset` skips the border and rounded corners.
+ * How far the middle of the ink of a control's text lies below the middle of the control's
+ * layout box where it stands, in CSS pixels (negative: above), from a screenshot: the rows
+ * holding pixels unlike the control's background. `inset` skips the border and rounded corners.
+ * The clip starts on a device pixel and is a whole number of CSS pixels tall, which Chromium
+ * captures exactly, so its rows map back to the page; Chromium moves a clip that starts between
+ * two device pixels to one, and drops a fraction of a pixel from its height.
  */
-async function inkOffset(page: Page, control: Locator, inset: { x: number; y: number }) {
+async function inkOffsetHere(page: Page, control: Locator, inset: { x: number; y: number }) {
   const box = await control.boundingBox();
   if (box === null) throw new Error("control not rendered");
+  const ratio = await page.evaluate(() => window.devicePixelRatio);
+  const start = (value: number) => Math.ceil(value * ratio) / ratio;
+  const end = (value: number) => Math.floor(value * ratio) / ratio;
   const clip = {
-    x: box.x + inset.x,
-    y: box.y + inset.y,
-    width: box.width - 2 * inset.x,
-    height: box.height - 2 * inset.y,
+    x: start(box.x + inset.x),
+    y: start(box.y + inset.y),
+    width: Math.floor(end(box.x + box.width - inset.x) - start(box.x + inset.x)),
+    height: Math.floor(end(box.y + box.height - inset.y) - start(box.y + inset.y)),
   };
   const { data, info } = await sharp(await page.screenshot({ clip }))
     .raw()
     .toBuffer({ resolveWithObject: true });
-  const scale = info.height / clip.height;
+  if (info.height !== clip.height * ratio || info.width !== clip.width * ratio) {
+    const asked = `${String(clip.width)} × ${String(clip.height)} px`;
+    throw new Error(`a ${asked} clip came back ${String(info.width)} × ${String(info.height)}`);
+  }
   const pixel = (offset: number) => [
     data[offset] ?? 0,
     data[offset + 1] ?? 0,
@@ -181,9 +190,35 @@ async function inkOffset(page: Page, control: Locator, inset: { x: number; y: nu
       }
     }
   }
-  const top = (rows[0] ?? 0) / scale;
-  const bottom = ((rows.at(-1) ?? 0) + 1) / scale;
-  return (top + bottom) / 2 - clip.height / 2;
+  const top = clip.y + (rows[0] ?? 0) / ratio;
+  const bottom = clip.y + ((rows.at(-1) ?? 0) + 1) / ratio;
+  return (top + bottom) / 2 - (box.y + box.height / 2);
+}
+
+/**
+ * The same offset averaged over a pixel's worth of places for the control. Chromium draws a box
+ * and its text on whole CSS pixels, while the layout box that `boundingBox` gives can start
+ * anywhere between them, so against it one control reads up to a pixel apart from one layout to
+ * the next although what is drawn is the same: the Urdu hero's "open the web app" button read
+ * from 0.80 to 1.67 px as its box moved across a pixel, and 1.25 px against the box as drawn at
+ * every place. A change to the spacing above it moved the old, single reading (1.75 px) over
+ * the tolerance. Eight places an eighth of a pixel apart give the offset as drawn (1.23 px),
+ * whichever way Chromium rounds.
+ */
+async function inkOffset(page: Page, control: Locator, inset: { x: number; y: number }) {
+  const offsets: number[] = [];
+  for (let step = 0; step < 8; step += 1) {
+    await control.evaluate((element: HTMLElement, shift: number) => {
+      element.style.setProperty("position", "relative");
+      element.style.setProperty("inset-block-start", `${String(shift)}px`);
+    }, step / 8);
+    offsets.push(await inkOffsetHere(page, control, inset));
+  }
+  await control.evaluate((element: HTMLElement) => {
+    element.style.removeProperty("position");
+    element.style.removeProperty("inset-block-start");
+  });
+  return offsets.reduce((sum, offset) => sum + offset, 0) / offsets.length;
 }
 
 test.describe("Urdu words sit in the middle of their controls", () => {
