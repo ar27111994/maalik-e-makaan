@@ -9,6 +9,28 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 
 ## Current Position (2026-12-12)
 
+- **The product tour is narrated in English and Urdu (13 December 2026).** The owner chose
+  Charon, a Chirp 3 HD voice of Google Cloud Text-to-Speech, for both languages, from eight
+  voices on a listening page. The tour's words have one source, `app/uat/tour/narration.json`,
+  which the spec's captions read (the two amounts are said in rupees). `make tour-voice`
+  (`tool/uat/tour_voice.py`, standard library) makes 22 Ogg Opus clips, about 400 kB, committed
+  with a manifest of their words, voice, hashes, lengths and speech starts, because CI holds no
+  key: the owner's cloud environment holds it as a network secret. It makes a clip again only
+  when it is missing or out of date, since the service does not always say a line the same way.
+  Each caption is held for the longer of its two clips, with a 250 ms lead and a 450 ms tail,
+  which took the tour from 75 to 88 seconds. `tour_video.py` writes `maalik-e-makaan-tour-en.mp4`
+  and `-ur.mp4` beside the music-only file from the same picture: each first word placed to the
+  sample, the music ducked 11 dB by an envelope worked out from the clips' places, the mix at
+  -16 LUFS, AAC-LC; it checks each clip's place, its end inside its caption and its level over
+  the music. The run of 13 December found each caption on the frame `tour.json` marks (by its
+  colour), every first word within 0.1 ms of 250 ms after it, -16.0 and -16.1 LUFS with
+  -2.3 dBTP, the voice 11.5 to 16.6 dB over the music and the music 11.0 to 11.3 dB down, and the
+  same frames made byte-identical files. CI's `product-tour` artifact carries the three videos and
+  the poster (`docs/uat.md`, Narration). Still open, in `docs/owner-actions.md`: the listening
+  check, now with the Urdu accent (Google lists its Urdu voices only as Urdu (India)) and the
+  brand name, Raast, rupees and Zafar Mobiles said aloud, and what Google Cloud's terms allow for
+  the audio before a narrated video goes public.
+
 - **The product tour is on-brand and has an original music bed (13 December 2026).** `make tour`
   (#158) records the release web build through the demo portfolio as its two people use it, Imran
   in Urdu and Ahmed in English, into a video of about 75 seconds (886 × 1920, 30 frames a second,
@@ -24,9 +46,9 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   its phrases end at the phone change and its cadence on the closing card, both put on the frame
   where the card goes up. It is mastered to -18 LUFS and -1.5 dBTP and muxed as AAC-LC at
   256 kb/s and 48 kHz; `tour_video.py` checks the stream, its loudness, its timing and the
-  picture at both marks. Narration is left to the owner, whose voice choice it is. Still open:
-  a person's listening check on a phone speaker and headphones, and the narration choice (both in
-  `docs/owner-actions.md`), and a 15 to 30-second cut for the App Store's app preview.
+  picture at both marks. Still open: a person's listening check on a phone speaker and
+  headphones (`docs/owner-actions.md`), and a 15 to 30-second cut for the App Store's app preview.
+  The narration (above) followed the same day.
 
 - **The store screenshots are goldens, so they follow the app.** The owner asked on 12 December
   2026 for the screenshots, a product video and a demo account, without moving to the .tech
