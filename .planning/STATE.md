@@ -12,25 +12,33 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 - **The product tour is narrated in English and Urdu (13 December 2026).** The owner chose Charon, a
   Chirp 3 HD voice of Google Cloud Text-to-Speech, for both languages, from eight voices on a
   listening page. The tour's words have one source, `app/uat/tour/narration.json`, which the spec's
-  captions read (the two amounts are said in rupees). `make tour-voice` (`tool/uat/tour_voice.py`,
-  standard library) makes 22 Ogg Opus clips, about 400 kB, committed with a manifest of their words,
-  voice, hashes, lengths and speech starts, because CI holds no key: the owner's cloud environment
-  holds it as a network secret. It makes a clip again only when it is missing or out of date, since
-  the service does not always say a line the same way. Each caption is held for its reading time or,
-  if longer, for the longer of its two clips with a 250 ms lead and a 450 ms tail, which took the
-  tour from about 75 to about 88 seconds. `tour_video.py` writes `maalik-e-makaan-tour-en.mp4` and
-  `-ur.mp4` beside the music-only file from the same picture: each first word placed to the sample,
-  the music ducked 11 dB by an envelope worked out from the clips' places, the mix at -16 LUFS,
-  AAC-LC; it checks each clip's place, its end inside its caption and its level over the music. Two
-  runs of 13 December (88.0 and 87.2 seconds), measured apart from the tool, found each caption on
-  the frame `tour.json` marks (by its colour), every first word within 0.1 ms of 250 ms after it,
-  -16.0 and -16.1 LUFS with true peaks of -2.3 and -2.4 dBTP, the voice 11.4 to 16.6 dB over the
-  music and the music 11.0 to 11.3 dB down; encoding the same frames again made byte-identical
-  files. CI's `product-tour` artifact carries the three videos and the poster (`docs/uat.md`,
-  Narration). Still open, in `docs/owner-actions.md`: the listening check, now with the Urdu accent
-  (Google lists its Urdu voices only as Urdu (India)) and the brand name, Raast, rupees and Zafar
-  Mobiles said aloud, and what Google Cloud's terms allow for the audio before a narrated video goes
-  public.
+  captions and closing card read (the two amounts are said in rupees). `make tour-voice`
+  (`tool/uat/tour_voice.py`, standard library) makes an Ogg Opus clip for each line in each
+  language, about 400 kB in all, committed with a manifest of their words, voice, hashes, lengths
+  and speech starts, because CI holds no key (on the owner's cloud environment the network adds it
+  to each request, as a network secret). It makes a clip again only when it is missing or out of
+  date, since the service does not always say a line the same way. Each caption is held for its
+  reading time or, if longer, for the longer of its two clips with a 250 ms lead and a 450 ms tail,
+  which took the tour from about 75 to about 88 seconds. `tour_video.py` writes
+  `maalik-e-makaan-tour-en.mp4` and `-ur.mp4` beside the music-only file from the same picture: each
+  first word placed to the sample, the music ducked 11 dB by an envelope worked out from the clips'
+  places, the mix at -16 LUFS, AAC-LC; it checks each clip's place, its end inside its caption and
+  its level over the music. Two runs of 13 December (88.0 and 87.2 seconds), measured apart from the
+  tool, found each caption on the frame `tour.json` marks (by its colour), every first word within
+  0.1 ms of 250 ms after it, -16.0 and -16.1 LUFS with true peaks of -2.3 and -2.4 dBTP, the voice
+  11.4 to 16.6 dB over the music and the music 11.0 to 11.3 dB down; encoding the same frames again
+  made byte-identical files. After review, each caption is held from its first frame as Chrome
+  painted it (the paint had taken 11 to 34 ms off the tail), `tour_video.py` checks every clip's
+  place before the mix, with the tail less a frame, and the closing card shows its line from
+  `narration.json`. A third run (88.0 seconds), measured apart from the tool, found every caption up
+  443 to 473 ms after its longer clip (405 to 448 ms in the run before), every first word within 0.1
+  ms of its place, -16.1 LUFS and -2.3 dBTP in both languages, and the closing card pixel for pixel
+  the one before. CI's `product-tour` artifact carries the three videos and the poster
+  (`docs/uat.md`, Narration). Still open, in `docs/owner-actions.md`: the listening check, now with
+  the Urdu accent (Google lists its Urdu voices only as Urdu (India)), the brand name, Raast,
+  rupees, Zafar Mobiles and the two amounts said aloud, and what Google Cloud's terms allow for the
+  audio: the clips are committed to this public repository, beside its MIT licence, and a narrated
+  video may be published.
 
 - **The product tour is on-brand and has an original music bed (13 December 2026).** `make tour`
   (#158) records the release web build through the demo portfolio as its two people use it, Imran
