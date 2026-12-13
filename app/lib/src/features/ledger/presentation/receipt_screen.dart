@@ -34,12 +34,12 @@ receiptMakerProvider = Provider((ref) => receiptPdf);
 /// which keeps the receipt, marked void. Its documents hold the proof of
 /// payment (LEDGER-03): a photo of the slip, the transfer or the cheque.
 ///
-/// The raseed scrolls; sharing it stays pinned in the bar below, whatever
-/// the card's length (Urdu's taller lines, large text, tax withheld), so
-/// it is never pushed off the first screen. Thanking, the ledger and
-/// voiding follow the receipt. A voided receipt leads back to the ledger
-/// first and has no bar; sharing it stays possible, named as sharing a
-/// voided receipt.
+/// The raseed scrolls, and the bar below holds the screen's first step,
+/// whatever the card's length (Urdu's taller lines, large text, tax
+/// withheld), so it is never pushed off the first screen: sharing the
+/// receipt, or for a voided one, going back to the ledger. The rest
+/// follows the receipt: thanking, the ledger and voiding, or for a voided
+/// receipt, sharing it, named as sharing a voided receipt.
 class ReceiptScreen extends ConsumerWidget {
   const new({required this.leaseId, required this.paymentId, super.key});
 
@@ -164,19 +164,14 @@ class ReceiptScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: MmSpace.s3,
                 children: [
-                  if (payment.voided) ...[
-                    MmButton(
-                      label: l10n.openLedgerAction,
-                      icon: MmIcons.ledger,
-                      onPressed: () => context.go(Routes.ledger(leaseId)),
-                    ),
+                  if (payment.voided)
                     MmButton(
                       label: l10n.shareVoidedReceiptAction,
                       icon: MmIcons.share,
                       variant: MmButtonVariant.secondary,
                       onPressed: () => _shareReceipt(context, ref, detail),
-                    ),
-                  ] else ...[
+                    )
+                  else ...[
                     if (role?.recordsMoney ?? false)
                       MmButton(
                         label: l10n.sendThanksAction,
@@ -230,17 +225,23 @@ class ReceiptScreen extends ConsumerWidget {
           );
         },
       ),
-      // Sharing the receipt is what the screen is for, so it stays in view
-      // and within thumb reach however long the raseed grows. A voided one
-      // leads back to the ledger first, which a bar is not for.
-      bottomBar: shown == null || shown.payment.voided
+      // The screen's first step stays in view and within thumb reach
+      // however long the raseed grows: sharing the receipt, or for a voided
+      // one, going back to the ledger.
+      bottomBar: shown == null
           ? null
           : MmActionBar(
-              primary: MmButton(
-                label: l10n.shareReceiptAction,
-                icon: MmIcons.share,
-                onPressed: () => _shareReceipt(context, ref, shown),
-              ),
+              primary: shown.payment.voided
+                  ? MmButton(
+                      label: l10n.openLedgerAction,
+                      icon: MmIcons.ledger,
+                      onPressed: () => context.go(Routes.ledger(leaseId)),
+                    )
+                  : MmButton(
+                      label: l10n.shareReceiptAction,
+                      icon: MmIcons.share,
+                      onPressed: () => _shareReceipt(context, ref, shown),
+                    ),
             ),
     );
   }

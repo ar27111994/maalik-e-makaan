@@ -1053,7 +1053,11 @@ final class FakeSharer {
   final shared = <SharedDocument>[];
   AppFailure? failure;
 
+  /// Holds each share, as the share sheet does while it is open.
+  final gate = Gate();
+
   Future<void> share(SharedDocument document) async {
+    await gate.pass();
     final failure = this.failure;
     if (failure != null) throw failure;
     shared.add(document);

@@ -685,8 +685,9 @@ void main() {
       expect(find.text('Payment voided.'), findsOneWidget);
       expect(shown('VOID: cancelled on 7 Nov 2026'), findsOneWidget);
       expect(find.text('Void payment'), findsNothing);
-      // A voided receipt leads back to the ledger, so the bar goes.
-      expect(find.byType(MmActionBar), findsNothing);
+      // A voided receipt leads back to the ledger, so the bar now holds that.
+      expect(tester.widget<MmButton>(_inBar).label, 'Open the ledger');
+      expect(find.text('Share receipt'), findsNothing);
       expect(find.text('Share voided receipt'), findsOneWidget);
     });
 
@@ -695,17 +696,25 @@ void main() {
     ) async {
       final app = await pumpScreen(tester, () => receipt('pay-twice'));
       expect(find.text('Share receipt'), findsNothing);
-      expect(find.byType(MmActionBar), findsNothing);
+      // The way back is pinned in the bar, the screen's one filled button;
+      // sharing the voided receipt follows it.
+      expect(_inBar, findsOneWidget);
+      final back = tester.widget<MmButton>(_inBar);
+      expect(back.label, 'Open the ledger');
+      expect(back.variant, MmButtonVariant.primary);
+      expect(find.text('Open the ledger'), findsOneWidget);
       expect(
-        _button(tester, 'Open the ledger').variant,
-        MmButtonVariant.primary,
+        tester
+            .widgetList<MmButton>(find.byType(MmButton))
+            .where((button) => button.variant == MmButtonVariant.primary),
+        [back],
       );
       expect(
         _button(tester, 'Share voided receipt').variant,
         MmButtonVariant.secondary,
       );
       expect(
-        tester.getRect(find.text('Open the ledger')).top,
+        tester.getRect(find.byType(MmReceipt)).bottom,
         lessThan(tester.getRect(find.text('Share voided receipt')).top),
       );
       await _tap(tester, 'Share voided receipt');
@@ -777,37 +786,71 @@ void main() {
       expect(find.byType(MmActionBar), findsOneWidget);
     });
 
+    // In the whole app, the bar sits above the navigation bar: a voided
+    // receipt in Urdu on a 360 dp phone once left its way back under it.
+    for (final paymentId in const ['pay-oct', 'pay-twice']) {
+      testWidgets('the first step of $paymentId is above the navigation bar '
+          'in Urdu on a 360 x 640 phone', (tester) async {
+        await pumpApp(
+          tester,
+          variant: MmVariant.urdu,
+          size: const Size(360, 640),
+          location: Routes.receipt(aliLease.id, paymentId),
+        );
+        final l10n = lookupAppLocalizations(MmVariant.urdu.locale);
+        final label = paymentId == 'pay-twice'
+            ? l10n.openLedgerAction
+            : l10n.shareReceiptAction;
+        final first = find.descendant(
+          of: find.byType(MmActionBar),
+          matching: find.widgetWithText(MmButton, label),
+        );
+        expect(first, findsOneWidget);
+        expect(
+          tester.getRect(first).bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(NavigationBar)).top),
+        );
+      });
+    }
+
     // However tall the raseed grows (Urdu's lines, large text, tax
-    // withheld), sharing it is on the first screen of a small phone.
-    for (final width in const [320.0, 360.0]) {
-      for (final variant in const [MmVariant.light, MmVariant.urdu]) {
-        for (final textScale in const [1.0, 2.0]) {
-          testWidgets('sharing stays in view on a ${width.round()} dp phone '
-              '(${variant.name}, ${textScale.round() * 100}% text)', (
-            tester,
-          ) async {
-            final app = TestApp(language: variant.locale.languageCode);
-            _withTax(app);
-            await pumpScreen(
+    // withheld, the void stamp), its first step is on the first screen of a
+    // small phone: sharing it, or for a voided one, going back to the
+    // ledger.
+    for (final voided in const [false, true]) {
+      for (final width in const [320.0, 360.0]) {
+        for (final variant in const [MmVariant.light, MmVariant.urdu]) {
+          for (final textScale in const [1.0, 2.0]) {
+            final step = voided ? 'the way back' : 'sharing';
+            testWidgets('$step stays in view on a ${width.round()} dp phone '
+                '(${variant.name}, ${textScale.round() * 100}% text)', (
               tester,
-              receipt,
-              app: app,
-              variant: variant,
-              size: Size(width, 640),
-              textScale: textScale,
-            );
-            final label = lookupAppLocalizations(variant.locale)
-                .shareReceiptAction;
-            final share = find.descendant(
-              of: find.byType(MmActionBar),
-              matching: find.widgetWithText(MmButton, label),
-            );
-            expect(share, findsOneWidget);
-            final window = Offset.zero & Size(width, 640);
-            final rect = tester.getRect(share);
-            expect(window.intersect(rect), rect);
-            expect(tester.takeException(), isNull);
-          });
+            ) async {
+              final app = TestApp(language: variant.locale.languageCode);
+              _withTax(app, voided ? 'pay-twice' : 'pay-oct');
+              await pumpScreen(
+                tester,
+                () => receipt(voided ? 'pay-twice' : 'pay-oct'),
+                app: app,
+                variant: variant,
+                size: Size(width, 640),
+                textScale: textScale,
+              );
+              final l10n = lookupAppLocalizations(variant.locale);
+              final label = voided
+                  ? l10n.openLedgerAction
+                  : l10n.shareReceiptAction;
+              final first = find.descendant(
+                of: find.byType(MmActionBar),
+                matching: find.widgetWithText(MmButton, label),
+              );
+              expect(first, findsOneWidget);
+              final window = Offset.zero & Size(width, 640);
+              final rect = tester.getRect(first);
+              expect(window.intersect(rect), rect);
+              expect(tester.takeException(), isNull);
+            });
+          }
         }
       }
     }

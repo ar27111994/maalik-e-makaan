@@ -270,7 +270,9 @@ for (const { path, locale, scenes, home } of cases) {
           .sort((a, b) => a.score - b.score);
         const [nearest, next] = ranked;
         // Measured: a picture differs from its own golden by under 0.5, and from every other
-        // golden, the same scene in the other language included, by more than 12.
+        // golden, the same scene in the other language included, by more than 10: the closest
+        // pair is the receipt and Cash in hand, which both end in a full-width bar (10.1 in
+        // English, 10.7 in Urdu), so the margin above 8 is about 2.
         expect(nearest?.name, `${scene}: ${JSON.stringify(ranked.slice(0, 3))}`).toBe(
           `${locale}/${scene}`,
         );

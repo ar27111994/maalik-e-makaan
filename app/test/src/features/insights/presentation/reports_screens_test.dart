@@ -43,6 +43,12 @@ Future<void> _select(WidgetTester tester, String label, String option) async {
 Widget _reports() => const ReportsScreen();
 Widget _taxYear() => const TaxYearScreen();
 
+/// The buttons in the screen's bar at the bottom.
+Finder get _inBar => find.descendant(
+  of: find.byType(MmActionBar),
+  matching: find.byType(MmButton),
+);
+
 /// The arrears line of a score that owes [rupees] on a rent of Rs 1,000 a
 /// month, as [locale] shows it.
 Future<String> _arrearsLine(
@@ -382,12 +388,8 @@ void main() {
     ) async {
       final app = await pumpScreen(tester, _taxYear);
       // The bar holds the PDF alone; the CSV follows the figures it holds.
-      final inBar = find.descendant(
-        of: find.byType(MmActionBar),
-        matching: find.byType(MmButton),
-      );
-      expect(inBar, findsOneWidget);
-      expect(tester.widget<MmButton>(inBar).label, 'Share PDF');
+      expect(_inBar, findsOneWidget);
+      expect(tester.widget<MmButton>(_inBar).label, 'Share PDF');
       expect(
         find.descendant(
           of: find.byType(MmActionBar),
@@ -407,6 +409,23 @@ void main() {
       expect(app.sharer.shared.single.title, 'Tax-year statement 2027');
       await _tap(tester, 'Share CSV');
       expect(app.sharer.shared.last.fileName, 'tax-year-2027.csv');
+    });
+
+    testWidgets('shares one CSV file at a time', (tester) async {
+      final app = await pumpScreen(tester, _taxYear);
+      MmButton csv() =>
+          tester.widget<MmButton>(find.widgetWithText(MmButton, 'Share CSV'));
+      app.sharer.gate.close();
+      await tester.ensureVisible(find.text('Share CSV'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share CSV'));
+      await tester.pump();
+      // While the share sheet is open, the button shows it is busy.
+      expect(csv().busy, isTrue);
+      app.sharer.gate.open();
+      await tester.pumpAndSettle();
+      expect(app.sharer.shared.single.fileName, 'tax-year-2027.csv');
+      expect(csv().busy, isFalse);
     });
 
     testWidgets('a CSV that cannot be shared says why, by its button', (
@@ -454,9 +473,29 @@ void main() {
       await pumpScreen(tester, _taxYear, app: app);
       expect(find.text('The tax year could not be loaded'), findsOneWidget);
       expect(find.text('Choose a valid tax year.'), findsOneWidget);
+      // Nothing to share until the figures are read.
+      expect(find.byType(MmActionBar), findsNothing);
+      expect(find.text('Share CSV'), findsNothing);
       app.insights.failure = null;
       await _tap(tester, 'Try again');
       expect(find.text('Gulberg House'), findsOneWidget);
+      expect(tester.widget<MmButton>(_inBar).label, 'Share PDF');
+      expect(find.widgetWithText(MmButton, 'Share CSV'), findsOneWidget);
+    });
+
+    testWidgets('shares nothing while it loads', (tester) async {
+      final app = TestApp();
+      app.insights.gate.close();
+      await pumpScreen(tester, _taxYear, app: app, settle: false);
+      expect(find.bySemanticsLabel('Loading the tax year'), findsOneWidget);
+      expect(find.byType(MmSkeletonList), findsOneWidget);
+      expect(find.byType(MmActionBar), findsNothing);
+      expect(find.text('Share CSV'), findsNothing);
+      app.insights.gate.open();
+      await tester.pumpAndSettle();
+      expect(find.byType(MmSkeletonList), findsNothing);
+      expect(tester.widget<MmButton>(_inBar).label, 'Share PDF');
+      expect(find.widgetWithText(MmButton, 'Share CSV'), findsOneWidget);
     });
 
     testWidgets('waits for a portfolio', (tester) async {

@@ -19,8 +19,10 @@ import 'package:mm_ui/mm_ui.dart';
 /// allowance, the rent after it and the expenses recorded, with the
 /// totals; shared as a PDF from the bar below, and as a CSV file after the
 /// figures it holds. The bar holds that one action: two labels side by side
-/// stack in Urdu, and would push the figures off the first screen.
-/// It says first that it is not tax advice, and works out no tax.
+/// stack in Urdu, and would push the figures off the first screen. An icon
+/// in the app bar would too, on a 360 dp phone: beside it the Urdu title
+/// moves under the toolbar. It says first that it is not tax advice, and
+/// works out no tax.
 class TaxYearScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
