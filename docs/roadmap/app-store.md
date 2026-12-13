@@ -231,11 +231,15 @@ consent table as analytics.
 - iPhone only at launch, or iPad too?
 - Which storefronts, and the EU or not?
 - Is a demo account in production acceptable, and who resets it?
-- Which app preview goes in the listing ([the three files](../uat.md#app-store-preview)): the one
-  with the music alone under English (U.K.), the default, keeps the voice out of Google's open
-  terms question ([legal review](legal-review.md#design)); a narrated one says more to a viewer
-  who turns the sound on. And the Urdu one under Urdu (ur-PK), or none there, so that Urdu viewers
-  see the English one?
+- Which app preview goes in the listing ([the three files](../uat.md#app-store-preview))? All
+  three show the app as Imran uses it, in Urdu, with every caption in English and Urdu, and differ
+  only in their sound: the music alone, or the music with an English or an Urdu voice. So the file
+  under English (U.K.), the language Pakistan's storefront shows by default and the only one on
+  the UK storefront, shows an Urdu interface. The one with the music alone there, the default,
+  keeps the voice out of Google's open terms question ([legal review](legal-review.md#design)); a
+  narrated one says more to a viewer who turns the sound on. And the Urdu-voiced one under Urdu
+  (ur-PK), or none there, so that Urdu viewers see the one under English (U.K.)? The alternative
+  under English (U.K.) is a cut with the app in English, from Ahmed's side (the last question).
 - The end card's words: "An account is needed to use the app" and "ایپ استعمال کرنے کے لیے اکاؤنٹ
   ضروری ہے". Keep them, or word them otherwise?
 - Caption 03 says "Rs 90,000", and its voice "90,000 rupees". Apple asks a preview not to show
@@ -243,4 +247,5 @@ consent table as analytics.
   figure anyway. Keep it, or drop the figure from the caption? Dropping it changes the tour too,
   and needs that line's two clips made again (`make tour-voice`).
 - A second preview, for Ahmed's side (the payment arriving abroad, cash in hand and the tax
-  year)? Apple takes up to three.
+  year), with the app in English? Apple takes up to three, and it could also be the one under
+  English (U.K.) in place of a cut of Imran's Urdu screens.

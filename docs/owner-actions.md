@@ -228,8 +228,10 @@ web app ([details](roadmap/app-store.md#questions-for-the-owner)).
    testers first.
 5. With the listing, before you submit it, if you want an app preview (it is optional): upload the
    preview file you choose ([which](roadmap/app-store.md#questions-for-the-owner)) to "iPhone with
-   Dynamic Island (large display)", under English (U.K.), and an Urdu one under Urdu (ur-PK) if you
-   want one there too. Then set each preview's poster frame to the time code the agent gives you
+   Dynamic Island (large display)", under English (U.K.), and the Urdu-voiced one under Urdu
+   (ur-PK) if you want one there too. Every preview shows the app in Urdu, with captions in English
+   and Urdu: the files differ only in their sound, the music alone or with an English or an Urdu
+   voice. Then set each preview's poster frame to the time code the agent gives you
    (the receipt, a second into its caption; [why](uat.md#app-store-preview)): Apple's default,
    5 seconds in, falls on a tap between captions. App Store Connect takes previews, and changes to
    a poster frame, only while the version is being prepared for submission or after it is
