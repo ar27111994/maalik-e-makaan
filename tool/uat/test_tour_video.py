@@ -2558,11 +2558,16 @@ class MainTest(unittest.TestCase):
                 line: tour_video.Picture(frame=frame, change=100.0, drift=0.0)
                 for line, frame in zip(FIVE_PREVIEW, (9, 129, 249, 384), strict=True)
             }
-            # 04-four's caption runs from frame 249 to 369: 119 frames in is its last.
-            for poster_frame, ok in (
-                (("04-four", 119), True),
-                (("04-four", 120), False),
-                (("01-one", 0), False),
+            # 04-four's caption is frames 249 to 368: 0 frames in is its first and 119 its last.
+            # The frame after its last is outside it, and so are the frame before its first and
+            # one before the video's. Each is printed, or reported with why.
+            for poster_frame, ok, why in (
+                (("04-four", 0), True, "poster frame 00:00:08:09 (frame 249, 8.300 s)"),
+                (("04-four", 119), True, "poster frame 00:00:12:08 (frame 368, 12.267 s)"),
+                (("04-four", 120), False, "frame 369, outside frames 249 to 368"),
+                (("04-four", -1), False, "frame 248, outside frames 249 to 368"),
+                (("04-four", -250), False, "frame -1, outside frames 249 to 368"),
+                (("01-one", 0), False, "the video does not say 01-one"),
             ):
                 line, offset = poster_frame
                 with (
@@ -2581,13 +2586,14 @@ class MainTest(unittest.TestCase):
                     written = "".join(c.args[0] for c in stderr.write.call_args_list)
                     if ok:
                         self.assertEqual(made, 0)
-                        self.assertIn("poster frame 00:00:12:08 (frame 368, 12.267 s)", printed)
+                        self.assertIn(why, printed)
                     else:
                         self.assertEqual(made, 1)
                         self.assertEqual(
                             written,
                             f"✗ the App Store preview: the poster frame, {offset} frames into"
-                            f" {line}'s caption, is not inside that caption and the video\n",
+                            f" {line}'s caption, is not inside that caption and the video:"
+                            f" {why}\n",
                         )
 
     def test_a_video_that_fails_its_checks_is_reported(self) -> None:

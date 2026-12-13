@@ -1628,14 +1628,21 @@ def build(tour: dict, root: Path, cut: Cut) -> int:
         # The captions add_voices() found its lines' in, so this finds them again.
         shown = {caption.id: caption for caption in captions(tour, list(captioned))}
         caption = shown.get(line)
-        frame = None if caption is None else caption.frame + offset
-        if caption is None or not frame < min(frame_at(caption.end), frames):
-            found.append(
-                f"the poster frame, {offset} frames into {line}'s caption, is not inside that"
-                " caption and the video"
-            )
+        problem = (
+            f"the poster frame, {offset} frames into {line}'s caption, is not inside that caption"
+            " and the video"
+        )
+        if caption is None:
+            found.append(f"{problem}: the video does not say {line}")
         else:
-            timing = f" · poster frame {timecode(frame)} (frame {frame}, {frame / FPS:.3f} s)"
+            # The caption's frames in the video: from its first up to, not including, [end].
+            frame, end = caption.frame + offset, min(frame_at(caption.end), frames)
+            if not caption.frame <= frame < end:
+                found.append(
+                    f"{problem}: frame {frame}, outside frames {caption.frame} to {end - 1}"
+                )
+            else:
+                timing = f" · poster frame {timecode(frame)} (frame {frame}, {frame / FPS:.3f} s)"
     if found:
         return report(found, cut.label)
     if cut.poster is not None:
