@@ -11,8 +11,8 @@ import { checkDescribed, GOLDEN_SIZE, GOLDENS_DIR } from "../lib/screenshots.ts"
  * src/content/screenshots/, which must describe every golden: the build fails otherwise.
  *
  * The image is lazy and decoded off the main thread (Astro's defaults), and its width and height
- * reserve its place, so it never shifts the page. Each page puts it below the first screen on a
- * phone, so it is never the largest paint there.
+ * reserve its place, so it never shifts the page. The one exception is the screen in the home
+ * page's first view (`priority`), which is that page's largest paint and so loads at once.
  */
 interface Props {
   locale: Locale;
@@ -20,9 +20,18 @@ interface Props {
   scene: string;
   /** The image's width on the page, for the browser's choice of file. */
   sizes: string;
+  /**
+   * For the one screen in a page's first view: loaded eagerly, decoded at once and fetched with
+   * a high priority (Astro's `priority`). Every other screen is lazy, and stays so.
+   */
+  priority?: boolean;
+  /** The words under the picture in place of the scene's caption (the hero's names its version). */
+  caption?: string;
+  /** "phone": a phone's body round the screen, so that it reads as a phone at any size. */
+  frame?: "phone";
 }
 
-const { locale, scene, sizes } = Astro.props;
+const { locale, scene, sizes, priority = false, caption, frame } = Astro.props;
 const where = `src/content/screenshots/${locale}.yaml`;
 const entry = await getEntry("screenshots", locale);
 if (entry === undefined) throw new Error(`${where} is missing`);
@@ -41,10 +50,13 @@ if (image.width !== GOLDEN_SIZE.width || image.height !== GOLDEN_SIZE.height) {
 }
 ---
 
-<figure class="app-screenshot" data-scene={scene}>
+<figure
+  class:list={["app-screenshot", frame === "phone" && "app-screenshot--phone"]}
+  data-scene={scene}
+>
   {/* width={720}: the fallback <img> is the 720 px WebP, and its width and height reserve the
        9:16 box; no file wider than 720 px is made. Lazy loading and async decoding are Astro's
-       defaults. */}
+       defaults; `priority` turns them into eager, sync and a high fetch priority. */}
   <Picture
     src={image}
     alt={copy.alt}
@@ -53,9 +65,10 @@ if (image.width !== GOLDEN_SIZE.width || image.height !== GOLDEN_SIZE.height) {
     width={720}
     widths={[360, 540, 720]}
     sizes={sizes}
+    priority={priority}
     class="app-screenshot__image"
   />
-  <figcaption class="app-screenshot__caption">{copy.caption}</figcaption>
+  <figcaption class="app-screenshot__caption">{caption ?? copy.caption}</figcaption>
 </figure>
 
 <style>
@@ -83,5 +96,18 @@ if (image.width !== GOLDEN_SIZE.width || image.height !== GOLDEN_SIZE.height) {
 
   .app-screenshot__caption {
     color: var(--mm-color-ink-muted);
+  }
+
+  /*
+   * A phone: a band round the screen (`--phone-bezel` wide, set by the page that sizes the phone),
+   * its outer corners the screen's plus the band, so the screen inside keeps a phone's rounded
+   * corners. The band is the outline colour: 3:1 or more from the page in every colour mode, and
+   * from the screen's light grey in the light and dark modes (3.6 and 3.3), where ink would turn
+   * light and melt into the screen. A border, not a background, so forced colours keep it.
+   * No shadow: paper does not float (DESIGN.md), and the phone is not on top of anything.
+   */
+  .app-screenshot--phone .app-screenshot__image {
+    border: var(--phone-bezel, var(--mm-space-s2)) solid var(--mm-color-outline);
+    border-radius: calc(var(--mm-radius-lg) + var(--phone-bezel, var(--mm-space-s2)));
   }
 </style>

@@ -79,15 +79,22 @@ export const homeSchema = z.strictObject({
   description: text(70, 165),
   hero: z.strictObject({
     heading: text(10, 90),
-    lede: text(40, 320),
+    /**
+     * Two sentences at most: on a phone the heading, the lede and the buttons leave room for the
+     * app's screen in the first view (tests/e2e/screenshots.spec.ts).
+     */
+    lede: text(40, 240),
     /** The main button until version 1.0 ships: something the reader can do today. */
     primaryCta: link,
     /** The main button once SITE.appStatus is "available": the web app itself. */
     appCta: link,
     secondaryCta: link,
   }),
+  /**
+   * The example receipt on the link-preview cards (public/og/, drawn by `npm run og`). The page
+   * itself shows the app's own receipt screen instead (src/lib/screenshots.ts).
+   */
   receipt: z.strictObject({
-    caption: text(10, 120),
     title: text(3, 40),
     numberLabel: text(2, 30),
     number: z.string().regex(/^\d{4}-\d{4}$/),
@@ -95,10 +102,7 @@ export const homeSchema = z.strictObject({
     payer: text(2, 40),
     lineLabel: text(2, 60),
     amountRupees: z.int().positive(),
-    methodLabel: text(2, 40),
-    method: text(2, 40),
     status: text(2, 20),
-    balanceLabel: text(2, 30),
   }),
   features: z.strictObject({ heading: text(3, 60), items: z.array(item).min(3).max(9) }),
   steps: z.strictObject({ heading: text(3, 60), items: z.array(item).min(2).max(6) }),
@@ -388,6 +392,13 @@ export const screenshotsSchema = z.strictObject({
   /** Under the heading: the app's version, filled in at build time, and that the data are made up. */
   note: text(20, 200).refine((value) => value.includes("{version}"), {
     error: "the note says which version the screens are from, through {version}",
+  }),
+  /**
+   * Under the screen in the home page's first view, which comes before the note: the same two
+   * facts, for the one screen.
+   */
+  heroNote: text(20, 160).refine((value) => value.includes("{version}"), {
+    error: "the hero's note says which version its screen is from, through {version}",
   }),
   /** The home page's link to the features page, which shows the other screens. */
   more: link,

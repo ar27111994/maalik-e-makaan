@@ -144,8 +144,9 @@ website/
     pages/                 routes: one thin file per language (index.astro, ur/index.astro, …)
     page-components/       the pages themselves, each taking a `locale`
     layouts/BaseLayout.astro   <head>, skip link, header, breadcrumbs, main, footer
-    components/            Seo, JsonLd, SiteHeader, LanguageSwitch, Breadcrumbs, Receipt, …
+    components/            Seo, JsonLd, SiteHeader, LanguageSwitch, Breadcrumbs, StatusChip, …
     components/AppScreenshot.astro   one of the app's screens, as AVIF and WebP, with its words
+                                     (in a phone's frame in the home page's hero)
     components/tools/      the calculator form, its result and each calculator's script tag
     content/               the copy, in en and ur: home/, features/, how-it-works/, faq/,
                            download/, licences/, company/, pricing/, screenshots/ (YAML);
@@ -318,12 +319,47 @@ date, the not-advice notice and its sources.
   five sections) show the Google Play store screenshots of the checkout being built
   (`../app/test/src/store/goldens/play/`, recorded by `make goldens`), so each Deploy shows the
   screens of the tag it builds, under that tag's version number. Astro turns each into AVIF, with
-  WebP for older browsers, at 360, 540 and 720 pixels wide; they load lazily and sit below the
-  first screen on a phone. Lighthouse holds the page's images to 64 KiB (`lighthouserc.cjs`). The
-  captions and alt text in `src/content/screenshots/` are keyed by scene and carry no figures,
-  names or dates, so a new release does not make them wrong. A new or renamed scene fails the
-  build until it has words in both languages and a place in `src/lib/screenshots.ts`; a scene
-  that changes what it shows has its alt text re-read in the same pull request.
+  WebP for older browsers, at 360, 540 and 720 pixels wide. The captions and alt text in
+  `src/content/screenshots/` are keyed by scene and carry no figures, names or dates, so a new
+  release does not make them wrong. A new or renamed scene fails the build until it has words in
+  both languages and a place in `src/lib/screenshots.ts`; a scene that changes what it shows has
+  its alt text re-read in the same pull request.
+
+  The home page's first view shows the app itself: who owes what, and since when
+  (`HERO_SCENE`, the Money screen), in a phone's frame, in the page's language, with a note of its
+  version and that its data are made up. On a phone it stands under the heading, the lede and the
+  buttons, with gaps a step tighter than on a wider screen; from 45rem it stands beside them. It
+  is the page's largest paint, so it alone loads eagerly, decoded at once, with a high fetch
+  priority (Astro's `priority`), and its `sizes` name the width the page gives it: 16rem on a
+  phone, 14rem from 45rem, 18rem from 64rem. Every other screen is lazy and below the first view
+  on a phone. Lighthouse holds a page's images to 64 KiB (`lighthouserc.cjs`): a phone loads the
+  home page's section screens with the hero's (they are lazy but near), and three of today's
+  screens fit where four do not, so "See the app" shows two, the dashboard and the app's own
+  receipt; a tenant's account is on the features page.
+
+  Until December 2026 every screen sat below the first view and outside the largest paint (#162),
+  and the hero drew an example receipt in HTML beside its words. The owner then asked for the
+  product in the home page's first screen: on a phone that screen was all text, and in Urdu the
+  drawn receipt only began at its bottom edge. The drawn receipt went rather than moving: its
+  number, its lines and its "paid" chip were not the ones the app prints, and the app's real
+  receipt is now in "See the app" and on the features page. The lede is shorter in both languages,
+  so that the screen reaches a small phone's first view; it still says what the app replaces, that
+  it shows who owes what and since when, in English or Urdu, and that it is free during early
+  access. `tests/e2e/screenshots.spec.ts` checks the rule that replaced #162's: on Lighthouse's
+  phone and on phones from 360 × 640 the first view shows the hero's screen down to its first
+  figures (112 px of it), and at 320 × 640 its band and app bar (48 px); from 360 × 780 it is the
+  largest paint; from 768 px it is wholly in the first view and the largest paint; it is a 9:16
+  screen in an even band at every width from 320 px, and stays a 9:16 screen inside the page at
+  200% text; it loads eagerly at the width its `sizes` names; the others stay lazy and below it.
+  Only on a 320 × 568 phone do the words and buttons fill the first view. The link-preview cards
+  in `public/og/` still draw the example receipt (`receipt` in `src/content/home/`).
+
+  The hero leaves room for what is to come, with no placeholder for it: its buttons wrap, so a
+  third (a demo login, once the owner decides on one) fits; the narrated tour, served from the site
+  and played only on a tap, belongs after "See the app", below the first view, so that the hero's
+  screen stays the page's one eager image and its largest paint, and its poster is weighed against
+  the image budget with the screens.
+
 - **Pricing:** `/pricing/` is copy in `src/content/pricing/`; billing is not switched on in the app.
 
 ## Search and AI tools

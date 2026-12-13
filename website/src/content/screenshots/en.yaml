@@ -9,6 +9,8 @@
 # src/lib/screenshots.ts. {version} is the app's version, filled in when the site is built.
 heading: "See the app"
 note: "Screens from version {version} of the app. The names, properties and amounts in them are made up."
+# Under the screen beside the home page's heading, which comes before the note above.
+heroNote: "A screen from version {version} of the app. The names, properties and amounts in it are made up."
 more:
   label: "More screens on the features page"
   href: "/features/"

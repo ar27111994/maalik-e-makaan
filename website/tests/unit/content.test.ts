@@ -286,6 +286,7 @@ describe("the words for the app's screenshots", () => {
   const valid = {
     heading: "See the app",
     note: "Screens from version {version} of the app. The data in them are made up.",
+    heroNote: "A screen from version {version} of the app. Its data are made up.",
     more: { label: "More screens", href: "/features/" },
     scenes: {
       dashboard: {
@@ -340,6 +341,9 @@ describe("the words for the app's screenshots", () => {
     expect(
       refusal({ ...valid, note: "Screens from the app. The data in them are made up." }),
     ).toMatch(/through \{version\}/);
+    expect(refusal({ ...valid, heroNote: "A screen from the app. Its data are made up." })).toMatch(
+      /hero's note says which version its screen is from, through \{version\}/,
+    );
   });
 
   test("a scene's key is a golden's scene name", () => {

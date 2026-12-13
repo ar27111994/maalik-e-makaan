@@ -255,9 +255,10 @@ human version; `.planning/PROJECT.md` (<!-- docs:decision-range from .planning/P
   pull request says so; `make store-screenshots` turns them into the files the stores take.
 - The website shows the Play set (`website/src/lib/screenshots.ts`), read when it is built. A new
   or renamed scene needs its caption and alt text in `website/src/content/screenshots/` and a
-  place in `HOME_SCENES` or `FEATURE_SCENES`, or the website job fails; a scene that changes
-  what it shows has its alt text re-read in the same pull request. Framing and captions drawn
-  into the pictures belong in `tool/design/export_store_screenshots.py`, never in the goldens.
+  place in `HERO_SCENE`, `HOME_SCENES` or `FEATURE_SCENES`, or the website job fails; a scene
+  that changes what it shows has its alt text re-read in the same pull request. Framing and
+  captions drawn into the pictures belong in `tool/design/export_store_screenshots.py`, never in
+  the goldens (the website's phone frame round the home page's first screen is CSS).
 
 ## Generated files
 

@@ -122,8 +122,11 @@ test("Urdu text is set in Noto Sans Arabic on the Urdu body line, the brand name
   expect(brand.family).toMatch(/^"?Noto Nastaliq Urdu"?/);
   expect(brand.weight).toBe(String(urduTypography.wordmark?.$value.fontWeight));
   expect(brand.text).toBe("مالکِ مکان");
+  // The home page draws no amount of its own (its figures are in the app's screens), so the
+  // amount is a calculator's first result, as the page is built for its default inputs.
+  await page.goto("/ur/tools/rent-increase-calculator/");
   const amount = await page
-    .locator(".receipt .amount")
+    .locator(".amount")
     .first()
     .evaluate((element) => ({
       family: getComputedStyle(element).fontFamily,
@@ -132,7 +135,7 @@ test("Urdu text is set in Noto Sans Arabic on the Urdu body line, the brand name
     }));
   expect(amount.family).toMatch(/^"?Atkinson Hyperlegible Next"?/);
   expect(amount.numeric).toBe("tabular-nums");
-  expect(amount.text).toBe("45,000\u00A0روپے");
+  expect(amount.text).toMatch(/^\d{1,3}(,\d{2,3})*\u00A0روپے$/);
 });
 
 /**
@@ -203,9 +206,7 @@ test.describe("Urdu words sit in the middle of their controls", () => {
     expect(Math.abs(offset)).toBeLessThanOrEqual(tolerance);
   });
 
-  test("buttons, the section links and the receipt's chip on the Urdu home page", async ({
-    page,
-  }) => {
+  test("buttons and the section links on the Urdu home page", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/ur/");
     await page.evaluate(async () => {
@@ -218,13 +219,25 @@ test.describe("Urdu words sit in the middle of their controls", () => {
       ...(await page.locator(".site-nav__link").all()).map(
         (link) => [link, { x: 0, y: 0 }] as [Locator, { x: number; y: number }],
       ),
-      [page.locator(".receipt .chip").first(), { x: 8, y: 1 }],
     ];
     expect(controls.length).toBeGreaterThan(5);
     for (const [control, inset] of controls) {
       const offset = await inkOffset(page, control, inset);
       expect(Math.abs(offset), (await control.textContent()) ?? "").toBeLessThanOrEqual(tolerance);
     }
+  });
+
+  // The home page's drawn receipt, whose "paid" chip this measured, gave way to the app's own
+  // screen; the features page marks each section with the same chip.
+  test("a status chip on the Urdu features page", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/ur/features/");
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    const chip = page.locator(".chip--paid").first();
+    const offset = await inkOffset(page, chip, { x: 8, y: 1 });
+    expect(Math.abs(offset), (await chip.textContent()) ?? "").toBeLessThanOrEqual(tolerance);
   });
 });
 
