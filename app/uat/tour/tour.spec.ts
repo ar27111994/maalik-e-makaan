@@ -144,6 +144,7 @@ test("the product tour", async ({ browser, baseURL }) => {
     imran,
     "Imran looks after the family’s properties. He uses the app in Urdu.",
     "عمران خاندان کی جائیدادوں کی دیکھ بھال کرتے ہیں۔ وہ ایپ اردو میں چلاتے ہیں۔",
+    { about: [imran.getByRole("heading", { name: "ڈیش بورڈ" })] },
   );
 
   const recordZafar = imran.getByRole("button", { name: "ادائیگی درج کریں" }).first();
@@ -152,6 +153,7 @@ test("the product tour", async ({ browser, baseURL }) => {
     imran,
     "The first screen shows who owes what.",
     "پہلی اسکرین پر ہی نظر آتا ہے کہ کس کے ذمے کتنا باقی ہے۔",
+    { about: [recordZafar] },
   );
   // The payment form dates the payment today when it opens: the day before
   // the tap, or the day after the receipt if midnight passes between them.
@@ -163,7 +165,9 @@ test("the product tour", async ({ browser, baseURL }) => {
     await expect(amount).toBeAttached();
     await expectNothingPersonal(imran, "the payment form");
   });
-  await say(imran, "Zafar Mobiles pays Rs 90,000 in cash.", "ظفر موبائلز نے 90,000 روپے نقد دیے۔");
+  await say(imran, "Zafar Mobiles pays Rs 90,000 in cash.", "ظفر موبائلز نے 90,000 روپے نقد دیے۔", {
+    about: [amount],
+  });
   await typeSlowly(imran, amount, "90000");
   await press(imran, imran.getByRole("button", { name: "ادائیگی درج کریں" }).last());
 
@@ -176,20 +180,32 @@ test("the product tour", async ({ browser, baseURL }) => {
   // The receipt shows a moment before its caption: the poster is taken there.
   const poster = { segment: "1-imran", at: Date.now() + 350 };
   await imran.waitForTimeout(700);
+  const receiptNumber = /RFP-\d{4}-\d+/;
   await say(
     imran,
     "A numbered receipt, at once. The oldest rent is paid first.",
     "فوراً نمبر والی رسید۔ سب سے پرانا کرایہ پہلے ادا ہوتا ہے۔",
+    { about: [imran.getByText(receiptNumber).or(imran.getByLabel(receiptNumber)).first()] },
   );
   await press(imran, button(imran, "رسید بھیجیں"));
   await imranFilm.offscreen(async () => {
     await expect(imran.getByRole("radio", { name: "اردو" })).toBeAttached();
     await expectNothingPersonal(imran, "the receipt's sharing");
   });
+  // The sharing sheet rises from the foot of the screen: above it is only the
+  // receipt, dimmed behind the sheet.
   await say(
     imran,
     "He can send it to Zafar as a PDF, in Urdu or English.",
     "وہ اسے پی ڈی ایف میں ظفر کو بھیج سکتے ہیں، اردو یا انگریزی میں۔",
+    {
+      about: [
+        imran.getByRole("radio", { name: "اردو" }),
+        imran.getByRole("radio", { name: "English" }),
+        button(imran, "پی ڈی ایف بھیجیں"),
+      ],
+      at: "top",
+    },
   );
   await press(imran, button(imran, "بند کریں"));
   await imran.waitForTimeout(600);
@@ -212,6 +228,7 @@ test("the product tour", async ({ browser, baseURL }) => {
     ahmed,
     "Ahmed owns the properties and lives abroad. He reads the same records in English.",
     "احمد جائیدادوں کے مالک ہیں اور ملک سے باہر رہتے ہیں۔ وہ یہی حساب انگریزی میں دیکھتے ہیں۔",
+    { about: [ahmed.getByRole("heading", { name: "Dashboard" })] },
   );
 
   await press(ahmed, control(ahmed, "Money"));
@@ -226,6 +243,7 @@ test("the product tour", async ({ browser, baseURL }) => {
     ahmed,
     "Imran’s payment is already here.",
     "عمران کی درج کی ہوئی ادائیگی یہاں پہنچ چکی ہے۔",
+    { about: [zafar] },
   );
 
   await press(ahmed, button(ahmed, "Cash in hand"));
@@ -238,16 +256,22 @@ test("the product tour", async ({ browser, baseURL }) => {
     ahmed,
     "Cash in hand shows who holds the cash.",
     "ہاتھ میں نقدی سے پتا چلتا ہے کہ نقد رقم کس کے پاس ہے۔",
+    { about: [handover] },
   );
   await press(ahmed, handover);
   await ahmedFilm.offscreen(async () => {
     await expect(button(ahmed, "Confirm I received it")).toBeAttached();
     await expectNothingPersonal(ahmed, "the handover");
   });
+  // The handover's sheet, too, rises from the foot of the screen.
   await say(
     ahmed,
     "Imran sent Rs 120,000 by Raast. Ahmed confirms it arrived.",
     "عمران نے راست سے 120,000 روپے بھیجے۔ احمد تصدیق کرتے ہیں کہ رقم مل گئی۔",
+    {
+      about: [button(ahmed, "Confirm I received it"), button(ahmed, "Void handover")],
+      at: "top",
+    },
   );
   await press(ahmed, button(ahmed, "Confirm I received it"));
   await ahmedFilm.offscreen(async () => {
@@ -279,6 +303,7 @@ test("the product tour", async ({ browser, baseURL }) => {
     ahmed,
     "At tax time, a statement for his tax adviser, property by property.",
     "ٹیکس کے وقت، ہر جائیداد کی اسٹیٹمنٹ ٹیکس مشیر کے لیے تیار۔",
+    { about: [ahmed.getByRole("heading", { name: "Tax-year statement" })] },
   );
 
   // The closing card goes up now: the music's cadence lands on it

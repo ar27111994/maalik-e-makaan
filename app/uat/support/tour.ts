@@ -7,7 +7,8 @@
 // (design/tokens/maalik.tokens.json), the brand lockup's
 // (website/src/lib/brand.ts) or the app theme's focus overlay, each read from
 // its one source: the captions are the narrator in the brand's cobalt, the
-// cards are the mark's tile, and the touch dot is the app's focus ring.
+// cards are the mark's tile, and the touch dot is drawn like the app's focus
+// ring round a filled control. A caption never covers what its scene is about.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -147,32 +148,94 @@ async function overlay(page: Page, html: string, duration: number): Promise<void
  * A caption is the narrator, in the brand's cobalt: `primary`, opaque, with
  * `onPrimary` text and a `hairline` of `surface` round it, so it stands
  * apart from cobalt in the app under it (a filled button, the navigation
- * bar's indicator).
+ * bar's indicator). It sits `s5` from the foot of the screen, or from its top.
  */
-const captionStyle = `
-  position: fixed; inset-inline: ${px("space", "s3")}px; bottom: ${px("space", "s5")}px;
+function captionStyle(at: "top" | "bottom"): string {
+  const edge = at === "top" ? "inset-block-start" : "inset-block-end";
+  return `
+  position: fixed; inset-inline: ${px("space", "s3")}px; ${edge}: ${px("space", "s5")}px;
   z-index: 2147483647; padding: ${px("space", "s3")}px ${px("space", "s4")}px;
   border-radius: ${px("radius", "md")}px;
   border: ${px("size", "hairline")}px solid ${colour("surface")};
   background: ${colour("primary")}; color: ${colour("onPrimary")};
   font-family: Tour, system-ui, sans-serif;
 `;
+}
+
+/** What a caption is about, and where it goes. */
+export interface Scene {
+  /**
+   * The controls and text the scene is about, which the caption must leave in
+   * view: say() fails if one is off screen or the caption would cover it. An
+   * empty list says the scene is about the whole screen.
+   */
+  about: Locator[];
+  /**
+   * The foot of the screen (the default), or its top: for a bottom sheet,
+   * whose top is only the page dimmed behind it.
+   */
+  at?: "top" | "bottom";
+}
+
+/** A caption's box on [page], in CSS pixels, laid out as the overlay will lay it out. */
+async function captionBox(page: Page, html: string): Promise<Box> {
+  // Laid out, unseen, in the page itself: the overlay's own layer is closed to
+  // the page. Both use the fonts loadCaptionFonts() added to the document.
+  return page.evaluate((markup) => {
+    const holder = document.createElement("div");
+    holder.style.visibility = "hidden";
+    holder.innerHTML = markup;
+    document.documentElement.append(holder);
+    const box = holder.firstElementChild!.getBoundingClientRect();
+    holder.remove();
+    return { x: box.x, y: box.y, width: box.width, height: box.height };
+  }, html);
+}
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Whether two boxes share any area. */
+function overlaps(one: Box, other: Box): boolean {
+  return (
+    one.x < other.x + other.width &&
+    other.x < one.x + one.width &&
+    one.y < other.y + other.height &&
+    other.y < one.y + one.height
+  );
+}
 
 /**
- * Shows a caption in English and Urdu at the foot of the screen and waits
- * while it is read: each line in its script's `title` role. The app's own
- * text stays above it.
+ * Shows a caption in English and Urdu and waits while it is read: each line
+ * in its script's `title` role. It fails, before it shows, if what [scene] is
+ * about is off screen or would be under the caption.
  */
-export async function say(page: Page, english: string, urdu: string): Promise<void> {
-  await overlay(
-    page,
-    `<div style="${captionStyle}">
+export async function say(page: Page, english: string, urdu: string, scene: Scene): Promise<void> {
+  const html = `<div style="${captionStyle(scene.at ?? "bottom")}">
        <div style="${typeStyle("latin", "title")}">${english}</div>
        <div dir="rtl" lang="ur" style="font-family: TourUrdu, sans-serif;
          ${typeStyle("urdu", "title")}; margin-top: ${px("space", "s1")}px">${urdu}</div>
-     </div>`,
-    readingTime(english, urdu),
-  );
+     </div>`;
+  const caption = await captionBox(page, html);
+  const viewport = page.viewportSize()!;
+  for (const subject of scene.about) {
+    const box = await subject.boundingBox();
+    if (!box || box.y < 0 || box.y + box.height > viewport.height) {
+      throw new Error(`"${english}" is about ${subject}, which is not on screen`);
+    }
+    if (overlaps(caption, box)) {
+      throw new Error(
+        `"${english}" would cover ${subject} (caption ${Math.round(caption.y)} to ` +
+          `${Math.round(caption.y + caption.height)} px, it ${Math.round(box.y)} to ` +
+          `${Math.round(box.y + box.height)} px): put it at the other edge`,
+      );
+    }
+  }
+  await overlay(page, html, readingTime(english, urdu));
 }
 
 /** What a full-screen card says: a title in Urdu and English, and smaller lines under it. */
@@ -213,8 +276,10 @@ function cardHtml(lines: CardLines): string {
   const urduTitle = lines.wordmark
     ? `font-family: TourWordmark, TourUrdu, serif; ${typeStyle("urdu", "wordmark", lockup.urduName)}`
     : `font-family: TourUrdu, sans-serif; ${typeStyle("urdu", "headline")}`;
+  // After the wordmark, the English name is regular weight, as on the link-preview card: the
+  // `body` role's weight at the lockup's size.
   const englishTitle = lines.wordmark
-    ? typeStyle("latin", "headline", lockup.secondaryName)
+    ? typeStyle("latin", "body", lockup.secondaryName)
     : typeStyle("latin", "headline");
   return `<div style="position: fixed; inset: 0; z-index: 2147483647; display: grid;
        place-content: center; gap: ${px("space", "s3")}px; padding: ${px("space", "s8")}px;
@@ -249,11 +314,12 @@ export async function showCard(
 
 /**
  * The dot that shows where a finger lands, as phone recordings show taps:
- * the size of the app's smallest touch target, drawn as the app draws focus
- * outside a filled control. Its fill is the theme's focus overlay
+ * the size of the app's smallest touch target, drawn like the focus the app
+ * draws outside a filled control. Its fill is the theme's focus overlay
  * (`focusColor`, `focus` at 0.12, in packages/mm_ui/lib/src/theme/mm_theme.dart),
- * then a `focusGap` of `surface` and a `focusRing` of `focus`, as
- * MmFocusRingBorder rings a filled button.
+ * then a `focusGap` ring painted in `surface` and a `focusRing` of `focus`.
+ * (MmFocusRingBorder leaves its gap clear, so the control's surroundings show
+ * through; the dot sits over the control, so it paints the gap.)
  */
 function touchDot(x: number, y: number): string {
   const size = px("size", "minTarget");
@@ -415,12 +481,19 @@ export class Recording {
     private readonly name: string,
   ) {}
 
-  /** Starts recording [page] into [dir]/[name]/ at [size] pixels. */
+  /**
+   * Starts recording [page] into [dir]/[name]/ at [size] pixels. Chrome's first
+   * frame or two can be the page without an overlay that was already up (the
+   * tour's title and the phones' cards, put up before this), about 85 ms of
+   * them, so the first [settle] ms are cut: the video starts on the screen as
+   * it is then.
+   */
   static async start(
     page: Page,
     dir: string,
     name: string,
     size: { width: number; height: number },
+    settle = 300,
   ): Promise<Recording> {
     const recording = new Recording(page, name);
     mkdirSync(join(dir, name), { recursive: true });
@@ -433,6 +506,9 @@ export class Recording {
         recording.frames.push({ file, at: timestamp });
       },
     });
+    await page.waitForTimeout(settle);
+    // From the clock's start, so no part of a frame painted before this is kept.
+    recording.cuts.push({ from: 0, to: Date.now() });
     return recording;
   }
 
