@@ -21,8 +21,10 @@ rate under the App Store's 12 Mb/s, and the length (the length the list
 asked for, within a frame or two, and within the video's bounds); the file
 for its suffix, its brand (an MP4 or QuickTime one), a size under the App
 Store's 500 MB, and its tracks: one video track, no track but video and
-audio, every track enabled, and none with a display matrix that turns or
-flips the picture, so the size checked is the size shown; and its top-level
+audio, every track enabled, none with a display matrix that turns or flips
+the picture, so the size checked is the size shown, and every frame of the
+video shown for exactly 1/30 s, from its timestamps (the stream's average
+and base rates can read 30/1 for frames unevenly spaced); and its top-level
 boxes for the index ('moov') before the data ('mdat'), so it starts playing
 while it downloads.
 
@@ -74,6 +76,7 @@ from __future__ import annotations
 
 import argparse
 import array
+import itertools
 import json
 import math
 import operator
@@ -83,6 +86,7 @@ import struct
 import subprocess
 import sys
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -457,11 +461,14 @@ def problems(
 class Track:
     """One track of a video file, as container() reads it: its kind (ffprobe's codec_type),
     whether it is enabled (its tkhd box's flag, which ffprobe reports as the default
-    disposition), and its display matrix (display_matrix(); None for none)."""
+    disposition), its display matrix (display_matrix(); None for none), and, for a video
+    track, every length of time one of its frames is shown for (frame_times(); empty for a
+    track of any other kind)."""
 
     kind: str
     enabled: bool
     matrix: tuple[int, ...] | None
+    shown: frozenset[Fraction]
 
 
 @dataclass(frozen=True)
@@ -488,18 +495,42 @@ def display_matrix(stream: dict) -> tuple[int, ...] | None:
     return None
 
 
+def frame_times(packets: list[dict], time_base: Fraction) -> frozenset[Fraction]:
+    """Every length of time, in seconds, that a frame of one track is shown for, from
+    ffprobe's [packets] of that track (their pts and duration, in [time_base]): from each
+    frame's presentation time to the next one's, in the order they are shown, and from the
+    last to the end of the track (the latest any frame ends)."""
+    starts = sorted(packet["pts"] for packet in packets)
+    end = max((packet["pts"] + packet["duration"] for packet in packets), default=0)
+    return frozenset(
+        (later - earlier) * time_base for earlier, later in itertools.pairwise([*starts, end])
+    )
+
+
 def container(video: Path) -> Container:
     """[video]'s Container, as ffprobe reads the file."""
-    command = ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(video)]
+    command = [
+        "ffprobe", "-v", "error", "-show_format", "-show_streams",
+        "-show_entries", "packet=stream_index,pts,duration", "-of", "json", str(video),
+    ]  # fmt: skip
     # ffprobe from PATH, on the file this script wrote.
     done = subprocess.run(command, check=True, capture_output=True, text=True)  # noqa: S603
     report = json.loads(done.stdout)
     found = report["format"]
+    packets = report.get("packets", [])
     tracks = tuple(
         Track(
             kind=stream["codec_type"],
             enabled=(stream.get("disposition") or {}).get("default") == 1,
             matrix=display_matrix(stream),
+            shown=(
+                frame_times(
+                    [packet for packet in packets if packet["stream_index"] == stream["index"]],
+                    Fraction(stream["time_base"]),
+                )
+                if stream["codec_type"] == "video"
+                else frozenset()
+            ),
         )
         for stream in report.get("streams", [])
     )
@@ -532,6 +563,13 @@ def container_problems(found: Container) -> list[str]:
                 f"track {number} ({track.kind}) has a display matrix"
                 f" ({' '.join(map(str, track.matrix))}), which turns or flips the picture as it"
                 " is shown"
+            )
+        if track.kind == "video" and track.shown != {Fraction(1, FPS)}:
+            lengths = ", ".join(map(str, sorted(track.shown)))
+            result.append(
+                f"track {number} (video) does not show every frame for 1/{FPS} s, a constant"
+                f" {FPS} frames a second: "
+                + (f"its frames are shown for {lengths} s" if lengths else "it has no frames")
             )
     return result
 

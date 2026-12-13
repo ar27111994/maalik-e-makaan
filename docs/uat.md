@@ -484,7 +484,9 @@ It needs what `make test-uat` needs, and <!-- docs:tour-ffmpeg-min from tool/uat
    High Profile at Level 4.0, the highest the App Store takes for an app preview, at 30 frames a
    second with the index first, so the video plays while it downloads. It then checks the file
    against the App Store's specification for an app preview: the codec, profile and level;
-   the size, progressive scan and square pixels; a constant 30 frames a second; a video bit rate
+   the size, progressive scan and square pixels; a constant 30 frames a second, in the stream's
+   average and base rates and in every frame's timestamps (each frame shown for exactly 1/30 s,
+   since frames unevenly spaced can still average 30 a second); a video bit rate
    of at most 12 Mb/s (Apple's target is 10 to 12, so this is only a ceiling); an `.mp4`, `.m4v`
    or `.mov` file with an MP4 or QuickTime brand, of at most 500 MB; its tracks: one video track,
    none but video and audio (a track of another kind, or a second video track, is one no check

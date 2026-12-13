@@ -6,6 +6,7 @@ import array
 import base64
 import contextlib
 import dataclasses
+import fractions
 import itertools
 import json
 import math
@@ -113,8 +114,9 @@ GOOD_AUDIO = {
     "duration": "74.854000",
     "disposition": {"default": 1, "dub": 0},
 }
-VIDEO_TRACK = tour_video.Track("video", enabled=True, matrix=None)
-AUDIO_TRACK = tour_video.Track("audio", enabled=True, matrix=None)
+FRAME = fractions.Fraction(1, 30)
+VIDEO_TRACK = tour_video.Track("video", enabled=True, matrix=None, shown=frozenset({FRAME}))
+AUDIO_TRACK = tour_video.Track("audio", enabled=True, matrix=None, shown=frozenset())
 GOOD_CONTAINER = tour_video.Container(".mp4", 2_600_000, "isom", (VIDEO_TRACK, AUDIO_TRACK))
 # The display matrix of a picture turned 90 degrees, as ffprobe prints it for a copy made with
 # ffmpeg's -display_rotation 90.
@@ -513,11 +515,11 @@ class ContainerTest(unittest.TestCase):
                 ["track 2 (audio) is not enabled (its default disposition is not 1)"],
             ),
             (
-                (VIDEO_TRACK, AUDIO_TRACK, tour_video.Track("subtitle", True, None)),
+                (VIDEO_TRACK, AUDIO_TRACK, tour_video.Track("subtitle", True, None, frozenset())),
                 ["track 3 is subtitle, not video or audio"],
             ),
             (
-                (VIDEO_TRACK, AUDIO_TRACK, tour_video.Track("data", False, None)),
+                (VIDEO_TRACK, AUDIO_TRACK, tour_video.Track("data", False, None, frozenset())),
                 [
                     "track 3 is data, not video or audio",
                     "track 3 (data) is not enabled (its default disposition is not 1)",
@@ -541,6 +543,51 @@ class ContainerTest(unittest.TestCase):
             with self.subTest(tracks=tracks):
                 found = dataclasses.replace(GOOD_CONTAINER, tracks=tracks)
                 self.assertEqual(tour_video.container_problems(found), problems)
+
+    def test_every_frame_of_the_video_is_shown_for_one_frame(self) -> None:
+        def video(*lengths: fractions.Fraction) -> tuple[tour_video.Track, ...]:
+            return (dataclasses.replace(VIDEO_TRACK, shown=frozenset(lengths)), AUDIO_TRACK)
+
+        late = "track 1 (video) does not show every frame for 1/30 s, a constant 30 frames a second"
+        for tracks, problems in (
+            (video(FRAME), []),
+            (
+                video(FRAME, fractions.Fraction(1, 15)),
+                [f"{late}: its frames are shown for 1/30, 1/15 s"],
+            ),
+            (
+                video(fractions.Fraction(0), fractions.Fraction(1, 15360), FRAME),
+                [f"{late}: its frames are shown for 0, 1/15360, 1/30 s"],
+            ),
+            (video(fractions.Fraction(1, 60)), [f"{late}: its frames are shown for 1/60 s"]),
+            (video(), [f"{late}: it has no frames"]),
+            # The sound's frames are not the picture's: only a video track's are checked.
+            (
+                (VIDEO_TRACK, dataclasses.replace(AUDIO_TRACK, shown=frozenset({FRAME / 7}))),
+                [],
+            ),
+        ):
+            with self.subTest(tracks=tracks):
+                found = dataclasses.replace(GOOD_CONTAINER, tracks=tracks)
+                self.assertEqual(tour_video.container_problems(found), problems)
+
+    def test_frame_times_run_from_each_start_to_the_next_and_the_last_to_the_end(self) -> None:
+        tick = fractions.Fraction(1, 15360)
+
+        def packets(*starts: int, duration: int = 512) -> list[dict]:
+            return [{"pts": start, "duration": duration} for start in starts]
+
+        times = tour_video.frame_times
+        # In decoding order, as B-frames come: the order shown is the timestamps'.
+        self.assertEqual(times(packets(0, 1536, 512, 1024), tick), {FRAME})
+        self.assertEqual(times(packets(0, 512, 1536), tick), {FRAME, 2 * FRAME})
+        self.assertEqual(times(packets(0, 513, 1024), tick), {FRAME, 513 * tick, 511 * tick})
+        self.assertEqual(times(packets(0, 512, 512), tick), {FRAME, 0})
+        # The last frame lasts to the end of the track: its own duration, or a later end.
+        self.assertEqual(times(packets(0, 512, duration=1024), tick), {FRAME, 2 * FRAME})
+        long = [*packets(0, 512), {"pts": 256, "duration": 1792}]
+        self.assertEqual(times(long, tick), {FRAME / 2, 3 * FRAME})
+        self.assertEqual(times([], tick), frozenset())
 
     def test_reads_the_display_matrix_from_ffprobes_side_data(self) -> None:
         printed = (
@@ -1884,6 +1931,8 @@ class AppStoreTest(unittest.TestCase):
             found,
             tour_video.Container(".mp4", video.stat().st_size, "isom", (VIDEO_TRACK, AUDIO_TRACK)),
         )
+        # Every frame shown for one frame's time, in the track's own time base.
+        self.assertEqual(found.tracks[0].shown, {fractions.Fraction(512, 15360)})
         self.assertEqual(
             tour_video.problems(
                 stream, seconds, SIZE, 16.0, tour_video.boxes(video.read_bytes()),
@@ -1923,6 +1972,37 @@ class AppStoreTest(unittest.TestCase):
                     f"track {number} ({kind}) is not enabled (its default disposition is not 1)"
                 )
                 self.assertEqual(found, [problem])
+
+    def test_frames_unevenly_spaced_are_refused_though_the_streams_rates_read_30(self) -> None:
+        silent = self.encode(16, "silent")
+        music = noise_music(16.0, self.root)
+        video = self.root / "preview.mp4"
+        subprocess.run(tour_video.mux_command(silent, music, video), check=True)  # noqa: S603
+        # A copy with frame 240 shown a sixtieth of a second late: its timestamp moved, in the
+        # track's time base of 1/15360 s (a frame is 512), and nothing else. As many frames
+        # over as long a time, so the stream's average and base rates still read 30/1.
+        uneven = self.root / "uneven.mp4"
+        command = [
+            "ffmpeg", "-v", "error", "-y", "-i", str(video), "-map", "0", "-c", "copy",
+            "-bsf:v", f"setts=pts=if(eq(PTS\\,{240 * 512})\\,PTS+256\\,PTS)",
+            "-movflags", "+faststart", str(uneven),
+        ]  # fmt: skip
+        subprocess.run(command, check=True)  # noqa: S603 - ffmpeg, a test fixture
+        stream, seconds = tour_video.probe(uneven)
+        rates = (stream["avg_frame_rate"], stream["r_frame_rate"], stream["nb_frames"])
+        self.assertEqual(rates, ("30/1", "30/1", "480"))
+        found = tour_video.problems(
+            stream, seconds, SIZE, 16.0, tour_video.boxes(uneven.read_bytes()),
+            bounds=(15.5, 29.5), sound=tour_video.listen(uneven, music, {}),
+            container=tour_video.container(uneven),
+        )  # fmt: skip
+        self.assertEqual(
+            found,
+            [
+                "track 1 (video) does not show every frame for 1/30 s, a constant 30 frames a"
+                " second: its frames are shown for 1/60, 1/30, 1/20 s"
+            ],
+        )
 
     def test_a_track_the_checks_do_not_read_or_a_turned_picture_is_refused(self) -> None:
         silent = self.encode(16, "silent")
