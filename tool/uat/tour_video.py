@@ -6,10 +6,13 @@
 app/uat/tour/tour.spec.ts records each phone as JPEG frames, every one
 stamped with when Chrome painted it, and lists them in tour.json with the
 stretches spent on checks (cuts). Chrome sends a frame only when the screen
-changes, so each frame is held until the next one: an ffconcat list gives
-every frame its time on screen, less any cut, and ffmpeg resamples that to a
-steady 30 frames a second in H.264 (High profile, yuv420p, the index first),
-which phones, browsers and the stores play.
+changes, so each frame is held until the next one: every frame's start, less
+any cut, is put on the nearest of the video's frames (shots()), an ffconcat
+list gives each its time on screen, and ffmpeg encodes that at a steady 30
+frames a second in H.264 (High profile, yuv420p, the index first), which
+phones, browsers and the stores play. Because every start is already on a
+frame, the encoder rounds nothing, and the frame a moment falls on is known
+here exactly (frame_at()).
 
 The video is then checked: ffprobe for the codec and its profile, the size,
 rate and length (the length the list asked for, within a frame or two), and
@@ -18,13 +21,16 @@ so it starts playing while it downloads.
 
 Then the music (tool/uat/tour_music.py) is made to fit it: the video's
 length, the change of phone (the second segment's start) and the closing
-card (the first frame painted after the tour's closing mark), in video
-seconds. It is muxed in as AAC-LC at 256 kb/s, 48 kHz stereo (what the App
+card (the first frame painted after the tour's closing mark), on the
+video's frames. It is muxed in as AAC-LC at 256 kb/s, 48 kHz stereo (what the App
 Store takes for an app preview's sound), with the video stream copied, and
 the result is checked again: one audio stream of that kind, as long as the
 video, at -18 LUFS (+- 0.5) with a true peak under -1.5 dBTP (ebur128), little
 above 6 kHz or below 60 Hz, left and right in balance, and the music's first
-onsets just after the change of phone and the closing card. It writes
+onsets just after the change of phone and the closing card. The picture is
+checked at those two marks too: it must change on the mark's frame and then
+hold still, so the music lands on the card going up, not on a repaint just
+before it. It writes
 maalik-e-makaan-tour.mp4 and a poster (the moment the tour marks: the Urdu
 receipt) beside the frames.
 """
@@ -51,6 +57,7 @@ import tour_music
 FPS = 30
 # The frame rate each frame is opened at, so its start falls on a millisecond.
 TIMESTAMPS_PER_SECOND = 1000
+MICROSECONDS = 1_000_000
 VIDEO = "maalik-e-makaan-tour.mp4"
 POSTER = "maalik-e-makaan-tour.jpg"
 # A tour is about a minute and a quarter; far outside this, a step has stalled
@@ -69,14 +76,35 @@ HIGHS_UNDER, LOWS_UNDER, BALANCE = 50.0, 15.0, 1.0
 # find it, and must match the master's waveform at least this well there.
 ONSET_WITHIN = 0.015
 ALIKE = 0.9
+# The picture at a mark, compared in small grey copies of the frames (THUMBNAIL pixels): the
+# mean difference from the frame before must be at least CHANGE (of 255), and the picture must
+# then hold within HOLD for HOLD_FRAMES frames, about a third of a second.
+THUMBNAIL = (32, 64)
+CHANGE, HOLD, HOLD_FRAMES = 8.0, 1.0, 10
 
 
 @dataclass(frozen=True)
 class Shot:
-    """One frame and how long it stays on screen, in seconds."""
+    """One frame and the video's frames it fills: from [first] up to, not including, [last]."""
 
     file: Path
-    seconds: float
+    first: int
+    last: int
+
+    @property
+    def seconds(self) -> float:
+        """How long it stays on screen."""
+        return (self.last - self.first) / FPS
+
+
+def frame_at(seconds: float) -> int:
+    """The video frame on which a moment [seconds] into the video starts showing: the nearest."""
+    return round(seconds * FPS)
+
+
+def microseconds(frame: int) -> int:
+    """When video frame [frame] starts, in whole microseconds (the ffconcat list's unit)."""
+    return (frame * MICROSECONDS + FPS // 2) // FPS
 
 
 def kept(start: float, end: float, cuts: list[tuple[float, float]]) -> float:
@@ -90,43 +118,56 @@ def kept(start: float, end: float, cuts: list[tuple[float, float]]) -> float:
 
 
 def shots(tour: dict, root: Path) -> list[Shot]:
-    """Every frame of every segment with its time on screen, in order.
+    """Every frame of every segment with the video frames it fills, in order.
 
     A frame stays until the next frame of its segment, or until the segment
-    stopped; the time inside cuts is taken out, and a frame left with none
-    is dropped.
+    stopped; the time inside cuts is taken out. Each start is put on the
+    nearest video frame (frame_at() of video_time()), as a steady frame rate
+    would show it, and a frame left with no video frame is dropped: one
+    painted inside a cut, after recording stopped, or replaced within half a
+    video frame.
     """
     result: list[Shot] = []
     for segment in tour["segments"]:
         frames = sorted(segment["frames"], key=lambda frame: frame["at"])
         if not frames:
             raise ValueError(f"segment {segment['name']} has no frames")
-        cuts = [(cut["from"], cut["to"]) for cut in segment.get("cuts", [])]
-        # A frame painted as recording stopped holds nothing.
-        ends = [min(frame["at"], segment["end"]) for frame in frames[1:]] + [segment["end"]]
-        for frame, end in zip(frames, ends, strict=True):
-            seconds = kept(frame["at"], end, cuts) / 1000
-            if seconds > 0:
-                result.append(Shot(root / frame["file"], seconds))
+        moments = [frame["at"] for frame in frames] + [segment["end"]]
+        starts = [frame_at(video_time(tour, segment["name"], at)) for at in moments]
+        for frame, first, last in zip(frames, starts, starts[1:], strict=False):
+            if last > first:
+                result.append(Shot(root / frame["file"], first, last))
     return result
 
 
 def concat_list(items: list[Shot]) -> str:
     """The ffconcat list for [items]: each file and its duration.
 
-    ffmpeg's concat demuxer takes the last entry's duration only when the
-    file is listed once more after it, so the last frame is repeated. Each
-    file is opened at 1000 frames a second: at the image reader's default
-    of 25, every frame would start on a 40 ms step, and over a tour's
-    thousand frames those steps add up to more than the length check allows.
+    Each duration runs from its first video frame's start to its last's, in
+    whole microseconds, so every file starts exactly on its frame (the
+    demuxer adds the durations up). ffmpeg's concat demuxer takes the last
+    entry's duration only when the file is listed once more after it, so the
+    last frame is repeated. Each file is opened at 1000 frames a second: at
+    the image reader's default of 25, every frame would start on a 40 ms
+    step, and over a tour's thousand frames those steps add up to more than
+    the length check allows.
     """
     if not items:
         raise ValueError("no frames to encode")
+    following = 0
+    for item in items:
+        if item.first != following or item.last <= item.first:
+            raise ValueError(
+                f"{item.file} fills frames {item.first} to {item.last}, not from {following}:"
+                " the shots must follow one another from frame 0"
+            )
+        following = item.last
     lines = ["ffconcat version 1.0"]
     for item in [*items, items[-1]]:
+        duration = microseconds(item.last) - microseconds(item.first)
         lines.append(f"file '{quote(item.file)}'")
         lines.append(f"option framerate {TIMESTAMPS_PER_SECOND}")
-        lines.append(f"duration {item.seconds:.6f}")
+        lines.append(f"duration {duration // MICROSECONDS}.{duration % MICROSECONDS:06d}")
     lines.pop()  # The repeated last frame has no duration of its own.
     return "\n".join(lines) + "\n"
 
@@ -200,10 +241,12 @@ def problems(
     wanted: float,
     order: list[str],
     sound: Sound | None = None,
+    pictures: dict[str, Picture] | None = None,
 ) -> list[str]:
     """What is wrong with the encoded video, from ffprobe's [stream] and length.
 
-    With [sound] (listen()'s measure of the muxed video), its audio too.
+    With [sound] (listen()'s measure of the muxed video), its audio too, and
+    with [pictures] (scenes()), the picture at the music's marks.
     """
     found = []
     if stream.get("codec_name") != "h264":
@@ -225,6 +268,36 @@ def problems(
         found.append(f"the index does not come before the data (boxes: {', '.join(order)})")
     if sound is not None:
         found += sound_problems(sound)
+    if pictures is not None:
+        found += picture_problems(pictures)
+    return found
+
+
+@dataclass(frozen=True)
+class Picture:
+    """What scenes() measures of the picture at a mark: the mark's frame, its mean difference
+    from the frame before, and the most it differs from the HOLD_FRAMES frames after it."""
+
+    frame: int
+    change: float
+    drift: float
+
+
+def picture_problems(pictures: dict[str, Picture]) -> list[str]:
+    """What is wrong with the picture at the music's marks, from scenes()' [pictures]."""
+    found = []
+    for mark, picture in pictures.items():
+        if not picture.change >= CHANGE:
+            found.append(
+                f"the picture does not change at {mark} (frame {picture.frame}):"
+                f" {picture.change:.1f} from the frame before, not {CHANGE:.0f}"
+            )
+        if not picture.drift <= HOLD:
+            found.append(
+                f"the picture moves on after {mark} (frame {picture.frame}): {picture.drift:.1f}"
+                f" within {HOLD_FRAMES} frames, over {HOLD:.0f}; the mark is not where the card"
+                " goes up"
+            )
     return found
 
 
@@ -283,7 +356,8 @@ def sound_problems(sound: Sound) -> list[str]:
 
 
 def music_marks(tour: dict) -> tuple[float, float]:
-    """M and C in video seconds: the second segment's start, and the closing card.
+    """M and C in video seconds, each on the video frame it shows from (frame_at(), as shots()
+    places it): the second segment's start, and the closing card.
 
     The closing card is the first frame of the closing mark's segment painted
     at or after the mark (tour.spec.ts sets it just before the card goes up).
@@ -295,6 +369,7 @@ def music_marks(tour: dict) -> tuple[float, float]:
         raise ValueError("the music needs a second segment: the change of phone")
     second = segments[1]
     change = video_time(tour, second["name"], min(frame["at"] for frame in second["frames"]))
+    change = frame_at(change) / FPS
     closing = tour.get("marks", {}).get("closing")
     if closing is None:
         raise ValueError("tour.json has no marks.closing (tour.spec.ts writes it)")
@@ -304,7 +379,7 @@ def music_marks(tour: dict) -> tuple[float, float]:
     painted = [frame["at"] for frame in named[0]["frames"] if frame["at"] >= closing["at"]]
     if not painted:
         raise ValueError(f"no frame of {closing['segment']} was painted after marks.closing")
-    return change, video_time(tour, closing["segment"], min(painted))
+    return change, frame_at(video_time(tour, closing["segment"], min(painted))) / FPS
 
 
 def mux_command(video: Path, music: Path, out: Path) -> list[str]:
@@ -420,6 +495,52 @@ def listen(video: Path, music: Path, onsets: dict[str, tuple[float, float]]) -> 
     )
 
 
+def thumbnails(video: Path, frames: list[int]) -> dict[int, bytes]:
+    """[video]'s frames numbered [frames], each as a THUMBNAIL-sized grey image (one byte a
+    pixel), from one pass of the decoder."""
+    width, height = THUMBNAIL
+    wanted = sorted(set(frames))
+    pick = "+".join(f"eq(n\\,{frame})" for frame in wanted)
+    command = [
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", str(video), "-an",
+        "-vf", f"select='{pick}',scale={width}:{height}:flags=area,format=gray",
+        "-fps_mode", "passthrough", "-f", "rawvideo", "-",
+    ]  # fmt: skip
+    data = subprocess.run(command, check=True, capture_output=True).stdout  # noqa: S603
+    size = width * height
+    if len(data) != size * len(wanted):
+        raise ValueError(
+            f"the video has {len(data) // size} of the frames {wanted[0]} to {wanted[-1]}:"
+            " a mark is too near its start or end"
+        )
+    return {frame: data[index * size : (index + 1) * size] for index, frame in enumerate(wanted)}
+
+
+def difference(one: bytes, other: bytes) -> float:
+    """The mean absolute difference of two grey images of one size (0 to 255)."""
+    return sum(abs(a - b) for a, b in zip(one, other, strict=True)) / len(one)
+
+
+def scenes(video: Path, marks: dict[str, int]) -> dict[str, Picture]:
+    """The picture at each of [marks] (a name and its video frame): how much it changes from
+    the frame before, and how still it then holds."""
+    around = {
+        name: list(range(frame - 1, frame + HOLD_FRAMES + 1)) for name, frame in marks.items()
+    }
+    if any(frames[0] < 0 for frames in around.values()):
+        raise ValueError("a mark is on the video's first frame: there is no frame before it")
+    images = thumbnails(video, [frame for frames in around.values() for frame in frames])
+    result = {}
+    for name, frame in marks.items():
+        later = range(frame + 1, frame + HOLD_FRAMES + 1)
+        result[name] = Picture(
+            frame=frame,
+            change=difference(images[frame - 1], images[frame]),
+            drift=max(difference(images[frame], images[after]) for after in later),
+        )
+    return result
+
+
 def probe(video: Path) -> tuple[dict, float]:
     """The video stream ffprobe reports for [video], and its length in seconds."""
     command = [
@@ -443,6 +564,11 @@ def main(argv: list[str] | None = None) -> int:
         if shutil.which(tool) is None:
             print(f"error: {tool} is not installed (apt-get install ffmpeg)", file=sys.stderr)
             return 2
+    try:  # Before the encode: the music needs a recent enough ffmpeg.
+        tour_music.ffmpeg_version(tour_music.run_version())
+    except RuntimeError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
     tour = json.loads((args.tour / "tour.json").read_text(encoding="utf-8"))
     items = shots(tour, args.tour.resolve())
     wanted = length(items)
@@ -457,11 +583,14 @@ def main(argv: list[str] | None = None) -> int:
         return report(found)
 
     try:
-        sound = add_music(tour, video, int(stream["nb_frames"]), args.tour)
-    except ValueError as error:  # the marks: missing, or no form fits them
+        sound, pictures = add_music(tour, video, int(stream["nb_frames"]), args.tour)
+    # ValueError: the marks are missing, or no form fits them; RuntimeError: loudnorm could
+    # not stay linear.
+    except (ValueError, RuntimeError) as error:
         return report([str(error)])
     stream, seconds = probe(video)
-    found = problems(stream, seconds, tour["size"], wanted, boxes(video.read_bytes()), sound)
+    order = boxes(video.read_bytes())
+    found = problems(stream, seconds, tour["size"], wanted, order, sound, pictures)
     if found:
         return report(found)
     poster = tour["poster"]
@@ -476,25 +605,24 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def add_music(tour: dict, video: Path, frames: int, directory: Path) -> Sound:
-    """Makes the music for [video] ([frames] long), muxes it in, and listens to the result.
+def add_music(
+    tour: dict, video: Path, frames: int, directory: Path
+) -> tuple[Sound, dict[str, Picture]]:
+    """Makes the music for [video] ([frames] long), muxes it in, and checks the result.
 
     The music is made (in [directory]) to fit the frames the video has, the
-    change of phone and the closing card; the video stream is copied.
+    change of phone and the closing card; the video stream is copied. Returns
+    what listen() hears and what scenes() sees at the two marks.
     """
     change, closing = music_marks(tour)
     music, piece = tour_music.make(frames / FPS, change, closing, directory)
     muxed = directory / f"muxed-{VIDEO}"
     subprocess.run(mux_command(video, music, muxed), check=True)  # noqa: S603 - our files
     muxed.replace(video)
-    onsets = {
-        name: (mark, tour_music.first_onset(piece, mark))
-        for name, mark in (
-            ("the change of phone", piece.change),
-            ("the closing card", piece.closing),
-        )
-    }
-    return listen(video, music, onsets)
+    marks = (("the change of phone", piece.change), ("the closing card", piece.closing))
+    onsets = {name: (mark, tour_music.first_onset(piece, mark)) for name, mark in marks}
+    pictures = scenes(video, {name: frame_at(mark) for name, mark in marks})
+    return listen(video, music, onsets), pictures
 
 
 def report(found: list[str]) -> int:

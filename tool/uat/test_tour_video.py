@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import array
+import itertools
 import json
 import math
 import os
@@ -107,6 +108,10 @@ GOOD_SOUND = tour_video.Sound(
     balance=-0.2,
     onsets={"the change of phone": 0.004, "the closing card": 0.004},
 )
+GOOD_PICTURES = {
+    "the change of phone": tour_video.Picture(frame=1025, change=178.9, drift=0.0),
+    "the closing card": tour_video.Picture(frame=2129, change=171.8, drift=0.0),
+}
 
 
 class KeptTest(unittest.TestCase):
@@ -126,12 +131,69 @@ class KeptTest(unittest.TestCase):
         self.assertEqual(tour_video.kept(1000, 3000, [(0, 5000)]), 0)
 
 
+class FrameTest(unittest.TestCase):
+    def test_a_moment_starts_showing_on_the_nearest_frame(self) -> None:
+        self.assertEqual(tour_video.frame_at(0.0), 0)
+        self.assertEqual(tour_video.frame_at(70.966), 2129)
+        self.assertEqual(tour_video.frame_at(70.95 - 1e-9), 2128)
+        self.assertEqual(tour_video.frame_at(70.9834), 2130)
+
+    def test_a_frame_starts_on_a_whole_microsecond(self) -> None:
+        self.assertEqual(tour_video.microseconds(0), 0)
+        self.assertEqual(tour_video.microseconds(1), 33_333)
+        self.assertEqual(tour_video.microseconds(2), 66_667)
+        self.assertEqual(tour_video.microseconds(30), 1_000_000)
+        self.assertEqual(tour_video.microseconds(2129), 70_966_667)
+
+
 class ShotsTest(unittest.TestCase):
     def test_each_frame_holds_until_the_next_and_the_last_until_the_end(self) -> None:
         tour = {"segments": [segment("a", [1000, 1500, 4000], 6000)]}
         shots = tour_video.shots(tour, Path("/t"))
         self.assertEqual([shot.seconds for shot in shots], [0.5, 2.5, 2.0])
+        self.assertEqual(
+            [(shot.first, shot.last) for shot in shots], [(0, 15), (15, 90), (90, 150)]
+        )
         self.assertEqual(shots[0].file, Path("/t/a/000000.jpg"))
+
+    def test_every_start_is_put_on_the_nearest_video_frame(self) -> None:
+        # 10 ms, 60 ms and 1001 ms in: frames 0.3, 1.8 and 30.03 of a steady 30 a second.
+        tour = {"segments": [segment("a", [0, 10, 60, 1001], 2000)]}
+        shots = tour_video.shots(tour, Path("/t"))
+        # The second frame starts on frame 0 with the first, so the first is never shown.
+        self.assertEqual(
+            [(shot.file.name, shot.first, shot.last) for shot in shots],
+            [("000001.jpg", 0, 2), ("000002.jpg", 2, 30), ("000003.jpg", 30, 60)],
+        )
+
+    def test_the_shots_follow_one_another_across_segments(self) -> None:
+        tour = {
+            "segments": [
+                segment("a", [0, 333.3], 1016.6, [(500, 600)]),
+                segment("b", [5000, 5420], 6000),
+            ]
+        }
+        shots = tour_video.shots(tour, Path("/t"))
+        self.assertEqual(shots[0].first, 0)
+        for one, other in itertools.pairwise(shots):
+            self.assertEqual(one.last, other.first)
+        # a keeps 916.6 ms, frame 27.498, so b starts on frame 27 and its second frame, 420 ms
+        # later, on frame 39.6: 40.
+        self.assertEqual(
+            [(shot.first, shot.last) for shot in shots], [(0, 10), (10, 27), (27, 40), (40, 57)]
+        )
+
+    def test_a_cut_from_the_clocks_start_opens_on_the_screen_as_it_is_then(self) -> None:
+        # Recording.start() cuts from 0 to 300 ms after the screencast starts: the first frame
+        # (the page before its card) is replaced by the card at 85 ms, inside the cut, so the
+        # video opens on the card, and the card's time on screen counts from the cut's end.
+        tour = {"segments": [segment("a", [1000, 1085, 2300], 3300, [(0, 1300)])]}
+        shots = tour_video.shots(tour, Path("/t"))
+        self.assertEqual(
+            [(shot.file.name, shot.first, shot.last) for shot in shots],
+            [("000001.jpg", 0, 30), ("000002.jpg", 30, 60)],
+        )
+        self.assertEqual(tour_video.video_time(tour, "a", 1300), 0.0)
 
     def test_frames_are_put_in_time_order(self) -> None:
         tour = {"segments": [segment("a", [2000, 1000], 3000)]}
@@ -165,7 +227,7 @@ class ShotsTest(unittest.TestCase):
 class ConcatListTest(unittest.TestCase):
     def test_lists_every_frame_with_its_duration_and_repeats_the_last(self) -> None:
         listing = tour_video.concat_list(
-            [tour_video.Shot(Path("/t/a.jpg"), 0.5), tour_video.Shot(Path("/t/b.jpg"), 2.25)]
+            [tour_video.Shot(Path("/t/a.jpg"), 0, 15), tour_video.Shot(Path("/t/b.jpg"), 15, 83)]
         )
         self.assertEqual(
             listing.splitlines(),
@@ -176,19 +238,42 @@ class ConcatListTest(unittest.TestCase):
                 "duration 0.500000",
                 "file '/t/b.jpg'",
                 "option framerate 1000",
-                "duration 2.250000",
+                "duration 2.266667",
                 "file '/t/b.jpg'",
                 "option framerate 1000",
             ],
         )
 
+    def test_the_durations_add_up_to_each_frames_start(self) -> None:
+        # One video frame each: 33,333 and 33,334 us by turns, never drifting.
+        items = [tour_video.Shot(Path(f"/t/{n}.jpg"), n, n + 1) for n in range(3000)]
+        durations = [
+            round(float(line.split()[1]) * 1_000_000)
+            for line in tour_video.concat_list(items).splitlines()
+            if line.startswith("duration")
+        ]
+        self.assertEqual(set(durations), {33_333, 33_334})
+        self.assertEqual(sum(durations), 100_000_000)
+        self.assertEqual(sum(durations[:2129]), tour_video.microseconds(2129))
+
     def test_quotes_in_a_path_are_escaped(self) -> None:
-        listing = tour_video.concat_list([tour_video.Shot(Path("/t/it's.jpg"), 1.0)])
+        listing = tour_video.concat_list([tour_video.Shot(Path("/t/it's.jpg"), 0, 30)])
         self.assertIn("file '/t/it'\\''s.jpg'", listing)
 
     def test_nothing_to_encode_is_an_error(self) -> None:
         with self.assertRaisesRegex(ValueError, "no frames"):
             tour_video.concat_list([])
+
+    def test_shots_with_a_gap_an_overlap_or_no_frames_are_an_error(self) -> None:
+        for shots, message in (
+            ([(1, 30)], "fills frames 1 to 30, not from 0"),
+            ([(0, 30), (31, 60)], "fills frames 31 to 60, not from 30"),
+            ([(0, 30), (29, 60)], "fills frames 29 to 60, not from 30"),
+            ([(0, 30), (30, 30)], "fills frames 30 to 30, not from 30"),
+        ):
+            items = [tour_video.Shot(Path("/t/a.jpg"), first, last) for first, last in shots]
+            with self.subTest(shots=shots), self.assertRaisesRegex(ValueError, message):
+                tour_video.concat_list(items)
 
 
 TWO_SEGMENTS = {
@@ -363,6 +448,107 @@ class SoundProblemsTest(unittest.TestCase):
             tour_video.Sound(**{**GOOD_SOUND.__dict__, "true_peak": 0.0}),
         )  # fmt: skip
         self.assertEqual(found, ["codec vp8, not h264", "true peak 0.0 dBTP, over -1.5"])
+
+
+class PictureProblemsTest(unittest.TestCase):
+    def test_a_card_going_up_on_the_mark_has_none(self) -> None:
+        self.assertEqual(tour_video.picture_problems(GOOD_PICTURES), [])
+        self.assertEqual(
+            tour_video.problems(
+                GOOD_STREAM, 70.0, SIZE, 70.0, FASTSTART, GOOD_SOUND, GOOD_PICTURES
+            ),
+            [],
+        )
+
+    def test_names_each_fault(self) -> None:
+        still = (
+            "the picture does not change at the closing card (frame 2129): {:.1f} from the frame"
+            " before, not 8"
+        )
+        moving = (
+            "the picture moves on after the closing card (frame 2129): {:.1f} within 10 frames,"
+            " over 1; the mark is not where the card goes up"
+        )
+        for picture, problems in (
+            (tour_video.Picture(2129, 7.9, 0.0), [still.format(7.9)]),
+            (tour_video.Picture(2129, 21.2, 178.9), [moving.format(178.9)]),
+            (tour_video.Picture(2129, 0.0, 1.1), [still.format(0.0), moving.format(1.1)]),
+            (tour_video.Picture(2129, math.nan, math.nan), [still.format(math.nan),
+                                                          moving.format(math.nan)]),
+        ):  # fmt: skip
+            with self.subTest(picture=picture):
+                found = tour_video.picture_problems({"the closing card": picture})
+                self.assertEqual(found, problems)
+
+    def test_the_edges_pass(self) -> None:
+        edge = {"the closing card": tour_video.Picture(2129, 8.0, 1.0)}
+        self.assertEqual(tour_video.picture_problems(edge), [])
+
+    def test_the_video_checks_still_run_with_pictures(self) -> None:
+        found = tour_video.problems(
+            {**GOOD_STREAM, "codec_name": "vp8"}, 70.0, SIZE, 70.0, FASTSTART, GOOD_SOUND,
+            {"M": tour_video.Picture(1025, 0.0, 0.0)},
+        )  # fmt: skip
+        self.assertEqual(len(found), 2)
+        self.assertEqual(found[0], "codec vp8, not h264")
+        self.assertTrue(found[1].startswith("the picture does not change at M (frame 1025)"))
+
+    def test_difference(self) -> None:
+        self.assertEqual(tour_video.difference(bytes([0, 10, 20]), bytes([0, 10, 20])), 0)
+        self.assertEqual(tour_video.difference(bytes([0, 10, 20]), bytes([3, 7, 20])), 2)
+        with self.assertRaises(ValueError):
+            tour_video.difference(bytes([0]), bytes([0, 1]))
+
+
+class ScenesTest(unittest.TestCase):
+    """scenes() on a real encode: a page, a repaint and a card, as the tour's marks can see."""
+
+    def setUp(self) -> None:
+        need_ffmpeg(self)
+
+    def encode(self, root: Path, frames: list[tuple[str, int, int]]) -> Path:
+        """A 64 by 128 video of one-colour [frames]: (colour, first frame, last frame)."""
+        items = []
+        for colour, first, last in frames:
+            path = root / f"{colour}.jpg"
+            if not path.exists():
+                still(path, colour)
+            items.append(tour_video.Shot(path, first, last))
+        listing = root / "list"
+        listing.write_text(tour_video.concat_list(items), encoding="utf-8")
+        video = root / "v.mp4"
+        subprocess.run(tour_video.encode_command(listing, video), check=True)  # noqa: S603
+        return video
+
+    def test_a_card_on_its_mark_and_one_after_a_repaint(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            # The page to 30, a card from 30; the page to 60, a repaint (grey) 60 to 62, the card.
+            video = self.encode(
+                root,
+                [("white", 0, 30), ("blue", 30, 45), ("white", 45, 60), ("gray", 60, 62),
+                 ("navy", 62, 90)],
+            )  # fmt: skip
+            pictures = tour_video.scenes(video, {"card": 30, "repaint": 60, "before": 29})
+            self.assertEqual(pictures["card"].frame, 30)
+            self.assertGreater(pictures["card"].change, tour_video.CHANGE)
+            self.assertLessEqual(pictures["card"].drift, tour_video.HOLD)
+            self.assertGreater(pictures["repaint"].change, tour_video.CHANGE)
+            self.assertGreater(pictures["repaint"].drift, tour_video.HOLD)
+            self.assertLess(pictures["before"].change, tour_video.CHANGE)
+            found = tour_video.picture_problems(pictures)
+            self.assertEqual(len(found), 3, found)
+            self.assertIn("moves on after repaint (frame 60)", found[0])
+            self.assertIn("does not change at before (frame 29)", found[1])
+            self.assertIn("moves on after before (frame 29)", found[2])
+
+    def test_a_mark_with_no_frame_before_or_too_few_after(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            video = self.encode(Path(temp), [("white", 0, 20), ("blue", 20, 30)])
+            with self.assertRaisesRegex(ValueError, "on the video's first frame"):
+                tour_video.scenes(video, {"start": 0})
+            with self.assertRaisesRegex(ValueError, "too near its start or end"):
+                tour_video.scenes(video, {"end": 20})
 
 
 def marked(at: float | None = 61_000, segment_name: str = "b") -> dict:
@@ -574,6 +760,75 @@ class MainTest(unittest.TestCase):
             "ffmpeg is not installed", "".join(c.args[0] for c in stderr.write.call_args_list)
         )
 
+    def test_an_old_ffmpeg_stops_it_before_the_encode(self) -> None:
+        with (
+            mock.patch.object(tour_video.shutil, "which", return_value="/usr/bin/ffmpeg"),
+            mock.patch.object(
+                tour_music, "run_version", return_value="ffmpeg version 4.4.2-0ubuntu0.22.04.1"
+            ),
+            mock.patch.object(tour_video, "encode_command") as encode,
+            mock.patch("sys.stderr") as stderr,
+        ):
+            self.assertEqual(tour_video.main(["anywhere"]), 2)
+        encode.assert_not_called()
+        written = "".join(c.args[0] for c in stderr.write.call_args_list)
+        self.assertIn("error: ffmpeg 4.4 is too old; it needs 6.1 or later", written)
+
+    def test_music_that_cannot_be_mastered_is_reported(self) -> None:
+        self.need_ffmpeg()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "tour.json").write_text(json.dumps(self.two_phones(root)), encoding="utf-8")
+            failure = RuntimeError("loudnorm went dynamic, not linear: lower the pre-master's peak")
+            with (
+                mock.patch.object(tour_music, "make", side_effect=failure),
+                mock.patch("sys.stderr") as stderr,
+            ):
+                self.assertEqual(tour_video.main([str(root)]), 1)
+            written = "".join(c.args[0] for c in stderr.write.call_args_list)
+            self.assertIn("✗ loudnorm went dynamic, not linear", written)
+            self.assertFalse((root / tour_video.POSTER).exists())
+
+    def test_a_card_on_a_half_frame_is_where_the_music_lands(self) -> None:
+        """The encoder puts the closing card on the frame music_marks() names, for moments on and
+        about the halves between frames that ffmpeg's rounding and Python's once split."""
+        self.need_ffmpeg()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name, colour in (("page", "white"), ("card", "blue")):
+                still(root / f"{name}.jpg", colour)
+            for closing in (70.9496, 70.95, 70.9504, 70.9584, 70.9834, 71.0166):
+                with self.subTest(closing=closing):
+                    at = 100_000 + (closing - 30) * 1000
+                    tour = {
+                        "marks": {"closing": {"segment": "b", "at": at - 1}},
+                        "segments": [
+                            segment("a", [0], 30_000),
+                            segment("b", [100_000, at], 145_000),
+                        ],
+                    }
+                    for item in tour["segments"]:
+                        for index, frame in enumerate(item["frames"]):
+                            frame["file"] = (
+                                "card.jpg" if item["name"] == "b" and index else "page.jpg"
+                            )
+                    _, music_c = tour_video.music_marks(tour)
+                    listing = root / "frames.ffconcat"
+                    listing.write_text(
+                        tour_video.concat_list(tour_video.shots(tour, root)), encoding="utf-8"
+                    )
+                    video = root / "v.mp4"
+                    subprocess.run(  # noqa: S603 - ffmpeg, on the test's own list
+                        tour_video.encode_command(listing, video), check=True
+                    )
+                    runs = held(video)
+                    first_card = sum(runs[:-1])  # white, then the card to the end
+                    self.assertEqual(len(runs), 2)
+                    self.assertEqual(first_card, round(music_c * tour_video.FPS))
+                    self.assertEqual(first_card, round(tour_music.snap(music_c) * 30))
+                    pictures = tour_video.scenes(video, {"C": first_card})
+                    self.assertEqual(tour_video.picture_problems(pictures), [])
+
     def test_encodes_checks_and_takes_the_poster(self) -> None:
         self.need_ffmpeg()
         with tempfile.TemporaryDirectory() as temp:
@@ -599,6 +854,10 @@ class MainTest(unittest.TestCase):
             )
             self.assertEqual(sound.streams[0]["codec_name"], "aac")
             self.assertAlmostEqual(sound.onsets["C"], 0.004, delta=1 / 48_000)
+            # The picture changes on both marks' frames (green to blue, blue to white) and holds.
+            pictures = tour_video.scenes(root / tour_video.VIDEO, {"M": 840, "C": 1770})
+            self.assertEqual(tour_video.picture_problems(pictures), [])
+            self.assertGreater(pictures["C"].change, 100)
             written = "".join(call.args[0] for call in stdout.write.call_args_list)
             self.assertIn("LUFS", written)
             self.assertIn("cadence 4 ms after the closing card", written)
@@ -607,10 +866,10 @@ class MainTest(unittest.TestCase):
     @staticmethod
     def two_phones(root: Path) -> dict:
         """Two segments' frames in [root] and their tour.json, with its marks."""
-        for name, colours in (("a", ("red", "green")), ("b", ("blue", "blue", "blue"))):
+        for name, colours in (("a", ("red", "green")), ("b", ("blue", "blue", "white"))):
             for index, colour in enumerate(colours):
                 still(root / name / f"{index:06d}.jpg", colour)
-        # a: 30 s less a 2 s cut; b: 35 s, its closing card at 31 s. The
+        # a: 30 s less a 2 s cut; b: 35 s, its closing card (white) at 31 s. The
         # poster's moment, 21 s in (11 s of a's first frame and 10 s of its
         # second), is green.
         return {
@@ -675,7 +934,9 @@ class MainTest(unittest.TestCase):
             (root / "tour.json").write_text(json.dumps(tour), encoding="utf-8")
             # The frames' timing only: no music (one segment has no change of phone).
             with (
-                mock.patch.object(tour_video, "add_music", return_value=GOOD_SOUND),
+                mock.patch.object(
+                    tour_video, "add_music", return_value=(GOOD_SOUND, GOOD_PICTURES)
+                ),
                 mock.patch("sys.stdout"),
             ):
                 self.assertEqual(tour_video.main([str(root)]), 0)
