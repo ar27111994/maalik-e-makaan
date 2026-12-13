@@ -35,23 +35,28 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 - **The website shows the app's own screens, from the next release.** The home page (three: who
   owes what, in a phone's frame in the first view, then the dashboard and the receipt) and the
   features page (one inside each of five cards) show the Google Play goldens above, read when the
-  site is built: Astro's image service turns each into AVIF and WebP at 360, 540 and 720 pixels.
-  Since 13 December 2026, at the owner's request, the home page's first view shows the app: its
-  hero's screen comes up into a phone's first view down to its first figures from 360 × 640,
-  alone loads at once and is the largest paint from 360 × 780 and on every larger screen; every
-  other screen is lazy and below the first view on a phone, the lede is shorter in both languages,
-  and the example receipt the hero drew in HTML is gone (`website/README.md`, Screenshots, says
-  why and what the e2e suite checks). The Deploy workflow builds a release's tag, so every deploy
-  shows that release's screens with nothing copied. The
-  words (`website/src/content/screenshots/`) carry no figures, names or dates, and the build fails
-  on a golden that has no words in either language or no place in
-  `website/src/lib/screenshots.ts`. The live site, built from v1.5.0, predates the goldens, so it
-  shows none until the next release. The Urdu goldens now show the two things they used to hide:
-  the receipt's Share button, pinned in a bar under it, and the tax-year statement's figures,
-  above its single Share PDF button, with Share CSV after them (D-27). They still show less than
-  the English: the receipt's thank-you line is under the bar, and the statement stops after the
-  tax withheld. At 320 dp in Urdu the tax-year figures are still below the first screen. The next
-  release's store copies need the hand upload (`docs/operations.md`, Releasing step 6).
+  site is built: Astro's image service turns each into AVIF and WebP at 360 and 540 pixels, and
+  the home page's first screen at 720 too. Since 13 December 2026, at the owner's request, the
+  home page's first view shows the app (D-28): its hero's screen comes up into a phone's first
+  view down to its first figures from 360 × 640 (141 px of it in Urdu, 212 in English), alone
+  loads at once and is the largest paint from 360 × 780 and on every larger screen, where its note
+  (version, made-up data) is in the first view too. Every other screen is lazy, below the first
+  view on a phone and at most 540 px wide, so a 3x phone's first load stays within the 64 KiB
+  image budget; the lede is two sentences, what it no longer says opens "What the app does", and
+  the example receipt the hero drew in HTML is gone (`website/README.md`, Screenshots, says why
+  and what the e2e suite checks). The features page keeps the rule of #162: no screen in a
+  phone's first view. The Deploy workflow builds a release's tag, so every deploy shows that
+  release's screens with nothing copied. The words (`website/src/content/screenshots/`) carry no
+  figures, names or dates, and the build fails on a golden that has no words in either language
+  or no place in `website/src/lib/screenshots.ts`. The live site, built from v1.5.0, predates the
+  goldens, so it shows none until the next release. The Urdu goldens now show the two things they
+  used to hide: the receipt's Share button, pinned in a bar under it, and the tax-year
+  statement's figures, above its single Share PDF button, with Share CSV after them (D-27). They
+  still show less than the English: the receipt's thank-you line is under the bar, and the
+  statement stops after the tax withheld. At 320 dp in Urdu the tax-year figures are still below
+  the first screen. The next release's store copies need the hand upload (`docs/operations.md`,
+  Releasing step 6). Still open: the link-preview cards (`website/public/og/`) draw an example
+  receipt whose number, payer and amount are not the app's (Follow-ups, Open).
 
 - **Relative links and anchors between the docs are now checked; nothing checked them before.**
   Pull requests #134, #146 and #148 each renamed this file's dated heading and left the two links
@@ -885,7 +890,7 @@ and goes to https://app.mmakaan.app`, with the App Links file still answered the
 
 ## Active Decisions
 
-- PROJECT.md D-01…D-27 record the decisions, and P-01 and P-02 the open proposals. The ones that
+- PROJECT.md D-01…D-28 record the decisions, and P-01 and P-02 the open proposals. The ones that
   carry most weight:
   - D-04: RLS plus composite foreign keys;
   - D-05: exact money;
@@ -925,7 +930,12 @@ and goes to https://app.mmakaan.app`, with the App Links file still answered the
     pins its first step, alone, in `MmActionBar`: the receipt's "Share receipt" (a voided one's
     "Open the ledger") and the tax-year statement's "Share PDF", with "Share CSV" after the
     figures, off the first screen for everyone; the year's field and the not-tax-advice note are
-    shorter in both languages; the tenancy's statement keeps its app-bar icon.
+    shorter in both languages; the tenancy's statement keeps its app-bar icon;
+  - D-28 (asked for by the owner, 2026-12-13, "show the product in the home page's first
+    screen"): the home page's hero shows the app's Money screen in a phone's frame, the one eager
+    screen and the largest paint, with a lede of two sentences and two buttons; every other screen
+    stays lazy and below a phone's first view, and a demo button would take the second button's
+    place.
 - Open proposals, waiting for the owner: P-01 automatic WhatsApp reminders (against D-11); P-02
   Raast Request-to-Pay and open banking (against "recorded, not processed"). The website's promise
   of no analytics is withdrawn by D-18; its new text waits for the lawyer's review.
@@ -1117,6 +1127,13 @@ the owner of the area named. Checked against the code on 2026-11-08 (documentati
 
 ### Open
 
+- Website: the link-preview cards (`website/public/og/`, drawn by `npm run og` from `receipt` in
+  `website/src/content/home/`) show an example receipt numbered 2026-0042 and paid by Ayesha Khan,
+  while the app's receipt golden is MM-2026-00041, with Ayesha Khan as the landlord and Ali Raza
+  paying, and another amount and month. The cards are what WhatsApp shows when the site is
+  shared. Making them the app's needs the cards redrawn (with Latin names on the Urdu card in
+  `lang="en"`) and a check that keeps them in step with the app's made-up data; left out of
+  D-28's change, which did not touch the cards.
 - Tests: two pgTAP tests fail from about 9 December 2027, found on 9 December 2026 by running
   `make test-db` with the server's clock faked (libfaketime): they pass on 15 November and
   7 December 2027 and fail on 10 December 2027, 15 January, 29 February and 1 March 2028.

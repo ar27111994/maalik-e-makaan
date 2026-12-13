@@ -134,7 +134,8 @@ export function llmsTxt(input: LlmsInput): string {
     "",
     `> ${line(en.description)}`,
     "",
-    line(en.hero.lede),
+    // The hero's two sentences and the opening of the section under them, which says the rest.
+    line(`${en.hero.lede} ${en.features.intro}`),
     "",
   ];
   const status = statusLine("en");
@@ -265,7 +266,7 @@ function homeSection(input: LlmsInput, locale: Locale): string[] {
   // "**Title.** Body", with the language's full stop after the title.
   const { fullStop } = LOCALE_INFO[locale];
   const item = (title: string, body: string) => `**${line(title)}${fullStop}** ${line(body)}`;
-  out.push(`### ${line(home.features.heading)}`, "");
+  out.push(`### ${line(home.features.heading)}`, "", line(home.features.intro), "");
   for (const feature of home.features.items) out.push(`- ${item(feature.title, feature.body)}`);
   out.push("", `### ${line(home.steps.heading)}`, "");
   home.steps.items.forEach((step, index) => {

@@ -519,6 +519,34 @@ threads with one trustworthy ledger and adds the Pakistan-specific work global t
   (`.planning/STATE.md`). Recorded in `DESIGN.md` (Sharing a document),
   `packages/mm_ui/COMPONENTS.md` and the doc comment of `MmActionBar`.
 
+- D-28: **The home page's first view shows the app.** (Asked for by the owner, 13 December 2026:
+  show the product in the home page's first screen; the design picked from three that two
+  judges scored.) The hero pairs its heading, a lede of two sentences at most and two
+  buttons with the app's own Money screen, who owes what and since when, from the Google Play
+  goldens in the page's language. It sits in a phone's frame drawn in CSS, with no shadow, and a
+  note of its version and its made-up data. On a phone it stands under the buttons and shows its
+  first figures from 360 × 640; from 45rem it stands beside the words, its note in the first view
+  too. It is the page's one eager image, fetched with a high priority, the largest paint from
+  360 × 780 and on every wider screen, and the only screen with a 720 px file. Every other screen
+  stays lazy, below a phone's first view and at most 540 px wide. The example receipt the hero
+  drew in HTML is gone. This reverses, for the home page, the rule of #162 (13 December 2026),
+  which kept every screen below the first view so that the heading stayed the largest paint; the
+  features page keeps it. Why: on a phone the first screen was all text, and in Urdu the drawn
+  receipt began only at its bottom edge, while its number, lines and "paid" chip were not the
+  ones the app prints. The cost: the home page's largest paint is an image, 1.80 s in English
+  and 2.10 s in Urdu in Lighthouse's simulated phone run (performance 100 and 99), where the
+  site's text-first pages paint in about 1.05 s. The lede no longer says what the app replaces or
+  how to start; those open "What the app does". "See the app" shows two screens, not three, so
+  that a phone's first load stays within the 64 KiB image budget, and a tenant's account is only
+  on the features page; for the same budget the lazy screens stop at 540 px, a little softer on
+  phones of 2.5x and more. On a 320 × 568 phone only the screen's top edge shows. A "Try the
+  demo" button, when the owner decides on one, takes the place of "See the features" rather than
+  joining it: a third button starts a second row on a phone and pushes the screen's first
+  figures out of a 360 × 640 phone's first view in Urdu. Built in
+  `website/src/page-components/HomePage.astro` and `website/src/components/AppScreenshot.astro`;
+  the measurements and the tests that hold the rule are in `website/README.md` (Screenshots),
+  and the pattern in `DESIGN.md` (The app on the website).
+
 ## Open Proposals
 
 Changes that roadmap items would make to an earlier decision. Each stays a proposal until the

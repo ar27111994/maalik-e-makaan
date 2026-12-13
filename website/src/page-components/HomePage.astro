@@ -80,9 +80,10 @@ const heroNote = shots.heroNote.replace("{version}", CURRENT_VERSION);
 
   <section id="features" class="section" aria-labelledby="features-heading">
     <div class="container">
-      <h2 id="features-heading" class="section-heading">
+      <h2 id="features-heading" class="section-heading features__heading">
         {home.features.heading}
       </h2>
+      <p class="features__intro">{home.features.intro}</p>
       {/* WebKit drops the list role when list-style is none; the explicit role keeps it. */}
       {/* eslint-disable-next-line astro/jsx-a11y/no-redundant-roles */}
       <ul class="card-grid" role="list">
@@ -307,6 +308,21 @@ const heroNote = shots.heroNote.replace("{version}", CURRENT_VERSION);
     .hero__screen {
       --hero-screen: 18rem;
     }
+  }
+
+  /*
+   * What the app replaces and how to start, which the hero's two sentences leave to this section.
+   * Its last line never holds a lone word.
+   */
+  .features__heading {
+    margin-block-end: var(--mm-space-s3);
+  }
+
+  .features__intro {
+    max-inline-size: var(--reading-max);
+    margin-block-end: var(--mm-space-s6);
+    color: var(--mm-color-ink-muted);
+    text-wrap: pretty;
   }
 
   .card-grid {

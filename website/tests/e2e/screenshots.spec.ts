@@ -2,9 +2,11 @@
 // right language (compared pixel by pixel with the store goldens), the version notes, their place
 // on the page and the largest paint (the home page's first view holds its hero's screen, which
 // alone loads at once; every other screen is lazy and below the first view), the file each
-// screen size loads, the contrast of their words, the hero's phone at every width, and the strip
-// that scrolls on a phone, with the text at 200% too.
+// screen size loads and the image budget on dense phones, the contrast of their words, the hero's
+// phone and its two buttons at every width, and the strip that scrolls on a phone, with the text
+// at 200% too.
 import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { parse } from "yaml";
@@ -16,6 +18,11 @@ import {
   HOME_PAGE_SCENES,
   HOME_SCENES,
 } from "../../src/lib/screenshots.ts";
+
+/** Lighthouse's image budget for a page, in bytes (lighthouserc.cjs). */
+const IMAGE_BYTES = (
+  createRequire(import.meta.url)("../../lighthouserc.cjs") as { imageBytes: number }
+).imageBytes;
 
 const version = (
   JSON.parse(
@@ -121,13 +128,14 @@ async function tops(page: Page): Promise<number[]> {
  * 360 × 640 phone up: its band, its app bar and its first row of figures, which in version 1.6.0's
  * goldens end 106 px down the phone in English and 110 in Urdu (8 px of band, then rows 412 and
  * 432 of the 1080 × 1920 golden, drawn 256 px wide), not a sliver of its edge. The least measured
- * is 113, on a 360 × 640 phone in Urdu.
+ * is 141, on a 360 × 640 phone in Urdu: 29 px to spare, one line of the Urdu lede (28 px) and no
+ * more, so the lede cannot grow by two lines, nor the hero by a row of buttons (60 px).
  */
 const PHONE_FIGURES_SHOWN = 112;
 
 /**
- * On a 320 × 640 phone, its band and app bar, whose title ends 36 px down the phone. Measured: 64
- * in Urdu and 65 in English.
+ * On a 320 × 640 phone, its band and app bar, whose title ends 36 px down the phone. Measured: 92
+ * in Urdu and 113 in English.
  */
 const PHONE_TOP_SHOWN = 48;
 
@@ -273,8 +281,13 @@ for (const { path, locale, scenes, home } of cases) {
           hero ? copy.heroNote.replace("{version}", version ?? "") : (expected?.caption ?? ""),
         );
         expect(expected?.alt).not.toBe(expected?.caption);
-        await expect(image).toHaveAttribute("width", "720");
-        await expect(image).toHaveAttribute("height", "1280");
+        // Only the hero's screen, which a phone sees first, has a 720 px file; the others stop at
+        // 540 (src/components/AppScreenshot.astro says why). The fallback <img> is the widest
+        // WebP, and its width and height reserve the 9:16 box.
+        const widths = hero ? ["360w", "540w", "720w"] : ["360w", "540w"];
+        const widest = widths.at(-1) ?? "";
+        await expect(image).toHaveAttribute("width", hero ? "720" : "540");
+        await expect(image).toHaveAttribute("height", hero ? "1280" : "960");
         if (hero) {
           // The page's largest paint (measured below), so it starts loading at once.
           expect(scene).toBe(HERO_SCENE);
@@ -295,12 +308,12 @@ for (const { path, locale, scenes, home } of cases) {
         const webp = (await image.getAttribute("srcset")) ?? "";
         for (const srcset of [avif, webp]) {
           const candidates = srcset.split(",").map((candidate) => candidate.trim().split(/\s+/));
-          expect(candidates.map(([, width]) => width)).toEqual(["360w", "540w", "720w"]);
+          expect(candidates.map(([, width]) => width)).toEqual(widths);
           for (const [url] of candidates) expect(url).toMatch(/^\/_astro\/[^/]+$/);
         }
-        expect(avif).toMatch(/\.avif 720w$/);
+        expect(avif.endsWith(`.avif ${widest}`), avif).toBe(true);
         expect(await image.getAttribute("src")).toMatch(/^\/_astro\/[^/]+\.webp$/);
-        expect(webp).toMatch(/\.webp 720w$/);
+        expect(webp.endsWith(`.webp ${widest}`), webp).toBe(true);
       }
       // Nothing is preloaded or prioritised besides the hero's screen.
       await expect(page.locator('img[loading="eager"], img[fetchpriority="high"]')).toHaveCount(
@@ -359,7 +372,7 @@ for (const { path, locale, scenes, home } of cases) {
         const page = await pageAt(browser, { width: 412, height: 823 }, 1.75);
         await page.goto(path, { waitUntil: "load" });
         const [hero = Number.NaN, ...others] = await tops(page);
-        // Measured: 370 px of it show in English and 323 in Urdu.
+        // Measured: 394 px of it show in English and 351 in Urdu.
         expect(823 - hero).toBeGreaterThanOrEqual(PHONE_FIGURES_SHOWN);
         expect(others).toHaveLength(HOME_SCENES.length);
         for (const top of others) expect(top).toBeGreaterThanOrEqual(823);
@@ -367,9 +380,10 @@ for (const { path, locale, scenes, home } of cases) {
         await page.context().close();
       });
 
-      // Phones from 320 px wide, each as tall as a common one, at its own pixel ratio. Only a
-      // 320 × 568 screen (the first iPhone SE's) is too short: there the heading, the lede and the
-      // buttons fill the first view, and the screen starts just under it.
+      // Phones from 320 px wide, each as tall as a common one, at its own pixel ratio. Measured at
+      // 360 × 640: 212 px of the screen in English and 141 in Urdu. Only a 320 × 568 screen (the
+      // first iPhone SE's) is too short: there the heading, the lede and the buttons fill the first
+      // view, and the screen's top edge shows under them (41 px in English, 20 in Urdu).
       for (const { width, height, scale, least, paints } of [
         { width: 320, height: 640, scale: 2, least: PHONE_TOP_SHOWN, paints: false },
         { width: 360, height: 640, scale: 3, least: PHONE_FIGURES_SHOWN, paints: false },
@@ -397,7 +411,7 @@ for (const { path, locale, scenes, home } of cases) {
         { width: 1280, height: 800 },
         { width: 1440, height: 900 },
       ]) {
-        test(`on a ${String(width)} × ${String(height)} screen, the hero's screen is wholly in the first view and the largest paint`, async ({
+        test(`on a ${String(width)} × ${String(height)} screen, the hero's screen and its note are wholly in the first view, and the screen is the largest paint`, async ({
           browser,
         }) => {
           const page = await pageAt(browser, { width, height });
@@ -405,6 +419,13 @@ for (const { path, locale, scenes, home } of cases) {
           const [hero, ...others] = await extents(page);
           expect(hero?.top).toBeGreaterThan(0);
           expect(hero?.bottom).toBeLessThanOrEqual(height);
+          // The note under it, which says that its names and amounts are made up, too: measured,
+          // its last line ends 31 px above the bottom of a 1024 × 768 window in English, 43 in Urdu.
+          const note = await page.locator(".hero .app-screenshot figcaption").boundingBox();
+          expect(note?.y).toBeGreaterThan(hero?.bottom ?? Number.NaN);
+          expect((note?.y ?? Number.NaN) + (note?.height ?? Number.NaN)).toBeLessThanOrEqual(
+            height,
+          );
           for (const other of others) expect(other.top).toBeGreaterThanOrEqual(height);
           expect(await largestPaint(page)).toMatchObject({ scene: HERO_SCENE });
           await page.context().close();
@@ -448,29 +469,100 @@ for (const { path, locale, scenes, home } of cases) {
     }
 
     // The images' `sizes` must match the width the page gives them, or every reader downloads a
-    // larger file than the screen needs, which no byte budget would notice on its own.
-    for (const { viewport, scale, width, why } of [
+    // larger file than the screen needs, which no byte budget would notice on its own. Each probe
+    // opens a browser context of its own, with nothing in its cache: Chromium shows a wider file
+    // it already holds rather than fetch the one `sizes` asks for, which would hide a wrong one.
+    // Only the home page's hero has a 720 px file, which a 3x phone takes; the others stop at 540.
+    for (const { viewport, scale, hero, others, why } of [
       {
         viewport: { width: 412, height: 823 },
         scale: 1.75,
-        width: "540w",
+        hero: "540w",
+        others: "540w",
         why: "Lighthouse's phone",
       },
-      { viewport: { width: 1280, height: 800 }, scale: 1, width: "360w", why: "a desktop at 1x" },
+      {
+        viewport: { width: 360, height: 640 },
+        scale: 3,
+        hero: "720w",
+        others: "540w",
+        why: "a 3x phone",
+      },
+      {
+        viewport: { width: 1280, height: 800 },
+        scale: 1,
+        hero: "360w",
+        others: "360w",
+        why: "a desktop at 1x",
+      },
       {
         viewport: { width: 840, height: 1000 },
         scale: 2,
-        width: "540w",
+        hero: "540w",
+        others: "540w",
         why: "a narrow tablet at 2x",
       },
     ]) {
-      test(`on ${why} (${String(viewport.width)} px at ${String(scale)}), each picture loads the ${width} file`, async ({
+      const loads = home
+        ? `the hero's picture loads the ${hero} file and the others the ${others}`
+        : `each picture loads the ${others} file`;
+      test(`on ${why} (${String(viewport.width)} px at ${String(scale)}), ${loads}`, async ({
         browser,
       }) => {
         const page = await pageAt(browser, viewport, scale);
         await page.goto(path);
-        expect(await chosenWidths(page)).toEqual(scenes.map(() => width));
+        expect(await chosenWidths(page)).toEqual(
+          scenes.map((_, index) => (home && index === 0 ? hero : others)),
+        );
         await page.context().close();
+      });
+    }
+
+    // Lighthouse holds a page's pictures to 64 KiB on its phone (lighthouserc.cjs), and a denser
+    // phone, which fetches larger files, is held to it here. Where Chromium cannot tell how fast
+    // the connection is, as in Lighthouse's runs and in the headless shell CI runs this suite in,
+    // it starts loading a lazy picture about 3000 px before it comes into view, so a phone's first
+    // load holds more than its first view: the home page's section screens, the features page's
+    // first ones. This test's own browser is told so, and loads the same on every machine.
+    for (const { width, height, scale } of [
+      { width: 412, height: 823, scale: 1.75 },
+      { width: 412, height: 915, scale: 2.625 },
+      { width: 360, height: 640, scale: 3 },
+    ]) {
+      test(`on a ${String(width)} × ${String(height)} phone at ${String(scale)}, the pictures of the first load stay within the image budget`, async ({
+        playwright,
+        launchOptions,
+        baseURL,
+      }) => {
+        const slow = await playwright.chromium.launch({
+          ...launchOptions,
+          args: [...(launchOptions.args ?? []), "--force-effective-connection-type=Unknown"],
+        });
+        try {
+          if (baseURL === undefined) throw new Error("playwright.config.ts sets no baseURL");
+          const context = await slow.newContext({
+            baseURL,
+            viewport: { width, height },
+            deviceScaleFactor: scale,
+          });
+          const page = await context.newPage();
+          const loads: Promise<number>[] = [];
+          page.on("requestfinished", (request) => {
+            if (request.resourceType() !== "image") return;
+            // What Lighthouse counts: the bytes on the wire, headers included.
+            loads.push(
+              request.sizes().then((sizes) => sizes.responseBodySize + sizes.responseHeadersSize),
+            );
+          });
+          await page.goto(path, { waitUntil: "networkidle" });
+          const bytes = await Promise.all(loads);
+          // Measured: 3 pictures on the home page, 2 or 3 on the features page. Fewer than 2 and
+          // the browser loaded only what is in view, which would measure nothing.
+          expect(bytes.length).toBeGreaterThanOrEqual(2);
+          expect(bytes.reduce((total, size) => total + size, 0)).toBeLessThanOrEqual(IMAGE_BYTES);
+        } finally {
+          await slow.close();
+        }
       });
     }
 
@@ -562,10 +654,37 @@ for (const { path, locale, scenes, home } of cases) {
         await page.context().close();
       });
 
+      // The hero keeps two buttons, on one row from a 360 px phone. A third, such as a demo login,
+      // would start a second row on a phone: 60 px more, which the first view takes from the
+      // screen (measured at 360 × 640 in Urdu, 81 px of it would show, short of its first figures,
+      // PHONE_FIGURES_SHOWN). So a third takes the place of the second, "See the features", whose
+      // page "See the app" already links to (website/README.md, Screenshots).
+      for (const { width, height } of [
+        { width: 360, height: 640 },
+        { width: 412, height: 823 },
+      ]) {
+        test(`on a ${String(width)} px phone the hero's two buttons share one row`, async ({
+          browser,
+        }) => {
+          const page = await pageAt(browser, { width, height });
+          await page.goto(path);
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+          });
+          const rows = await page
+            .locator(".hero__actions > *")
+            .evaluateAll((all) => all.map((element) => element.getBoundingClientRect().top));
+          expect(rows).toHaveLength(2);
+          expect(new Set(rows).size).toBe(1);
+          await page.context().close();
+        });
+      }
+
       // The hero's screen at every width the design is checked at: a phone's 9:16 screen inside an
       // even band, inside the page, under the buttons and centred on a phone, and from 45rem beside
       // the words at the end edge. Its width is the one its `sizes` names, so each screen size
-      // fetches the file it needs (the widths test above).
+      // fetches the file it needs (the widths test above). Nothing in the hero casts a shadow:
+      // paper does not float (DESIGN.md), and the phone sits on the page, not on top of it.
       for (const { width, height } of [
         { width: 320, height: 640 },
         { width: 360, height: 780 },
@@ -631,8 +750,15 @@ for (const { path, locale, scenes, home } of cases) {
               actions: rect(".hero__actions"),
               heading: rect("#hero-heading"),
               pageScrolls: root.scrollWidth > root.clientWidth,
+              shadows: [...document.querySelectorAll(".hero, .hero *")]
+                .filter((element) => {
+                  const look = getComputedStyle(element);
+                  return look.boxShadow !== "none" || look.filter.includes("drop-shadow");
+                })
+                .map((element) => element.className),
             };
           });
+          expect(measured.shadows).toEqual([]);
           const [band = 0] = measured.bands;
           expect(band).toBe(8);
           expect(new Set(measured.bands).size).toBe(1);
@@ -664,8 +790,13 @@ for (const { path, locale, scenes, home } of cases) {
       }
 
       for (const { width, height } of [
+        { width: 320, height: 640 },
         { width: 360, height: 780 },
+        { width: 412, height: 823 },
+        { width: 768, height: 1024 },
+        { width: 1024, height: 768 },
         { width: 1280, height: 800 },
+        { width: 1440, height: 900 },
       ]) {
         test(`with the reader's text at 200% at ${String(width)} px, the hero's screen and its note stay in the page`, async ({
           browser,

@@ -70,6 +70,16 @@ const link = z.strictObject({
 });
 
 /**
+ * Text of at most `count` sentences that ends in a full stop (Latin or Urdu). A sentence ends at a
+ * full stop, question mark or exclamation mark of either script before a space or the text's end.
+ */
+const sentences = (min: number, max: number, count: number) =>
+  text(min, max).refine(
+    (value) => /[.۔]$/.test(value) && (value.match(/[.!?۔؟](?=\s|$)/g) ?? []).length <= count,
+    { error: `at most ${String(count)} sentences, ending in a full stop` },
+  );
+
+/**
  * The home page's copy, one file per language (src/content/home/en.yaml and
  * ur.yaml). The same data renders the HTML page, its FAQPage JSON-LD and its
  * section of llms-full.txt.
@@ -80,10 +90,11 @@ export const homeSchema = z.strictObject({
   hero: z.strictObject({
     heading: text(10, 90),
     /**
-     * Two sentences at most: on a phone the heading, the lede and the buttons leave room for the
-     * app's screen in the first view (tests/e2e/screenshots.spec.ts).
+     * Two short sentences at most, so that on a phone the heading, the lede and the buttons leave
+     * room for the app's screen in the first view; tests/e2e/screenshots.spec.ts measures it, and
+     * features.intro says the rest.
      */
-    lede: text(40, 240),
+    lede: sentences(40, 160, 2),
     /** The main button until version 1.0 ships: something the reader can do today. */
     primaryCta: link,
     /** The main button once SITE.appStatus is "available": the web app itself. */
@@ -104,7 +115,12 @@ export const homeSchema = z.strictObject({
     amountRupees: z.int().positive(),
     status: text(2, 20),
   }),
-  features: z.strictObject({ heading: text(3, 60), items: z.array(item).min(3).max(9) }),
+  features: z.strictObject({
+    heading: text(3, 60),
+    /** The section's opening, under its heading: what the app replaces, and how to start. */
+    intro: text(40, 320),
+    items: z.array(item).min(3).max(9),
+  }),
   steps: z.strictObject({ heading: text(3, 60), items: z.array(item).min(2).max(6) }),
   trust: z.strictObject({ heading: text(3, 60), items: z.array(item).min(2).max(6) }),
   faq: z.strictObject({

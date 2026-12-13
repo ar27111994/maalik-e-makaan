@@ -13,6 +13,15 @@ import { checkDescribed, GOLDEN_SIZE, GOLDENS_DIR } from "../lib/screenshots.ts"
  * The image is lazy and decoded off the main thread (Astro's defaults), and its width and height
  * reserve its place, so it never shifts the page. The one exception is the screen in the home
  * page's first view (`priority`), which is that page's largest paint and so loads at once.
+ *
+ * The files are 360 and 540 px wide, and a `priority` screen has a 720 px file as well. 540 px
+ * covers a 2x screen at the 15rem or 16rem the pages give a screen, as sharp as a screen below the
+ * first view need be; only the screen a phone sees first is worth 720 px on a denser phone. Where
+ * Chromium cannot tell how fast the connection is, as in Lighthouse's runs, it starts loading a
+ * lazy picture about 3000 px before it comes into view (1250 px on 4G), so a phone's first load
+ * holds the home page's section screens, or the features page's first three. At 720 px each,
+ * that load would pass the 64 KiB image budget (lighthouserc.cjs) on a 2.625x or 3x phone;
+ * tests/e2e/screenshots.spec.ts measures it.
  */
 interface Props {
   locale: Locale;
@@ -32,6 +41,8 @@ interface Props {
 }
 
 const { locale, scene, sizes, priority = false, caption, frame } = Astro.props;
+const widths = priority ? [360, 540, 720] : [360, 540];
+const widest = widths.at(-1) ?? 540;
 const where = `src/content/screenshots/${locale}.yaml`;
 const entry = await getEntry("screenshots", locale);
 if (entry === undefined) throw new Error(`${where} is missing`);
@@ -54,7 +65,7 @@ if (image.width !== GOLDEN_SIZE.width || image.height !== GOLDEN_SIZE.height) {
   class:list={["app-screenshot", frame === "phone" && "app-screenshot--phone"]}
   data-scene={scene}
 >
-  {/* width={720}: the fallback <img> is the 720 px WebP, and its width and height reserve the
+  {/* width={widest}: the fallback <img> is the widest WebP, and its width and height reserve the
        9:16 box; no file wider than 720 px is made. Lazy loading and async decoding are Astro's
        defaults; `priority` turns them into eager, sync and a high fetch priority. */}
   <Picture
@@ -62,8 +73,8 @@ if (image.width !== GOLDEN_SIZE.width || image.height !== GOLDEN_SIZE.height) {
     alt={copy.alt}
     formats={["avif"]}
     fallbackFormat="webp"
-    width={720}
-    widths={[360, 540, 720]}
+    width={widest}
+    widths={widths}
     sizes={sizes}
     priority={priority}
     class="app-screenshot__image"
