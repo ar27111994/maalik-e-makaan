@@ -589,7 +589,7 @@ afterwards the plan's new name.
 
 **Why:** `make tour` makes three videos from one picture: `maalik-e-makaan-tour.mp4` with the
 music alone ([details](uat.md#soundtrack)), and `maalik-e-makaan-tour-en.mp4` and
-`maalik-e-makaan-tour-ur.mp4` with a voice, Charon, saying each caption in English or in Urdu
+`maalik-e-makaan-tour-ur.mp4` with the voice you chose saying each caption in English or in Urdu
 ([details](uat.md#narration)). They pass the checks `make tour` runs (loudness and peaks, the
 music's balance and its timing at the phone change and the closing card, and each line's voice
 in its place and clear of the music), but nobody has listened to them yet. You may send a video
@@ -615,20 +615,29 @@ heard it.
    - in Urdu, the accent: Google lists its only Urdu voices as Urdu (India), none as Urdu
      (Pakistan), so say whether it suits Pakistani viewers;
    - any word said wrongly, above all the brand name (Maalik-e-Makaan, مالکِ مکان), Raast,
-     rupees and Zafar Mobiles. Tell the agent the word and how it should sound: it respells it
-     in that line's `spokenEnglish` or `spokenUrdu` (`app/uat/tour/narration.json`) and makes
-     only that line's clip again with `make tour-voice`, on your cloud environment, which holds
-     the service's key.
+     rupees and Zafar Mobiles;
+   - the two amounts, 90,000 and 120,000 rupees. The Urdu lines give them to the voice in
+     figures, and nobody has heard how it reads them: they should sound as نوے ہزار and
+     ایک لاکھ بیس ہزار (a lakh and twenty thousand, not a hundred and twenty thousand).
+
+   Tell the agent the word or amount and how it should sound: it respells it in that line's
+   `spokenEnglish` or `spokenUrdu` (`app/uat/tour/narration.json`) and makes only that line's
+   clip again with `make tour-voice`, on your cloud environment, which adds the service's key.
+
 4. Watch `maalik-e-makaan-tour.mp4` once with the sound off: the captions should carry everything.
 
 **Done when:** you have heard all three both ways. **Then tell the agent:** that the music and the
 voice are fine as they are, or what to change: the music (quieter, a different ending, or none), a
 word to say differently, or the Urdu voice.
 
-**Before a narrated video goes public** (the website, a programme, a store): the voice is made by
-Google Cloud Text-to-Speech under your Google Cloud account, and nobody has read what that
-account's terms allow for its audio. Read them, or add the question to the [lawyer's
-review](#get-the-lawyers-review-back-and-settle-it), and tell the agent the answer.
+**Google's terms for the voice.** The voice clips are made by Google Cloud Text-to-Speech under
+your Google Cloud account, and nobody has read what that account's terms allow for its audio. The
+clips are committed to this repository, which is public, so they are published with it, beside
+the repository's MIT licence; CI uploads the narrated videos as artifacts of its runs; and a
+narrated video may go on the website, to a programme or to a store. Read the terms, or add the
+question to the [lawyer's review](#get-the-lawyers-review-back-and-settle-it): may the clips sit
+in a public repository, under or beside its MIT licence, and may the videos be published? Tell
+the agent the answer.
 
 ## Optional
 

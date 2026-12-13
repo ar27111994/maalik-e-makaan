@@ -240,6 +240,17 @@ Locked transitive Python packages: click 8.5.0 (BSD-3-Clause), mypy-extensions
 1.2.0 (MIT), packaging 26.3 (Apache-2.0 OR BSD-2-Clause), pathspec 1.1.1
 (MPL-2.0), platformdirs 4.14.5 (MIT), pytokens 0.4.1 (MIT).
 
+## The product tour's voice
+
+The product tour's voice clips (`app/uat/tour/voice/`, Ogg Opus, made by `make tour-voice`) are
+audio made by Google Cloud Text-to-Speech, with the voices `tool/uat/tour_voice.py` names, under
+the owner's Google Cloud account ([`docs/uat.md`](docs/uat.md#narration)). They are not code from
+this repository, and this page claims no licence for them: Google's terms for that account have
+not been read, so what they allow for the clips, in this public repository beside its MIT licence
+and in a published video, is an open question for the owner
+([`docs/owner-actions.md`](docs/owner-actions.md#listen-to-the-product-tour)). The tour's music is
+made by code in this repository and needs no entry here.
+
 ## Copyleft
 
 | Package                                          | Licence           | Where                                                                                                              | What it asks of us                      |
@@ -293,6 +304,8 @@ Found while compiling this page. Closed since (checked on 2026-11-08):
 
 Still open:
 
+- What Google's terms allow for the product tour's voice clips
+  ([above](#the-product-tours-voice)).
 - `MmIcons.ttf` has no copyright, licence or licence-URL entries in its name
   table; the icon build (`tool/design/build_icons.py`) could write the Lucide
   copyright there. The notice ships as text through the licence page meanwhile.
