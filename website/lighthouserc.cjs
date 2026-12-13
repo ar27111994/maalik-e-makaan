@@ -64,14 +64,20 @@ const pages = walk(dist)
  * The bytes of images a page may load in Lighthouse's mobile run: 64 KiB. Only the home and
  * features pages have images (the app's screenshots, src/components/AppScreenshot.astro). On
  * this profile (412 px wide at 1.75) the browser picks each one's 540 px AVIF, 15 to 21 KB, and
- * loads three on each page: the features page's others are lazy and further down. The medians
- * of three runs in December 2026 were 53,385 bytes on /, 53,538 on /features/, 54,555 on /ur/
- * and 54,718 on /ur/features/ (each response's headers add about 950); every other page
- * reports 0. The heaviest three 540 px AVIF files come to 59,085 bytes, so any three of today's
- * screens pass and any four fail. It also fails, measured the same way, the 540 px WebP that a
- * lost AVIF source would send (77,165 bytes and up), the 720 px AVIF that a wrong `sizes` makes
- * a phone fetch (66,436 and up) and the PNG originals (about 320 KB).
- * tests/e2e/screenshots.spec.ts checks the AVIF source and the file each width picks as well.
+ * loads three on each page: on the home page the hero's, which is eager, and the two of its
+ * "See the app" section, which are lazy but near enough to load; on the features page the
+ * first three, the others being lazy and further down. Each response's headers add about 950
+ * bytes. The heaviest three 540 px AVIF files of a language come to 59,145 bytes (English) and
+ * the lightest four to 65,811, so any three of today's screens pass and any four fail. It also
+ * fails the 540 px WebP that a lost AVIF source would send (72,536 bytes for the lightest three)
+ * and the PNG originals (about 320 KB). Each screen has a 720 px file as well but the two of "See
+ * the app", which stop at 540 px. A wrong `sizes` would make this profile fetch the 720 px files:
+ * on the features page, three of them fail the budget (69,077 bytes on /features/); on the home
+ * page, the hero's 720 px file and the section's two 540 px files pass it, as on a 2.625x or 3x
+ * phone, which fetches them (59,594 bytes on /, 60,467 on /ur/). So tests/e2e/screenshots.spec.ts
+ * checks the file each width picks, and holds the home page to this budget on 2.625x and 3x phones
+ * too; the features page is held to it on this profile only, as before D-29, since its 720 px
+ * files are what keep its screens sharp on those phones.
  * Raise the budget on purpose when a page should show more, never to make a run pass.
  */
 const IMAGE_BYTES = 64 * 1024;
@@ -97,6 +103,7 @@ const scores = (seo) => {
 
 module.exports = {
   verificationFile: VERIFICATION_FILE,
+  imageBytes: IMAGE_BYTES,
   ci: {
     collect: {
       startServerCommand: `node scripts/serve.ts --port ${port}`,

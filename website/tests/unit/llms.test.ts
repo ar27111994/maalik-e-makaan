@@ -109,6 +109,8 @@ describe("llms.txt", () => {
   test("follows llmstxt.org: an H1, then a blockquote summary, then H2 link lists", () => {
     expect(lines[0]).toBe("# Maalik-e-Makaan (مالکِ مکان)");
     expect(lines[2]).toBe(`> ${home.en.description}`);
+    // Then what the home page says first: the hero's lede and the opening of the section under it.
+    expect(lines[4]).toBe(`${home.en.hero.lede} ${home.en.features.intro}`);
     const headings = lines.filter((line) => line.startsWith("#"));
     expect(headings).toEqual(["# Maalik-e-Makaan (مالکِ مکان)", "## Pages", "## Optional"]);
     // Every list item in a section is "- [name](url): notes".
@@ -178,6 +180,8 @@ describe("llms-full.txt", () => {
   test("holds the full copy of every page in both languages", () => {
     for (const locale of ["en", "ur"] as const) {
       expect(text).toContain(home[locale].hero.heading);
+      expect(text).toContain(home[locale].hero.lede);
+      expect(text).toContain(home[locale].features.intro);
       for (const item of home[locale].features.items) expect(text).toContain(item.body);
       for (const item of home[locale].faq.items) expect(text).toContain(item.answer);
       expect(text).toContain(licences[locale].code.body);

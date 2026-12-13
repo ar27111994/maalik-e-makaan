@@ -344,6 +344,11 @@ receipt's edge is straight with a perforation, not rounded.
 - **Nameplate:** the property name on a brass-bordered plate in property headers.
 - **Receipt:** paper surface, perforated top edge, brass seal with the receipt number; the same
   layout prints to PDF.
+- **The app on the website:** a screen of the app on a web page is the app's own (a store
+  screenshot), never a drawing of one, with a note of its version and that its names and amounts
+  are made up. Where it stands for the app itself, as in the home page's first view, it sits in a
+  phone's body: a flat band of `outline` round the screen, its outer corners the screen's radius
+  plus the band, and no shadow: it sits on the page, not on top of anything.
 - **Sharing a document:** a screen that shows one document to hand on (a receipt, the tax-year
   statement) scrolls it and pins its first step alone in the bar at the bottom, so it stays in
   view and within thumb reach however long the document grows in Urdu or at large text: sharing

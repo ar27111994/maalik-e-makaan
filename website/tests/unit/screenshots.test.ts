@@ -13,6 +13,8 @@ import {
   FEATURE_SCENES,
   GOLDEN_SIZE,
   GOLDENS_DIR,
+  HERO_SCENE,
+  HOME_PAGE_SCENES,
   HOME_SCENES,
   parseGoldenName,
   PLACED_SCENES,
@@ -182,7 +184,7 @@ describe("checkPlaced", () => {
 
   test("says which scenes to place and which to drop", () => {
     const start =
-      "HOME_SCENES and FEATURE_SCENES in src/lib/screenshots.ts must give every store screenshot a place: ";
+      "HERO_SCENE, HOME_SCENES and FEATURE_SCENES in src/lib/screenshots.ts must give every store screenshot a place: ";
     expect(() => {
       checkPlaced(["dashboard", "money", "rent_due"], ["dashboard", "money"]);
     }).toThrow(`${start}place rent_due`);
@@ -194,8 +196,10 @@ describe("checkPlaced", () => {
     }).toThrow(`${start}place rent_due; drop receipt, which ${GOLDENS_DIR} does not hold`);
   });
 
-  test("by default it judges the scenes HOME_SCENES and FEATURE_SCENES place, each once", () => {
-    expect(PLACED_SCENES).toEqual([...new Set([...HOME_SCENES, ...Object.values(FEATURE_SCENES)])]);
+  test("by default it judges the scenes the home and features pages place, each once", () => {
+    expect(PLACED_SCENES).toEqual([
+      ...new Set([HERO_SCENE, ...HOME_SCENES, ...Object.values(FEATURE_SCENES)]),
+    ]);
     expect(() => {
       checkPlaced([...PLACED_SCENES, "rent_due"]);
     }).toThrow("place rent_due");
@@ -277,9 +281,20 @@ describe("the words and the places of the screenshots", () => {
     }).not.toThrow();
   });
 
-  test("the home page shows three different goldens", () => {
-    expect(new Set(HOME_SCENES).size).toBe(3);
-    for (const scene of HOME_SCENES) expect(allScenes).toContain(scene);
+  test("the home page shows three different goldens: its hero's first, then its section's", () => {
+    expect(HOME_PAGE_SCENES).toEqual([HERO_SCENE, ...HOME_SCENES]);
+    // Three, the most of today's screens a phone may load at first within Lighthouse's 64 KiB
+    // image budget (lighthouserc.cjs): the section's are lazy, but near enough to load.
+    expect(new Set(HOME_PAGE_SCENES).size).toBe(3);
+    for (const scene of HOME_PAGE_SCENES) expect(allScenes).toContain(scene);
+  });
+
+  test("the hero shows who owes what, and the section the app's own receipt", () => {
+    // DESIGN.md: show who owes what and since when before anything else. The page draws no
+    // receipt of its own any more, so the app's receipt screen is among the section's.
+    expect(HERO_SCENE).toBe("money");
+    expect(HOME_SCENES).toContain("receipt");
+    expect(copy.en.scenes[HERO_SCENE]?.caption).toMatch(/^Who owes what, and since when$/);
   });
 
   test("each screen on the features page sits in a section of the released app", () => {
@@ -296,7 +311,9 @@ describe("the words and the places of the screenshots", () => {
   });
 
   test("the two pages show every golden: a new scene needs a place", () => {
-    expect(new Set([...HOME_SCENES, ...Object.values(FEATURE_SCENES)])).toEqual(new Set(allScenes));
+    expect(new Set([...HOME_PAGE_SCENES, ...Object.values(FEATURE_SCENES)])).toEqual(
+      new Set(allScenes),
+    );
     expect(() => {
       checkPlaced(allScenes);
     }).not.toThrow();
