@@ -140,10 +140,65 @@ export function line(id: string): Line {
   return found;
 }
 
-/** How long a caption stays, from its length: about 15 characters a second. */
+/** How long a caption stays to be read, from its length: about 15 characters a second. */
 export function readingTime(english: string, urdu: string): number {
   const characters = Math.max(english.length, urdu.length);
   return Math.min(6_000, Math.max(2_200, Math.round((characters / 15) * 1_000)));
+}
+
+/**
+ * The voice (docs/uat.md, Narration): each line's clip, in each language, has its first word
+ * LEAD_MS after its caption's first frame, and the caption stays TAIL_MS after the clip ends.
+ * One picture serves the English and the Urdu videos, so a caption is held for the longer of
+ * its two clips. tour.json carries both (voice), and tool/uat/tour_video.py places the clips
+ * by them, so they have this one source.
+ */
+export const LEAD_MS = 250;
+export const TAIL_MS = 450;
+
+/** One voice clip, as app/uat/tour/voice/manifest.json records it (make tour-voice). */
+interface Clip {
+  id: string;
+  language: "en" | "ur";
+  text: string;
+  durationMs: number;
+  speechStartMs: number;
+}
+
+const clips: readonly Clip[] = (
+  JSON.parse(readFileSync(join(__dirname, "..", "tour", "voice", "manifest.json"), "utf8")) as {
+    clips: Clip[];
+  }
+).clips;
+
+/**
+ * How long line [id] is said, in ms: from its first word to its clip's end, in whichever
+ * language takes longer. It fails when a clip is missing or says other words than the line.
+ */
+export function voiceTime(id: string): number {
+  const said = line(id);
+  const words = { en: said.spokenEnglish ?? said.english, ur: said.spokenUrdu ?? said.urdu };
+  return Math.max(
+    ...(["en", "ur"] as const).map((language) => {
+      const clip = clips.find((each) => each.id === id && each.language === language);
+      if (!clip || clip.text !== words[language]) {
+        throw new Error(
+          `app/uat/tour/voice has no ${language} clip that says ${id}'s words: run make tour-voice`,
+        );
+      }
+      return clip.durationMs - clip.speechStartMs;
+    }),
+  );
+}
+
+/**
+ * How long line [id] stays on screen, in ms: long enough to read ([least] for a card, which
+ * is not read as a caption is), and for its voice to start LEAD_MS in, finish, and leave
+ * TAIL_MS before it goes.
+ */
+export function holdTime(id: string, least?: number): number {
+  const { english, urdu } = line(id);
+  return Math.max(least ?? readingTime(english, urdu), LEAD_MS + voiceTime(id) + TAIL_MS);
 }
 
 /** Loads the app's fonts for the captions. */
@@ -159,16 +214,23 @@ export async function loadCaptionFonts(page: Page): Promise<void> {
   }, fonts);
 }
 
-/**
- * Shows [html] over the page for [duration] ms and returns when it is gone.
- * (Playwright's showOverlay waits out a duration itself; the wait here makes
- * up any difference, so a caption's length never depends on that.)
- */
-async function overlay(page: Page, html: string, duration: number): Promise<void> {
-  const shown = Date.now();
-  await page.screencast.showOverlay(html, { duration });
-  const left = duration - (Date.now() - shown);
+/** When an overlay was put up and when it was taken down, in ms on the frames' clock. */
+export interface Shown {
+  /** Just before it was put up: its first frame is the first painted at or after this. */
+  at: number;
+  /** Just before it was taken down: it is on every frame painted before this. */
+  until: number;
+}
+
+/** Shows [html] over the page for [duration] ms and returns when it is gone. */
+async function overlay(page: Page, html: string, duration: number): Promise<Shown> {
+  const at = Date.now();
+  const shown = await page.screencast.showOverlay(html);
+  const left = duration - (Date.now() - at);
   if (left > 0) await page.waitForTimeout(left);
+  const until = Date.now();
+  await shown.dispose();
+  return { at, until };
 }
 
 /**
@@ -237,10 +299,10 @@ function overlaps(one: Box, other: Box): boolean {
 }
 
 /**
- * Shows line [id]'s caption, in English and Urdu, and waits while it is read:
- * each language in its script's `title` role. [film] notes the line as said.
- * It fails, before it shows, if what [scene] is about is off screen or would
- * be under the caption.
+ * Shows line [id]'s caption, in English and Urdu, each language in its script's `title` role,
+ * for as long as holdTime() says: while it is read, and while its voice says it. [film] notes
+ * when it went up and came down, for the voice. It fails, before it shows, if what [scene] is
+ * about is off screen or would be under the caption.
  */
 export async function say(page: Page, film: Recording, id: string, scene: Scene): Promise<void> {
   const { english, urdu, card } = line(id);
@@ -265,8 +327,15 @@ export async function say(page: Page, film: Recording, id: string, scene: Scene)
       );
     }
   }
-  film.said(id);
-  await overlay(page, html, readingTime(english, urdu));
+  const hold = holdTime(id);
+  // The caption's first frame is the first painted after it goes up, so the screen must not
+  // be painting something else then.
+  await film.still();
+  const shown = await overlay(page, html, hold);
+  film.said(id, shown, [
+    caption.y / viewport.height,
+    (caption.y + caption.height) / viewport.height,
+  ]);
 }
 
 /** What a full-screen card says: a title in Urdu and English, and smaller lines under it. */
@@ -326,9 +395,9 @@ function cardHtml(lines: CardLines): string {
      </div>`;
 }
 
-/** A full-screen card: the title, a change of phone, the closing addresses. */
-export async function card(page: Page, lines: CardLines, duration = 3_500): Promise<void> {
-  await overlay(page, cardHtml(lines), duration);
+/** A full-screen card for [duration] ms: the title, a change of phone, the closing addresses. */
+export async function card(page: Page, lines: CardLines, duration = 3_500): Promise<Shown> {
+  return overlay(page, cardHtml(lines), duration);
 }
 
 /**
@@ -499,6 +568,22 @@ export interface Segment {
 }
 
 /**
+ * A line of narration.json said in a stretch of the tour, as tool/uat/tour_video.py reads it
+ * (tour.json, marks.spoken): when its caption, or the closing card, was up, and where on the
+ * screen it was, from its top to its foot, as shares of the screen's height.
+ */
+export interface Spoken extends Shown {
+  id: string;
+  segment: string;
+  band: [number, number];
+}
+
+/** How long the screen must have sent no frame for still() to count it still, in ms. */
+const STILL_MS = 150;
+/** The longest still() waits for that, in ms: a screen that keeps moving is left to the checks. */
+const STILL_LONGEST_MS = 1_500;
+
+/**
  * Records a page as JPEG frames, each stamped with the time Chrome painted
  * it. Chrome sends a frame only when the screen changes, so
  * tool/uat/tour_video.py holds each frame until the next one.
@@ -506,8 +591,10 @@ export interface Segment {
 export class Recording {
   private readonly frames: Segment["frames"] = [];
   private readonly cuts: Segment["cuts"] = [];
-  /** The ids of the lines said while recording, in order. */
-  readonly spoken: string[] = [];
+  /** When the last frame came, on the system clock. */
+  private lastFrame = 0;
+  /** The lines said while recording, in order. */
+  readonly spoken: Spoken[] = [];
 
   private constructor(
     private readonly page: Page,
@@ -537,6 +624,7 @@ export class Recording {
         const file = join(name, `${String(recording.frames.length).padStart(6, "0")}.jpg`);
         writeFileSync(join(dir, file), data);
         recording.frames.push({ file, at: timestamp });
+        recording.lastFrame = Date.now();
       },
     });
     await page.waitForTimeout(settle);
@@ -545,9 +633,20 @@ export class Recording {
     return recording;
   }
 
-  /** Notes that line [id] of narration.json is said in this stretch. */
-  said(id: string): void {
-    this.spoken.push(id);
+  /**
+   * Notes that line [id] of narration.json is said in this stretch, while its caption (or the
+   * closing card) was [shown], over [band] of the screen.
+   */
+  said(id: string, shown: Shown, band: [number, number]): void {
+    this.spoken.push({ id, segment: this.name, at: shown.at, until: shown.until, band });
+  }
+
+  /** Waits until Chrome has sent no frame for STILL_MS (STILL_LONGEST_MS at most). */
+  async still(): Promise<void> {
+    const from = Date.now();
+    while (Date.now() - this.lastFrame < STILL_MS && Date.now() - from < STILL_LONGEST_MS) {
+      await this.page.waitForTimeout(20);
+    }
   }
 
   /**

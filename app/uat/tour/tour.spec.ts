@@ -18,6 +18,8 @@ import { button, fill, loose, open, see, tap } from "../support/app";
 import {
   card,
   expectNothingPersonal,
+  holdTime,
+  LEAD_MS,
   lines,
   loadCaptionFonts,
   press,
@@ -25,6 +27,7 @@ import {
   say,
   scrollIntoView,
   showCard,
+  TAIL_MS,
   typeSlowly,
   type Segment,
 } from "../support/tour";
@@ -277,7 +280,8 @@ test("the product tour", async ({ browser, baseURL }) => {
   // say() returns, so the screen settles first: that frame comes before the mark.
   await ahmed.waitForTimeout(250);
   const closing = { segment: "2-ahmed", at: Date.now() };
-  await card(
+  // It stays while its line is said, and never less than four seconds.
+  const shown = await card(
     ahmed,
     {
       urdu: "مالکِ مکان",
@@ -287,16 +291,29 @@ test("the product tour", async ({ browser, baseURL }) => {
       smallEnglish: "Rent, tenants and receipts, in Urdu and English",
       addresses: `${site} · ${app}`,
     },
-    4_000,
+    holdTime("11-closing", 4_000),
   );
+  ahmedFilm.said("11-closing", { at: closing.at, until: shown.until }, [0, 1]);
   segments.push(await ahmedFilm.stop());
-  // Every caption in narration.json was shown, once each and in its order.
-  expect([...imranFilm.spoken, ...ahmedFilm.spoken], "the captions said").toEqual(
-    lines.filter((each) => !each.card).map((each) => each.id),
-  );
+  // Every line in narration.json was said, once each and in its order.
+  const spoken = [...imranFilm.spoken, ...ahmedFilm.spoken];
+  expect(
+    spoken.map((each) => each.id),
+    "the lines said",
+  ).toEqual(lines.map((each) => each.id));
 
   writeFileSync(
     join(out, "tour.json"),
-    JSON.stringify({ size, poster, marks: { closing }, segments }, null, 1),
+    JSON.stringify(
+      {
+        size,
+        poster,
+        marks: { closing, spoken },
+        voice: { leadMs: LEAD_MS, tailMs: TAIL_MS },
+        segments,
+      },
+      null,
+      1,
+    ),
   );
 });
