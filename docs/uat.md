@@ -679,7 +679,7 @@ there, and a poster frame cannot be changed once the preview is approved. Its de
 frame 5 seconds in, which here falls between captions, on a tap or the form loading. The frame to
 pick is a second into caption 04, the receipt with its number and caption, and `tour_video.py`
 prints it on the preview's line as a time code with its frame and second, for example
-`poster frame 00:00:14:22 (frame 442, 14.733 s)`. Apple's own example of a time code,
+`poster frame 00:00:14:21 (frame 441, 14.700 s)`. Apple's own example of a time code,
 `00:00:05:00`, does not say what the last field counts, so pick the frame by its second.
 
 **Its bit rate.** Apple gives 10 to 12 Mb/s as the target for H.264. The app's flat screens need

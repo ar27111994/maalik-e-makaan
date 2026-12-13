@@ -27,8 +27,17 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   The five CodeRabbit findings on #164 are fixed with it: whole-frame marks in the music, the last
   master kept when loudnorm will not stay linear, the CLI writing only the WAV it is asked for,
   each clip's level fitted where its first word was found, and the music tests' graphs rendered
-  with the option the installed `ffmpeg` takes. Nobody has heard the preview yet; the owner's
-  listening step and the upload with its poster frame are in `docs/owner-actions.md`.
+  with the option the installed `ffmpeg` takes. The first real recording passed every check: the
+  preview 27.57 seconds and 1.6 MB, High profile at Level 4.0 with four reference frames in its
+  stream headers, square pixels, 30 frames a second, -17.9 LUFS and -3.3 dBTP with the music alone
+  and -16.1 and -16.0 LUFS and -2.5 dBTP narrated, every first word on its place and the voice at
+  least 11.7 dB over the music, caption 02 up 0.30 seconds in, the end card from 24.57 seconds to
+  the last frame, and the poster frame at `00:00:14:21` (the receipt, a second into caption 04);
+  the tour from the same run 87.4 seconds. `CI=1 make test-tools` now takes 7.1 minutes here (3.7
+  before), 6.0 of them the tour tools' tests under coverage (2.7 before); main's CI ran it in 4.3
+  minutes, so about 8 are to be expected there, inside the hygiene job's 15. Nobody has heard the
+  preview yet; the owner's listening step and the upload with its poster frame are in
+  `docs/owner-actions.md`.
 
 - **The product tour is narrated in English and Urdu (13 December 2026).** The owner chose Charon, a
   Chirp 3 HD voice of Google Cloud Text-to-Speech, for both languages, from eight voices on a
@@ -77,7 +86,7 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   where the card goes up. It is mastered to -18 LUFS and -1.5 dBTP and muxed as AAC-LC at
   256 kb/s and 48 kHz; `tour_video.py` checks the stream, its loudness, its timing and the
   picture at both marks. The owner listened and passed it on 13 December (with the narration).
-  The narration (above) followed the same day, and the App Store preview after it (below).
+  The narration followed the same day, and the App Store preview after it (both above).
 
 - **The store screenshots are goldens, so they follow the app.** The owner asked on 12 December
   2026 for the screenshots, a product video and a demo account, without moving to the .tech
