@@ -470,9 +470,9 @@ jobs:
   uat:
     name: UAT (web app on the Supabase stack)
     runs-on: ubuntu-24.04
-    # About 15 minutes: stack 3, Flutter web build 4, Playwright browser 1,
-    # the journeys 2, the product tour 4 (a database reset, the recording, the encoding and
-    # its music).
+    # About 16 minutes: stack 3, Flutter web build 4, Playwright browser 1,
+    # the journeys 2, the product tour 5 (a database reset, the recording, the encoding, its
+    # music and its two narrated mixes).
     timeout-minutes: 25
     steps:
       # First, before anything connects out: take the stack's host ports out of the kernel's
@@ -516,8 +516,10 @@ jobs:
           UAT_SCREENSHOTS: ${{ runner.temp }}/uat-screenshots
         run: make test-uat
       # The product tour (docs/uat.md): the journeys' build, the seed reset, the
-      # story recorded, encoded and given its music. ffmpeg from Ubuntu 24.04's
-      # packages (the oldest release tour_music.py takes) when the image lacks it.
+      # story recorded, encoded and given its music, then its committed voice
+      # clips mixed in, once in English and once in Urdu (no key: make tour-voice
+      # makes the clips). ffmpeg from Ubuntu 24.04's packages (the oldest release
+      # tour_music.py takes) when the image lacks it.
       - name: The product tour (make tour)
         env:
           UAT_SKIP_BUILD: "1"
@@ -545,6 +547,8 @@ jobs:
           name: product-tour
           path: |
             app/uat/build/tour/maalik-e-makaan-tour.mp4
+            app/uat/build/tour/maalik-e-makaan-tour-en.mp4
+            app/uat/build/tour/maalik-e-makaan-tour-ur.mp4
             app/uat/build/tour/maalik-e-makaan-tour.jpg
           if-no-files-found: error
           retention-days: 30
