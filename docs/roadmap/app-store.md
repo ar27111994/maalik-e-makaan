@@ -211,7 +211,8 @@ consent table as analytics.
   and no keyboard rises while the amount is typed. A reviewer comparing it with the iOS build
   could read that as not reflecting the app (2.3). If it is refused: record the iOS build on a Mac
   (the Simulator or an iPhone), or have the web capture take Flutter's iOS paths by giving the
-  browser an iPhone's platform.
+  browser an iPhone's platform. Whether to submit the web capture first is a question for the
+  owner ([below](#questions-for-the-owner)).
 
 ## Done when
 
@@ -249,3 +250,15 @@ consent table as analytics.
 - A second preview, for Ahmed's side (the payment arriving abroad, cash in hand and the tax
   year), with the app in English? Apple takes up to three, and it could also be the one under
   English (U.K.) in place of a cut of Imran's Urdu screens.
+- Submit the preview as it is made, a capture of the web build in Chrome, or record the iOS build
+  first? Proposed: the web capture. It shows the app's own screens, words and data, and Apple's
+  rule is about what a preview shows ("video screen captures of the app itself", 2.3.4), so it
+  will probably pass, and recording the iOS build needs a Mac (the Simulator or an iPhone), which
+  the agent's container does not have. If it is refused, record the iOS build on a Mac, or capture
+  the web build on Flutter's iOS paths ([Risks](#risks)).
+- Upload the files at the bit rates they are made with, or re-encode the picture at a constant
+  10 Mb/s first? The preview's picture averages about 0.22 Mb/s against Apple's target of 10 to
+  12 Mb/s, and its sound a little under Apple's 256 kb/s, which `ffmpeg`'s encoder does not reach
+  ([why](../uat.md#app-store-preview), "Its bit rates"). Proposed: upload them as they are, since
+  Apple calls the video's figure a target, not a minimum, and the app's flat screens need far
+  less; re-encode the picture only if App Store Connect refuses a file for it.

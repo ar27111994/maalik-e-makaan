@@ -226,13 +226,14 @@ web app ([details](roadmap/app-store.md#questions-for-the-owner)).
    production, and who resets it.
 4. Later, when the agent says a build is ready: add the pilot's iPhone users to TestFlight, internal
    testers first.
-5. With the listing, before you submit it, if you want an app preview (it is optional): upload the
-   preview file you choose ([which](roadmap/app-store.md#questions-for-the-owner)) to "iPhone with
-   Dynamic Island (large display)", under English (U.K.), and the Urdu-voiced one under Urdu
-   (ur-PK) if you want one there too. Every preview shows the app in Urdu, with captions in English
-   and Urdu: the files differ only in their sound, the music alone or with an English or an Urdu
-   voice. Then set each preview's poster frame to the time code the agent gives you
-   (the receipt, a second into its caption; [why](uat.md#app-store-preview)): Apple's default,
+5. With the listing, before you submit it, if you want an app preview (it is optional): answer
+   its questions first ([which file, the capture and the bit rates, with the agent's
+   proposals](roadmap/app-store.md#questions-for-the-owner)), then upload the file you choose to
+   "iPhone with Dynamic Island (large display)", under English (U.K.), and the Urdu-voiced one
+   under Urdu (ur-PK) if you want one there too. Every preview shows the app in Urdu, with
+   captions in English and Urdu: the files differ only in their sound, the music alone or with an
+   English or an Urdu voice. Then set each preview's poster frame to the time code the agent gives
+   you (the receipt, a second into its caption; [why](uat.md#app-store-preview)): Apple's default,
    5 seconds in, falls on a tap between captions. App Store Connect takes previews, and changes to
    a poster frame, only while the version is being prepared for submission or after it is
    rejected, and a poster frame cannot be changed once the preview is approved. A preview takes up
