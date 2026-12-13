@@ -605,9 +605,10 @@ change and the closing card, and its highs and lows measured outside the voice a
 (speech has more above 6 kHz than the music allows). Each caption must appear on its first frame,
 in its band of the screen, and hold. Each clip must be found in the file: its first word within
 30 ms of its place (the clip from 50 ms before its first word to 250 ms after, cross-correlated
-with the file's sound at 8 kHz), the voice at least 10 dB over the music under it, and the music 10
-to 12 dB down there (a least-squares fit of the file's sound to the clip and the music). Before a
-change to the words or the voice merges, a person listens to both
+with the file's sound at 8 kHz, then to the sample at 48 kHz), the voice at least 10 dB over the
+music under it, and the music 10 to 12 dB down there (a least-squares fit of the file's sound to
+the clip, where it was found, and the music: a quarter of a millisecond off costs a clip several
+dB). Before a change to the words or the voice merges, a person listens to both
 ([owner actions](owner-actions.md#listen-to-the-product-tour)).
 
 ### In CI

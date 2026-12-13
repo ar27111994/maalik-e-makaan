@@ -889,7 +889,8 @@ def hear(video: Path, music: Path, placed: list[Placed], gain: float) -> dict[st
     [music], the music's master), for narration_problems().
 
     Each clip's first word, from 50 ms before it to 250 ms after, is aligned with the video's
-    sound at CHECK_RATE. Then, from its first word to its end, the video's sound is fitted as
+    sound at CHECK_RATE, then to the sample at AUDIO_RATE within one CHECK_RATE step of that.
+    Then, from its first word to its end, where it was found, the video's sound is fitted as
     a * clip + b * music: the voice's level over the music is how much louder a * clip is than
     b * music there, and the duck is how far b is under [gain].
     """
@@ -909,14 +910,23 @@ def hear(video: Path, music: Path, placed: list[Placed], gain: float) -> dict[st
             round(SPEECH_REACH * CHECK_RATE),
         )
         own = pcm(clip.path, "anull", 1)
-        start = clip.speech
-        end = min(clip.end, len(heard), len(made), clip.offset + len(own))
-        voice = own[start - clip.offset : end - clip.offset]
+        late = 0
+        if alike >= VOICE_ALIKE:
+            # The same piece at AUDIO_RATE, within one CHECK_RATE step of where that put it: the
+            # fit needs the clip where it is to the sample (a quarter of a millisecond off costs
+            # a speech clip several dB of a), and a step is six samples.
+            low = max(0, clip.speech - clip.offset - round(0.050 * AUDIO_RATE))
+            fine = own[low : clip.speech - clip.offset + round(0.250 * AUDIO_RATE)]
+            late, _ = align(heard, fine, clip.offset + low + shift * step, step)
+            late += shift * step
+        start = clip.speech + late
+        end = min(clip.end + late, len(heard), len(made), clip.offset + late + len(own))
+        voice = own[start - clip.offset - late : end - clip.offset - late]
         a, b = decompose(heard[start:end], voice, made[start:end])
         voiced = a * a * math.fsum(map(operator.mul, voice, voice))
         under = b * b * math.fsum(map(operator.mul, made[start:end], made[start:end]))
         result[clip.id] = Voice(
-            shift=shift / CHECK_RATE if alike >= VOICE_ALIKE else None,
+            shift=late / AUDIO_RATE if alike >= VOICE_ALIKE else None,
             over=10 * math.log10(voiced / under) if under > 0 else math.inf,
             duck=gain - 20 * math.log10(abs(b)) if b else math.inf,
         )

@@ -1202,6 +1202,49 @@ class NarrateTest(unittest.TestCase):
         voices = tour_video.hear(out, self.music, swapped, made.gain)
         self.assertIsNone(voices["01-a"].shift)
 
+    def test_a_clip_off_its_place_within_reach_is_still_heard_over_the_music(self) -> None:
+        """The voice's level is fitted where the clip was found, not where it was placed: a
+        quarter of a millisecond off costs a speech clip several dB of it."""
+        made = self.narrate()
+        out = self.root / made.file
+        # 20 ms and a sample late, then 25 ms and 5 samples early: inside SPEECH_WITHIN, and
+        # neither a whole CHECK_RATE step (six samples).
+        for moved_by in (20 * 48 + 1, -(25 * 48 + 5)):
+            moved = [
+                dataclasses.replace(
+                    clip,
+                    offset=clip.offset + moved_by,
+                    speech=clip.speech + moved_by,
+                    end=clip.end + moved_by,
+                )
+                for clip in self.placed
+            ]
+            voices = tour_video.hear(out, self.music, moved, made.gain)
+            for line, voice in voices.items():
+                with self.subTest(moved_by=moved_by, line=line):
+                    self.assertAlmostEqual(
+                        voice.shift, -moved_by / tour_video.AUDIO_RATE, delta=1.01 / 48_000
+                    )
+                    self.assertGreaterEqual(voice.over, tour_video.VOICE_OVER)
+                    self.assertAlmostEqual(voice.duck, tour_video.DUCK_DB, delta=0.5)
+            with self.subTest(moved_by=moved_by, check="narration_problems"):
+                found = self.problems(dataclasses.replace(made, voices=voices, placed=moved))
+                self.assertEqual(found, [])
+
+    def test_a_clip_on_its_place_off_the_check_rates_grid_is_measured_on_time(self) -> None:
+        # Frame 31 is sample 49,600, which is not a multiple of six: at CHECK_RATE its first
+        # word falls between two samples.
+        self.shown = [
+            tour_video.Caption("01-a", 31, 3.2, (0.8, 1.0)),
+            tour_video.Caption("02-b", 151, 8.0, (0.0, 0.2)),
+        ]
+        self.placed = tour_video.place(self.shown, self.entries, "en", 250, self.root / "voice")
+        made = self.narrate()
+        for line, voice in made.voices.items():
+            with self.subTest(line):
+                self.assertLessEqual(abs(voice.shift), 1 / tour_video.AUDIO_RATE)
+                self.assertGreater(voice.over, tour_video.VOICE_OVER)
+
     def test_music_left_up_under_the_voice_is_found(self) -> None:
         with mock.patch.object(tour_video, "DUCK_DB", 0.0):
             made = self.narrate()
