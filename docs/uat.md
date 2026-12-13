@@ -431,8 +431,8 @@ TABLE`, fail. The earlier check ran `SET LOCAL` in psql's autocommit mode, which
 
 `make tour` records a video of the app, about 90 seconds long, for the website, the pilot and the
 store listings, and writes it three times over one picture: with its music alone, and with the
-music under a voice in English or in Urdu ([Narration](#narration)). It uses the same release web build and stack as the journeys, and follows the
-demo portfolio in [`supabase/seed.sql`](../supabase/seed.sql) as two of its people use it:
+music under a voice in English or in Urdu ([Narration](#narration)). It uses the same release web
+build and stack as the journeys, and follows the demo portfolio in [`supabase/seed.sql`](../supabase/seed.sql) as two of its people use it:
 
 - **Imran**, the caretaker in Lahore, uses the app in Urdu. He records Rs 90,000 in cash from
   Zafar Mobiles, gets a numbered receipt and opens its sharing (a PDF in Urdu or English).
@@ -468,8 +468,8 @@ It needs what `make test-uat` needs, and <!-- docs:tour-ffmpeg-min from tool/uat
 3. Taps are touch events, with a dot where the finger lands, and scrolling is the mouse wheel,
    so the video shows what a person would do. A caption stays up for as long as it takes to read
    (15 characters a second, from 2.2 to 6 seconds) or, if longer, for its voice to say it in the
-   slower of its two languages ([Narration](#narration)). It sits at the foot of the screen, or at the
-   top over a bottom sheet, and never covers what its scene is about: `say()` is given those
+   slower of its two languages ([Narration](#narration)). It sits at the foot of the screen, or at
+   the top over a bottom sheet, and never covers what its scene is about: `say()` is given those
    controls and fails if one is off screen or the caption would cover it.
 4. The tour is also a test. Each step checks the screen: the receipt's number, Imran's payment
    on Ahmed's phone, the handover marked confirmed and the statement's figures. On each screen
@@ -559,9 +559,9 @@ does not always say a line the same way: on 13 December 2026 three identical req
 identical clips and a third 0.48 s longer. So the tool makes a clip again only when it is missing
 or out of date (its words, voice or settings changed, or its file no longer matches), and every
 other line keeps its exact audio: `--all` makes every clip again, and `--check` names the
-out-of-date ones and makes none. It needs the service's
-key, which only the owner's cloud environment holds, as a network secret: the network adds it to
-each request there, so the tool sends none. Elsewhere, set `GOOGLE_TTS_API_KEY`: the tool sends it
+out-of-date ones and makes none. It needs the service's key, which only the owner's cloud
+environment holds, as a network secret: the network adds it to each request there, so the tool
+sends none. Elsewhere, set `GOOGLE_TTS_API_KEY`: the tool sends it
 in the `X-Goog-Api-Key` header and never prints it. `tool/uat/test_tour_voice.py`, in
 `make test-tools`, fails and names `make tour-voice` when a line has no clip, or a clip's words,
 voice, file, length or speech start no longer match the manifest.
@@ -569,9 +569,8 @@ voice, file, length or speech start no longer match the manifest.
 **Timing.** One picture serves both languages, so each caption is held for the longer of its
 reading time and its voice: the first word `LEAD_MS` (250 ms) after the caption's first frame, then
 the longer of the line's two clips from its first word, then `TAIL_MS` (450 ms) before the caption
-goes
-([`support/tour.ts`](../app/uat/support/tour.ts)). The closing card stays at least four seconds, and
-longer if its line needs it. Before a caption goes up, `say()` waits for the screen to stop
+goes ([`support/tour.ts`](../app/uat/support/tour.ts)). The closing card stays at least four
+seconds, and longer if its line needs it. Before a caption goes up, `say()` waits for the screen to stop
 painting, so the caption's first frame is the first painted after it. `tour.json` records each
 line's segment, when its caption (or the card) went up and came down, and the band of the screen it
 covered; `tour_video.py` puts each on the video frame where it first shows, on the same frame grid
@@ -587,14 +586,14 @@ the music-only file is: stereo AAC-LC at 256 kb/s and 48 kHz.
 
 **The checks.** `tour_video.py` stops before the mix, naming `make tour-voice`, when a clip is out
 of date. Each narrated file then gets the music-only file's checks of its picture and stream, and
-of its sound: -16 LUFS (+- 0.5) with true peaks at or under -1.5 dBTP, its channels in balance, the
+of its sound: -16 LUFS (within 0.5 LU) with true peaks at or under -1.5 dBTP, its channels in balance, the
 music's onsets on the phone change and the closing card, and its highs and lows measured outside
 the voice and its ramps (speech has more above 6 kHz than the music allows). Each caption must
 appear on its first frame, in its band of the screen, and hold. Each clip must be found in the
 file: its first word within 30 ms of its place (the clip from 50 ms before its first word to
 250 ms after, cross-correlated with the file's sound at 8 kHz), its end before its caption comes
 down and before the next caption's first frame, the voice at least 10 dB over the music under it,
-and the music 11 dB (+- 1) down there (a least-squares fit of the file's sound to the clip and the
+and the music 10 to 12 dB down there (a least-squares fit of the file's sound to the clip and the
 music). Before a change to the words or the voice merges, a person listens to both
 ([owner actions](owner-actions.md#listen-to-the-product-tour)).
 
