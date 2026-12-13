@@ -225,19 +225,25 @@ web app ([details](roadmap/app-store.md#questions-for-the-owner)).
    trader details published); and whether a demo account for Apple's reviewers may live in
    production, and who resets it.
 4. Later, when the agent says a build is ready: add the pilot's iPhone users to TestFlight, internal
-   testers first, then submit the app to App Review.
-5. With the listing, if you want an app preview (it is optional): upload the preview file you
-   choose ([which](roadmap/app-store.md#questions-for-the-owner)) from the `product-tour` artifact
-   of the release's CI run to "iPhone with Dynamic Island (large display)", under English (U.K.),
-   and an Urdu one under Urdu (ur-PK) if you want one there too. Before you submit, set each
-   preview's poster frame to the time code the agent gives you (the receipt, a second into its
-   caption; [why](uat.md#app-store-preview)): Apple's default, 5 seconds in, falls on a tap between
-   captions, and a poster frame cannot be changed once the preview is approved. Processing takes up
-   to 24 hours.
+   testers first.
+5. With the listing, before you submit it, if you want an app preview (it is optional): upload the
+   preview file you choose ([which](roadmap/app-store.md#questions-for-the-owner)) to "iPhone with
+   Dynamic Island (large display)", under English (U.K.), and an Urdu one under Urdu (ur-PK) if you
+   want one there too. Then set each preview's poster frame to the time code the agent gives you
+   (the receipt, a second into its caption; [why](uat.md#app-store-preview)): Apple's default,
+   5 seconds in, falls on a tap between captions. App Store Connect takes previews, and changes to
+   a poster frame, only while the version is being prepared for submission or after it is
+   rejected, and a poster frame cannot be changed once the preview is approved. A preview takes up
+   to 24 hours to process after upload, and so does a poster frame, so leave a day before step 6.
+   The files are in the `product-tour` artifact of the release's CI run, which CI keeps for 30 days;
+   if it has expired, the agent runs CI again on the release's tag and gives you the files and the
+   poster frame's time code from that run, since the time code belongs to the file it was printed
+   with.
+6. Then submit the app to App Review.
 
-**Done when:** the membership is active (steps 1 to 3); steps 4 and 5 follow, and step 5 is done
-when each preview you uploaded shows the receipt as its poster in App Store Connect. **Then tell
-the agent:** that, the Team ID and your choices.
+**Done when:** the membership is active (steps 1 to 3); steps 4 to 6 follow, and step 5 is done
+when each preview you uploaded shows the receipt as its poster in App Store Connect, before step 6.
+**Then tell the agent:** that, the Team ID and your choices.
 
 ### Get the lawyer's review back and settle it
 
