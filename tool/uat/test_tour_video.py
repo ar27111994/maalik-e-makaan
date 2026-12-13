@@ -2128,8 +2128,30 @@ class EndCardTest(unittest.TestCase):
         self.assertRegex(
             found[0],
             r"^the end card does not hold from its first frame \(30\) to the last \(59\):"
-            r" \d+\.\d, over 1$",
+            r" frame 50 is \d+\.\d from it, over 1$",
         )
+
+    def test_a_card_that_changes_and_comes_back_does_not_hold(self) -> None:
+        # Its first and last frames alike, and another card between them: for ten frames, or
+        # for one anywhere in it. The first frame of the end card that differs is named.
+        for changed, frames in ((40, 10), (31, 1), (45, 1), (58, 1)):
+            with self.subTest(changed=changed, frames=frames):
+                video = self.video(
+                    f"returning-{changed}-{frames}",
+                    [
+                        ("white", None, 30),
+                        ("blue", 70, changed - 30),
+                        ("navy", 70, frames),
+                        ("blue", 70, 60 - changed - frames),
+                    ],
+                )
+                found = tour_video.end_card_problems(video, 30, 59, self.title)
+                self.assertEqual(len(found), 1, found)
+                self.assertRegex(
+                    found[0],
+                    r"^the end card does not hold from its first frame \(30\) to the last"
+                    rf" \(59\): frame {changed} is \d+\.\d from it, over 1$",
+                )
 
 
 class MainTest(unittest.TestCase):

@@ -679,7 +679,7 @@ cadence on the end card. Each gets every check the tour's files get, with the Ap
 numbers: 886 × 1920 exactly, and 15.5 to 29.5 seconds long (Apple's 15 to 30, half a second
 inside each end, since Apple does not say whether it measures the file or a stream). Two checks
 are its own: the end card must have the title card's cobalt at the top of the screen and hold to
-the last frame, and its poster frame must lie inside caption 04.
+the last frame, every frame of it as its first, and its poster frame must lie inside caption 04.
 
 **The poster** is not an image: App Store Connect shows a frame of the uploaded video, picked
 there, and a poster frame cannot be changed once the preview is approved. Its default is the

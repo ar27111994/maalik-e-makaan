@@ -167,8 +167,8 @@ VOICE_OVER, DUCK_SLACK = 10.0, 1.0
 SILENT = -70.0
 # The preview's end card is drawn as the tour's title card is, on `primary`: in CARD_BAND (its
 # top and foot as shares of the height), above all either card says, the two must differ by
-# less than CHANGE, and the end card must hold from its first frame to the video's last within
-# HOLD.
+# less than CHANGE, and every frame of the end card, to the video's last, must be within HOLD
+# of its first.
 CARD_BAND = (0.0, 0.1)
 
 
@@ -1683,13 +1683,16 @@ def timecode(frame: int) -> str:
 def end_card_problems(video: Path, frame: int, last: int, title: Path) -> list[str]:
     """What is wrong with [video]'s end card, from its first frame [frame] to its last [last]:
     it must be on the colour [title]'s first frame (the tour's title card) has in CARD_BAND,
-    and hold to the end."""
+    and hold to the end, every frame of it within HOLD of its first (the first that is not is
+    named)."""
     top, foot = band_rows(CARD_BAND)
 
     def rows(image: bytes) -> bytes:
         return image[top * THUMBNAIL[0] : foot * THUMBNAIL[0]]
 
-    images = thumbnails(video, [frame, last])
+    # Every frame of the card, from one pass of the decoder: a card that changes and comes back
+    # has its first and last frames alike.
+    images = thumbnails(video, list(range(frame, last + 1)))
     first = thumbnails(title, [0])[0]
     found = []
     unlike = difference(rows(images[frame]), rows(first))
@@ -1698,12 +1701,14 @@ def end_card_problems(video: Path, frame: int, last: int, title: Path) -> list[s
             f"the end card (frame {frame}) is not the title card's colour: {unlike:.1f} from it at"
             f" the top of the screen, not under {CHANGE:.0f}"
         )
-    drift = difference(images[frame], images[last])
-    if not drift <= HOLD:
-        found.append(
-            f"the end card does not hold from its first frame ({frame}) to the last ({last}):"
-            f" {drift:.1f}, over {HOLD:.0f}"
-        )
+    for later in range(frame + 1, last + 1):
+        drift = difference(images[frame], images[later])
+        if not drift <= HOLD:
+            found.append(
+                f"the end card does not hold from its first frame ({frame}) to the last ({last}):"
+                f" frame {later} is {drift:.1f} from it, over {HOLD:.0f}"
+            )
+            break
     return found
 
 
