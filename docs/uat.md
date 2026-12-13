@@ -485,10 +485,13 @@ It needs what `make test-uat` needs, and <!-- docs:tour-ffmpeg-min from tool/uat
    second with the index first, so the video plays while it downloads. It then checks the file
    against the App Store's specification for an app preview: the codec, profile and level;
    the size, progressive scan and square pixels; a constant 30 frames a second; a video bit rate
-   of at most 12 Mb/s (Apple's target is 10 to 12, so this is only a ceiling); the track
-   enabled; an `.mp4`, `.m4v` or `.mov` file with an MP4 or QuickTime brand, of at most 500 MB;
-   and the length (45 to 150 seconds; 15.5 to 29.5 for the App Store preview) and box order. Its
-   poster, `app/uat/build/tour/maalik-e-makaan-tour.jpg`, is taken from the Urdu receipt.
+   of at most 12 Mb/s (Apple's target is 10 to 12, so this is only a ceiling); an `.mp4`, `.m4v`
+   or `.mov` file with an MP4 or QuickTime brand, of at most 500 MB; its tracks: one video track,
+   none but video and audio (a track of another kind, or a second video track, is one no check
+   reads), every track enabled, and no display matrix that turns or flips the picture, so the
+   size checked is the size shown; and the length (45 to 150 seconds; 15.5 to 29.5 for the App
+   Store preview) and box order. Its poster, `app/uat/build/tour/maalik-e-makaan-tour.jpg`, is
+   taken from the Urdu receipt.
 6. It then adds the music and checks the result again (below), into
    `app/uat/build/tour/maalik-e-makaan-tour.mp4`.
 7. It adds the narration to the same picture and music, once in each language, and checks each

@@ -113,7 +113,12 @@ GOOD_AUDIO = {
     "duration": "74.854000",
     "disposition": {"default": 1, "dub": 0},
 }
-GOOD_CONTAINER = tour_video.Container(".mp4", 2_600_000, "isom")
+VIDEO_TRACK = tour_video.Track("video", enabled=True, matrix=None)
+AUDIO_TRACK = tour_video.Track("audio", enabled=True, matrix=None)
+GOOD_CONTAINER = tour_video.Container(".mp4", 2_600_000, "isom", (VIDEO_TRACK, AUDIO_TRACK))
+# The display matrix of a picture turned 90 degrees, as ffprobe prints it for a copy made with
+# ffmpeg's -display_rotation 90.
+TURNED = (0, -65536, 0, 65536, 0, 0, 0, 0, 1 << 30)
 GOOD_SOUND = tour_video.Sound(
     streams=[GOOD_AUDIO],
     video_seconds=74.833333,
@@ -365,7 +370,6 @@ class ProblemsTest(unittest.TestCase):
             "avg_frame_rate": "25/1",
             "r_frame_rate": "60/1",
             "bit_rate": "12500000",
-            "disposition": {"default": 0},
         }
         found = tour_video.problems(stream, 70.0, SIZE, 70.0, FASTSTART, bounds=BOUNDS)
         self.assertEqual(
@@ -381,7 +385,6 @@ class ProblemsTest(unittest.TestCase):
                 "frame rate 25/1, not 30/1",
                 "base frame rate 60/1, not 30/1",
                 "video bit rate 12500000 b/s, not at most 12,000,000",
-                "the video track is not enabled (its default disposition is not 1)",
             ],
         )
 
@@ -400,7 +403,6 @@ class ProblemsTest(unittest.TestCase):
                 "frame rate None, not 30/1",
                 "base frame rate None, not 30/1",
                 "video bit rate None b/s, not at most 12,000,000",
-                "the video track is not enabled (its default disposition is not 1)",
             ],
         )
         for change in ({"level": 0}, {"level": "40"}, {"bit_rate": "N/A"}, {"bit_rate": 229171}):
@@ -462,10 +464,18 @@ class ContainerTest(unittest.TestCase):
         self.assertEqual(tour_video.container_problems(GOOD_CONTAINER), [])
         for suffix, brand in ((".m4v", "M4V "), (".mov", "qt  "), (".mp4", "mp42")):
             with self.subTest(suffix=suffix, brand=brand):
-                found = tour_video.Container(suffix, 1, brand)
+                found = dataclasses.replace(GOOD_CONTAINER, suffix=suffix, size=1, brand=brand)
                 self.assertEqual(tour_video.container_problems(found), [])
         edge = dataclasses.replace(GOOD_CONTAINER, size=tour_video.LARGEST_FILE)
         self.assertEqual(tour_video.container_problems(edge), [])
+        # The video alone, before the music is muxed in, and a matrix that shows it as coded.
+        for tracks in (
+            (VIDEO_TRACK,),
+            (dataclasses.replace(VIDEO_TRACK, matrix=tour_video.AS_CODED), AUDIO_TRACK),
+        ):
+            with self.subTest(tracks=tracks):
+                found = dataclasses.replace(GOOD_CONTAINER, tracks=tracks)
+                self.assertEqual(tour_video.container_problems(found), [])
 
     def test_names_each_fault(self) -> None:
         for change, problem in (
@@ -479,6 +489,69 @@ class ContainerTest(unittest.TestCase):
             with self.subTest(problem=problem):
                 found = dataclasses.replace(GOOD_CONTAINER, **change)
                 self.assertEqual(tour_video.container_problems(found), [problem])
+
+    def test_names_each_fault_in_its_tracks(self) -> None:
+        off = dataclasses.replace(VIDEO_TRACK, enabled=False)
+        flipped = (-65536, 0, 0, 0, 65536, 0, 0, 0, 1 << 30)
+        for tracks, problems in (
+            ((AUDIO_TRACK,), ["0 video tracks, not 1"]),
+            ((), ["0 video tracks, not 1"]),
+            ((VIDEO_TRACK, AUDIO_TRACK, VIDEO_TRACK), ["2 video tracks, not 1"]),
+            (
+                (VIDEO_TRACK, AUDIO_TRACK, off),
+                [
+                    "2 video tracks, not 1",
+                    "track 3 (video) is not enabled (its default disposition is not 1)",
+                ],
+            ),
+            (
+                (off, AUDIO_TRACK),
+                ["track 1 (video) is not enabled (its default disposition is not 1)"],
+            ),
+            (
+                (VIDEO_TRACK, dataclasses.replace(AUDIO_TRACK, enabled=False)),
+                ["track 2 (audio) is not enabled (its default disposition is not 1)"],
+            ),
+            (
+                (VIDEO_TRACK, AUDIO_TRACK, tour_video.Track("subtitle", True, None)),
+                ["track 3 is subtitle, not video or audio"],
+            ),
+            (
+                (VIDEO_TRACK, AUDIO_TRACK, tour_video.Track("data", False, None)),
+                [
+                    "track 3 is data, not video or audio",
+                    "track 3 (data) is not enabled (its default disposition is not 1)",
+                ],
+            ),
+            (
+                (dataclasses.replace(VIDEO_TRACK, matrix=TURNED), AUDIO_TRACK),
+                [
+                    "track 1 (video) has a display matrix (0 -65536 0 65536 0 0 0 0 1073741824),"
+                    " which turns or flips the picture as it is shown"
+                ],
+            ),
+            (
+                (dataclasses.replace(VIDEO_TRACK, matrix=flipped), AUDIO_TRACK),
+                [
+                    "track 1 (video) has a display matrix (-65536 0 0 0 65536 0 0 0 1073741824),"
+                    " which turns or flips the picture as it is shown"
+                ],
+            ),
+        ):
+            with self.subTest(tracks=tracks):
+                found = dataclasses.replace(GOOD_CONTAINER, tracks=tracks)
+                self.assertEqual(tour_video.container_problems(found), problems)
+
+    def test_reads_the_display_matrix_from_ffprobes_side_data(self) -> None:
+        printed = (
+            "\n00000000:            0      -65536           0\n00000001:        65536           0"
+            "           0\n00000002:            0           0  1073741824\n"
+        )
+        matrix = {"side_data_type": "Display Matrix", "displaymatrix": printed, "rotation": 90}
+        other = {"side_data_type": "Stereo 3D", "type": "2D"}
+        self.assertEqual(tour_video.display_matrix({"side_data_list": [other, matrix]}), TURNED)
+        self.assertIsNone(tour_video.display_matrix({"side_data_list": [other]}))
+        self.assertIsNone(tour_video.display_matrix({"codec_type": "audio"}))
 
     def test_the_video_checks_carry_the_files(self) -> None:
         found = tour_video.problems(
@@ -509,14 +582,6 @@ class SoundProblemsTest(unittest.TestCase):
             (
                 {"streams": [{**GOOD_AUDIO, "channel_layout": "2 channels"}]},
                 "audio channel layout 2 channels, not stereo",
-            ),
-            (
-                {"streams": [{**GOOD_AUDIO, "disposition": {"default": 0}}]},
-                "the audio track is not enabled (its default disposition is not 1)",
-            ),
-            (
-                {"streams": [{k: v for k, v in GOOD_AUDIO.items() if k != "disposition"}]},
-                "the audio track is not enabled (its default disposition is not 1)",
             ),
             (
                 {"streams": [{**GOOD_AUDIO, "duration": "74.900000"}]},
@@ -1499,9 +1564,9 @@ class NarrationProblemsTest(unittest.TestCase):
             ({"stream": {**GOOD_STREAM, "level": 42}}, "level 42, not 1 to 40"),
             ({"container": dataclasses.replace(GOOD_CONTAINER, size=600_000_000)},
              "600,000,000 bytes, over 524,288,000 (500 MB)"),
-            ({"sound": dataclasses.replace(GOOD_NARRATED_SOUND, streams=[
-                {**GOOD_AUDIO, "disposition": {"default": 0}}])},
-             "the audio track is not enabled"),
+            ({"container": dataclasses.replace(GOOD_CONTAINER, tracks=(
+                VIDEO_TRACK, dataclasses.replace(AUDIO_TRACK, enabled=False)))},
+             "track 2 (audio) is not enabled"),
             ({"voices": {}}, "the Urdu clip of 01-a was not measured"),
             ({"voices": {"01-a": voice(None, 12.0, 11.0)}},
              "the Urdu clip of 01-a is not where it was placed: it does not match the sound"),
@@ -1815,7 +1880,10 @@ class AppStoreTest(unittest.TestCase):
         stream, seconds = tour_video.probe(video)
         sound = tour_video.listen(video, music, {})
         found = tour_video.container(video)
-        self.assertEqual(found, tour_video.Container(".mp4", video.stat().st_size, "isom"))
+        self.assertEqual(
+            found,
+            tour_video.Container(".mp4", video.stat().st_size, "isom", (VIDEO_TRACK, AUDIO_TRACK)),
+        )
         self.assertEqual(
             tour_video.problems(
                 stream, seconds, SIZE, 16.0, tour_video.boxes(video.read_bytes()),
@@ -1823,6 +1891,7 @@ class AppStoreTest(unittest.TestCase):
             ),
             [],
         )  # fmt: skip
+        self.assertEqual(tour_video.container_problems(tour_video.container(silent)), [])
         self.assertEqual((stream["level"], stream["width"], stream["height"]), (40, 886, 1920))
         self.assertEqual(sound.streams[0]["channel_layout"], "stereo")
         # The label and the limit it stands for: Level 4.0's picture buffer holds four
@@ -1837,27 +1906,77 @@ class AppStoreTest(unittest.TestCase):
         data = video.read_bytes()
         first = data.index(b"tkhd")
         second = data.index(b"tkhd", first + 4)
-        for at, kind in ((first, "video"), (second, "audio")):
+        for at, number, kind in ((first, 1, "video"), (second, 2, "audio")):
             with self.subTest(kind=kind):
                 self.assertEqual(data[at + 5 : at + 8], b"\x00\x00\x03")  # enabled, in movie
                 copy = bytearray(data)
                 copy[at + 7] &= 0xFE
                 off = self.root / f"off-{kind}.mp4"
                 off.write_bytes(bytes(copy))
-                command = ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(off)]
-                streams = json.loads(
-                    subprocess.run(  # noqa: S603 - ffprobe from PATH
-                        command, check=True, capture_output=True, text=True
-                    ).stdout
-                )["streams"]
-                picture, audio = streams
+                picture, _ = tour_video.probe(off)
                 found = tour_video.problems(
                     picture, seconds, SIZE, 16.0, tour_video.boxes(off.read_bytes()),
-                    bounds=(15.5, 29.5),
-                    sound=dataclasses.replace(sound, streams=[audio]),
+                    bounds=(15.5, 29.5), sound=tour_video.listen(off, music, {}),
+                    container=tour_video.container(off),
                 )  # fmt: skip
-                problem = f"the {kind} track is not enabled (its default disposition is not 1)"
+                problem = (
+                    f"track {number} ({kind}) is not enabled (its default disposition is not 1)"
+                )
                 self.assertEqual(found, [problem])
+
+    def test_a_track_the_checks_do_not_read_or_a_turned_picture_is_refused(self) -> None:
+        silent = self.encode(16, "silent")
+        music = noise_music(16.0, self.root)
+        video = self.root / "preview.mp4"
+        subprocess.run(tour_video.mux_command(silent, music, video), check=True)  # noqa: S603
+        captions = self.root / "captions.srt"
+        captions.write_text("1\n00:00:00,000 --> 00:00:02,000\nA line.\n", encoding="utf-8")
+        copy = ["-map", "0", "-c", "copy"]
+        turned = (
+            "track 1 (video) has a display matrix (0 -65536 0 65536 0 0 0 0 1073741824),"
+            " which turns or flips the picture as it is shown"
+        )
+        flipped = (
+            "track 1 (video) has a display matrix (-65536 0 0 0 65536 0 0 0 1073741824),"
+            " which turns or flips the picture as it is shown"
+        )
+        for name, before, after, problems in (
+            # A second video track, enabled (as copied) and not, is one no check reads.
+            ("second", [], ["-i", str(silent), *copy, "-map", "1:v"], ["2 video tracks, not 1"]),
+            (
+                "second-off",
+                [],
+                ["-i", str(silent), *copy, "-map", "1:v", "-disposition:v:1", "0"],
+                [
+                    "2 video tracks, not 1",
+                    "track 3 (video) is not enabled (its default disposition is not 1)",
+                ],
+            ),
+            (
+                "captions",
+                [],
+                ["-i", str(captions), *copy, "-map", "1", "-c:s", "mov_text"],
+                ["track 3 is subtitle, not video or audio"],
+            ),
+            # A display matrix: the stream is still 886 x 1920, but shown otherwise.
+            ("turned", ["-display_rotation", "90"], copy, [turned]),
+            ("flipped", ["-display_hflip"], copy, [flipped]),
+        ):
+            with self.subTest(name):
+                mutant = self.root / f"{name}.mp4"
+                command = [
+                    "ffmpeg", "-v", "error", "-y", *before, "-i", str(video), *after,
+                    "-movflags", "+faststart", str(mutant),
+                ]  # fmt: skip
+                subprocess.run(command, check=True)  # noqa: S603 - ffmpeg, a test fixture
+                stream, seconds = tour_video.probe(mutant)
+                self.assertEqual((stream["width"], stream["height"]), (886, 1920))
+                found = tour_video.problems(
+                    stream, seconds, SIZE, 16.0, tour_video.boxes(mutant.read_bytes()),
+                    bounds=(15.5, 29.5), sound=tour_video.listen(mutant, music, {}),
+                    container=tour_video.container(mutant),
+                )  # fmt: skip
+                self.assertEqual(found, problems)
 
     def test_without_the_level_x264_signals_4_2_and_the_check_refuses_it(self) -> None:
         def unlevelled(listing: Path, video: Path) -> list[str]:

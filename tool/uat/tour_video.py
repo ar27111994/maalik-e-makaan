@@ -17,24 +17,27 @@ here exactly (frame_at()).
 
 The video is then checked: ffprobe for the codec, its profile and level, the
 size, progressive scan, square pixels, a constant 30 frames a second, a bit
-rate under the App Store's 12 Mb/s, the track enabled, and the length (the
-length the list asked for, within a frame or two, and within the video's
-bounds); the file for its suffix, its brand (an MP4 or QuickTime one) and a
-size under the App Store's 500 MB; and its top-level boxes for the index
-('moov') before the data ('mdat'), so it starts playing while it downloads.
+rate under the App Store's 12 Mb/s, and the length (the length the list
+asked for, within a frame or two, and within the video's bounds); the file
+for its suffix, its brand (an MP4 or QuickTime one), a size under the App
+Store's 500 MB, and its tracks: one video track, no track but video and
+audio, every track enabled, and none with a display matrix that turns or
+flips the picture, so the size checked is the size shown; and its top-level
+boxes for the index ('moov') before the data ('mdat'), so it starts playing
+while it downloads.
 
 Then the music (tool/uat/tour_music.py) is made to fit it: the video's
 length, the change of phone (the second segment's start) and the closing
 card (the first frame painted after the tour's closing mark), on the
 video's frames. It is muxed in as AAC-LC at 256 kb/s, 48 kHz stereo (what the App
 Store takes for an app preview's sound), with the video stream copied, and
-the result is checked again: one audio stream of that kind (stereo, its track
-enabled), as long as the video, at -18 LUFS (+- 0.5) with a true peak under -1.5 dBTP (ebur128), little
-above 6 kHz or below 60 Hz, left and right in balance, and the music's first
-onsets just after the change of phone and the closing card. The picture is
-checked at those two marks too: it must change on the mark's frame and then
-hold still, so the music lands on the card going up, not on a repaint just
-before it. It writes
+the result is checked again, the file and its tracks too: one audio stream
+of that kind (stereo), as long as the video, at -18 LUFS (+- 0.5) with a true
+peak under -1.5 dBTP (ebur128), little above 6 kHz or below 60 Hz, left and
+right in balance, and the music's first onsets just after the change of
+phone and the closing card. The picture is checked at those two marks too:
+it must change on the mark's frame and then hold still, so the music lands
+on the card going up, not on a repaint just before it. It writes
 maalik-e-makaan-tour.mp4 and a poster (the moment the tour marks: the Urdu
 receipt) beside the frames.
 
@@ -107,6 +110,14 @@ VIDEO_CEILING = 12_000_000
 SUFFIXES = (".mp4", ".m4v", ".mov")
 BRANDS = ("isom", "iso2", "mp41", "mp42", "M4V", "qt")
 LARGEST_FILE = 524_288_000
+# The tracks the checks read: the first video track (probe()) and the audio (listen()). A track
+# of any other kind, or a second video track, would go unchecked, so the file may have none.
+KINDS = ("video", "audio")
+# The display matrix that shows a picture as it is coded, as ffprobe prints a track's nine
+# numbers (16.16 fixed point, the last column 2.30); ffprobe reports no matrix for it. Any
+# other turns or flips the picture as it is shown, so a viewer would not see what the checks
+# read: turned 90 degrees, an 886 x 1920 picture shows as 1920 x 886.
+AS_CODED = (65536, 0, 0, 0, 65536, 0, 0, 0, 1 << 30)
 # The soundtrack in the MP4: AAC-LC, 48 kHz stereo, at the App Store's rate.
 AUDIO_RATE = 48_000
 AUDIO_BITRATE = "256k"
@@ -422,8 +433,6 @@ def problems(
     rate = stream.get("bit_rate")
     if not (isinstance(rate, str) and rate.isdigit() and int(rate) <= VIDEO_CEILING):
         found.append(f"video bit rate {rate} b/s, not at most {VIDEO_CEILING:,}")
-    if (stream.get("disposition") or {}).get("default") != 1:
-        found.append("the video track is not enabled (its default disposition is not 1)")
     if abs(seconds - wanted) > 2 / FPS:
         found.append(f"{seconds:.2f} s long, but the frames add up to {wanted:.2f} s")
     shortest, longest = bounds
@@ -445,25 +454,58 @@ def problems(
 
 
 @dataclass(frozen=True)
+class Track:
+    """One track of a video file, as container() reads it: its kind (ffprobe's codec_type),
+    whether it is enabled (its tkhd box's flag, which ffprobe reports as the default
+    disposition), and its display matrix (display_matrix(); None for none)."""
+
+    kind: str
+    enabled: bool
+    matrix: tuple[int, ...] | None
+
+
+@dataclass(frozen=True)
 class Container:
-    """What container() reads of a video file: its suffix, its size in bytes, and the major
-    brand of its ftyp box (None without one)."""
+    """What container() reads of a video file: its suffix, its size in bytes, the major brand
+    of its ftyp box (None without one), and its tracks, in order."""
 
     suffix: str
     size: int
     brand: str | None
+    tracks: tuple[Track, ...]
+
+
+def display_matrix(stream: dict) -> tuple[int, ...] | None:
+    """The nine numbers of the display matrix in ffprobe's [stream], row by row, or None for a
+    stream with none."""
+    for data in stream.get("side_data_list", []):
+        if data.get("side_data_type") == "Display Matrix":
+            # Rows such as "00000001:        65536           0           0": a label, then three.
+            rows = [
+                row.split(":", 1)[1] for row in data["displaymatrix"].splitlines() if ":" in row
+            ]
+            return tuple(int(number) for row in rows for number in row.split())
+    return None
 
 
 def container(video: Path) -> Container:
     """[video]'s Container, as ffprobe reads the file."""
-    command = [
-        "ffprobe", "-v", "error", "-show_entries", "format=size:format_tags=major_brand",
-        "-of", "json", str(video),
-    ]  # fmt: skip
+    command = ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(video)]
     # ffprobe from PATH, on the file this script wrote.
     done = subprocess.run(command, check=True, capture_output=True, text=True)  # noqa: S603
-    found = json.loads(done.stdout)["format"]
-    return Container(video.suffix, int(found["size"]), found.get("tags", {}).get("major_brand"))
+    report = json.loads(done.stdout)
+    found = report["format"]
+    tracks = tuple(
+        Track(
+            kind=stream["codec_type"],
+            enabled=(stream.get("disposition") or {}).get("default") == 1,
+            matrix=display_matrix(stream),
+        )
+        for stream in report.get("streams", [])
+    )
+    return Container(
+        video.suffix, int(found["size"]), found.get("tags", {}).get("major_brand"), tracks
+    )
 
 
 def container_problems(found: Container) -> list[str]:
@@ -475,6 +517,22 @@ def container_problems(found: Container) -> list[str]:
         result.append(f"major brand {found.brand}, not an MP4 or QuickTime one")
     if found.size > LARGEST_FILE:
         result.append(f"{found.size:,} bytes, over {LARGEST_FILE:,} (500 MB)")
+    videos = sum(track.kind == "video" for track in found.tracks)
+    if videos != 1:
+        result.append(f"{videos} video tracks, not 1")
+    for number, track in enumerate(found.tracks, 1):
+        if track.kind not in KINDS:
+            result.append(f"track {number} is {track.kind}, not {' or '.join(KINDS)}")
+        if not track.enabled:
+            result.append(
+                f"track {number} ({track.kind}) is not enabled (its default disposition is not 1)"
+            )
+        if track.matrix not in (None, AS_CODED):
+            result.append(
+                f"track {number} ({track.kind}) has a display matrix"
+                f" ({' '.join(map(str, track.matrix))}), which turns or flips the picture as it"
+                " is shown"
+            )
     return result
 
 
@@ -535,8 +593,6 @@ def sound_problems(sound: Sound, loudness: float = LOUDNESS) -> list[str]:
         found.append(f"{stream.get('channels')} audio channels, not 2")
     if stream.get("channel_layout") != "stereo":
         found.append(f"audio channel layout {stream.get('channel_layout')}, not stereo")
-    if (stream.get("disposition") or {}).get("default") != 1:
-        found.append("the audio track is not enabled (its default disposition is not 1)")
     seconds = float(stream.get("duration", "nan"))
     if not abs(seconds - sound.video_seconds) <= AUDIO_SLACK:
         found.append(f"audio {seconds:.3f} s long, the video {sound.video_seconds:.3f} s")
