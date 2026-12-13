@@ -40,6 +40,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -802,8 +803,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("out", type=Path, help="the WAV to write")
     args = parser.parse_args(argv)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    made, piece = make(args.length, args.change, args.closing, args.out.parent)
-    made.replace(args.out)
+    # make() writes tour-music.* into its directory: a directory of its own, on the same file
+    # system as [out], so a tour's own master beside [out] is never overwritten.
+    with tempfile.TemporaryDirectory(dir=args.out.parent) as work:
+        made, piece = make(args.length, args.change, args.closing, Path(work))
+        made.replace(args.out)
     shape = piece.fit
     print(
         f"✓ {args.out} · A {shape.bars_a} bars at {240 / shape.bar_a:.1f} a minute"

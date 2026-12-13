@@ -996,6 +996,34 @@ class MainTest(unittest.TestCase):
             written = "".join(call.args[0] for call in stdout.write.call_args_list)
             self.assertIn("A 11 bars at 77.4 a minute · B 12 bars at 78.3", written)
 
+    def test_another_name_leaves_the_tour_master_beside_it(self) -> None:
+        piece = tour_music.score(*RECORDED)
+
+        def fake(length: float, change: float, closing: float, directory: Path):
+            made = directory / "tour-music.wav"
+            made.write_bytes(b"RIFF")
+            (directory / "tour-music.graph").write_text("new\n", encoding="utf-8")
+            return made, piece
+
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            (directory / "tour-music.wav").write_bytes(b"KEEP")
+            (directory / "tour-music.graph").write_text("old\n", encoding="utf-8")
+            with (
+                mock.patch.object(tour_music, "make", side_effect=fake),
+                mock.patch("sys.stdout"),
+            ):
+                out = directory / "alternate.wav"
+                self.assertEqual(tour_music.main([*map(str, RECORDED), str(out)]), 0)
+            self.assertEqual((directory / "tour-music.wav").read_bytes(), b"KEEP")
+            self.assertEqual((directory / "tour-music.graph").read_text(encoding="utf-8"), "old\n")
+            self.assertEqual(out.read_bytes(), b"RIFF")
+            # Nothing else is left behind: not the graph, nor the directory it was made in.
+            self.assertEqual(
+                sorted(path.name for path in directory.iterdir()),
+                ["alternate.wav", "tour-music.graph", "tour-music.wav"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
