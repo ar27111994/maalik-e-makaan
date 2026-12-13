@@ -192,13 +192,17 @@ test-uat: ## UAT: the web app in Chromium against a local Supabase stack, every 
 tour: ## The product tour: the web app recorded through the demo portfolio, encoded with its music to app/uat/build/tour/ (docs/uat.md)
 	tool/uat/tour.sh
 
+.PHONY: tour-voice
+tour-voice: ## The product tour's voice clips: each line of app/uat/tour/narration.json said in English and Urdu by Google Cloud Text-to-Speech, made again only when missing or out of date (docs/uat.md, Narration)
+	python3 tool/uat/tour_voice.py
+
 .PHONY: test-web
 test-web: ## Website checks, unit tests, build, e2e and Lighthouse on a page subset (CI's website job)
 	cd website && npm run check && npm test && npm run deck && npm run build && npm run test:e2e \
 	  && npm run lighthouse:ci
 
 .PHONY: test-tools
-test-tools: ## Unit tests of the repository tooling (coverage gate, text guard, plain-Urdu guard, markdownlint's relative-links rule, migration lint, tokens, icons, fonts, web and iOS packaging, the store screenshots, Android manifest, roadmap, same-repository workflow calls and the actionlint canary, CI's commit-message ranges and concurrency, release provenance, the stack's reserved ports, the product tour's encoder and music, formal installer, time-zone reference, amount lexicon and vector checks, the command map's rows)
+test-tools: ## Unit tests of the repository tooling (coverage gate, text guard, plain-Urdu guard, markdownlint's relative-links rule, migration lint, tokens, icons, fonts, web and iOS packaging, the store screenshots, Android manifest, roadmap, same-repository workflow calls and the actionlint canary, CI's commit-message ranges and concurrency, release provenance, the stack's reserved ports, the product tour's encoder, music and voice clips, formal installer, time-zone reference, amount lexicon and vector checks, the command map's rows)
 	python3 -m unittest discover -s tool -p 'test_*.py'
 	python3 -m unittest discover -s tool/coverage -p 'test_*.py'
 	python3 -m unittest discover -s tool/db -p 'test_*.py'
