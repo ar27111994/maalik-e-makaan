@@ -113,6 +113,33 @@ export async function expectNothingPersonal(page: Page, where: string): Promise<
   expect(await personalNumbers(page), `personal numbers on ${where}`).toEqual([]);
 }
 
+/**
+ * One line the tour says (app/uat/tour/narration.json): its caption in English and Urdu, what
+ * the voice says where that differs, and whether it is said over the closing card instead.
+ */
+export interface Line {
+  id: string;
+  english: string;
+  urdu: string;
+  spokenEnglish?: string;
+  spokenUrdu?: string;
+  card?: boolean;
+}
+
+/** The tour's words, in the order it says them: app/uat/tour/narration.json, their one source. */
+export const lines: readonly Line[] = (
+  JSON.parse(readFileSync(join(__dirname, "..", "tour", "narration.json"), "utf8")) as {
+    lines: Line[];
+  }
+).lines;
+
+/** The line [id] of app/uat/tour/narration.json. */
+export function line(id: string): Line {
+  const found = lines.find((each) => each.id === id);
+  if (!found) throw new Error(`app/uat/tour/narration.json has no line ${id}`);
+  return found;
+}
+
 /** How long a caption stays, from its length: about 15 characters a second. */
 export function readingTime(english: string, urdu: string): number {
   const characters = Math.max(english.length, urdu.length);
@@ -210,11 +237,14 @@ function overlaps(one: Box, other: Box): boolean {
 }
 
 /**
- * Shows a caption in English and Urdu and waits while it is read: each line
- * in its script's `title` role. It fails, before it shows, if what [scene] is
- * about is off screen or would be under the caption.
+ * Shows line [id]'s caption, in English and Urdu, and waits while it is read:
+ * each language in its script's `title` role. [film] notes the line as said.
+ * It fails, before it shows, if what [scene] is about is off screen or would
+ * be under the caption.
  */
-export async function say(page: Page, english: string, urdu: string, scene: Scene): Promise<void> {
+export async function say(page: Page, film: Recording, id: string, scene: Scene): Promise<void> {
+  const { english, urdu, card } = line(id);
+  if (card) throw new Error(`${id} is said over the closing card, not as a caption`);
   const html = `<div style="${captionStyle(scene.at ?? "bottom")}">
        <div style="${typeStyle("latin", "title")}">${english}</div>
        <div dir="rtl" lang="ur" style="font-family: TourUrdu, sans-serif;
@@ -235,6 +265,7 @@ export async function say(page: Page, english: string, urdu: string, scene: Scen
       );
     }
   }
+  film.said(id);
   await overlay(page, html, readingTime(english, urdu));
 }
 
@@ -475,6 +506,8 @@ export interface Segment {
 export class Recording {
   private readonly frames: Segment["frames"] = [];
   private readonly cuts: Segment["cuts"] = [];
+  /** The ids of the lines said while recording, in order. */
+  readonly spoken: string[] = [];
 
   private constructor(
     private readonly page: Page,
@@ -510,6 +543,11 @@ export class Recording {
     // From the clock's start, so no part of a frame painted before this is kept.
     recording.cuts.push({ from: 0, to: Date.now() });
     return recording;
+  }
+
+  /** Notes that line [id] of narration.json is said in this stretch. */
+  said(id: string): void {
+    this.spoken.push(id);
   }
 
   /**

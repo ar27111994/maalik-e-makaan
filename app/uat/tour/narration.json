@@ -1,0 +1,63 @@
+{
+  "$comment": "The product tour's words, in the order the tour says them (docs/uat.md, Narration): the one source for the captions tour.spec.ts shows and the clips tool/uat/tour_voice.py makes (make tour-voice). Each line's english and urdu are its caption, word for word; spokenEnglish and spokenUrdu, where given, are what the voice says instead (a figure in rupees, a respelling). The line with card: true is said over the closing card, which shows its own text, so its english and urdu are only spoken. An id names the line's clips, so keep it when the words change.",
+  "lines": [
+    {
+      "id": "01-imran",
+      "english": "Imran looks after the family’s properties. He uses the app in Urdu.",
+      "urdu": "عمران خاندان کی جائیدادوں کی دیکھ بھال کرتے ہیں۔ وہ ایپ اردو میں چلاتے ہیں۔"
+    },
+    {
+      "id": "02-who-owes",
+      "english": "The first screen shows who owes what.",
+      "urdu": "پہلی اسکرین پر ہی نظر آتا ہے کہ کس کے ذمے کتنا باقی ہے۔"
+    },
+    {
+      "id": "03-zafar-pays",
+      "english": "Zafar Mobiles pays Rs 90,000 in cash.",
+      "spokenEnglish": "Zafar Mobiles pays 90,000 rupees in cash.",
+      "urdu": "ظفر موبائلز نے 90,000 روپے نقد دیے۔"
+    },
+    {
+      "id": "04-receipt",
+      "english": "A numbered receipt, at once. The oldest rent is paid first.",
+      "urdu": "فوراً نمبر والی رسید۔ سب سے پرانا کرایہ پہلے ادا ہوتا ہے۔"
+    },
+    {
+      "id": "05-share",
+      "english": "He can send it to Zafar as a PDF, in Urdu or English.",
+      "urdu": "وہ اسے پی ڈی ایف میں ظفر کو بھیج سکتے ہیں، اردو یا انگریزی میں۔"
+    },
+    {
+      "id": "06-ahmed",
+      "english": "Ahmed owns the properties and lives abroad. He reads the same records in English.",
+      "urdu": "احمد جائیدادوں کے مالک ہیں اور ملک سے باہر رہتے ہیں۔ وہ یہی حساب انگریزی میں دیکھتے ہیں۔"
+    },
+    {
+      "id": "07-payment-arrives",
+      "english": "Imran’s payment is already here.",
+      "urdu": "عمران کی درج کی ہوئی ادائیگی یہاں پہنچ چکی ہے۔"
+    },
+    {
+      "id": "08-cash-in-hand",
+      "english": "Cash in hand shows who holds the cash.",
+      "urdu": "ہاتھ میں نقدی سے پتا چلتا ہے کہ نقد رقم کس کے پاس ہے۔"
+    },
+    {
+      "id": "09-handover",
+      "english": "Imran sent Rs 120,000 by Raast. Ahmed confirms it arrived.",
+      "spokenEnglish": "Imran sent 120,000 rupees by Raast. Ahmed confirms it arrived.",
+      "urdu": "عمران نے راست سے 120,000 روپے بھیجے۔ احمد تصدیق کرتے ہیں کہ رقم مل گئی۔"
+    },
+    {
+      "id": "10-tax-year",
+      "english": "At tax time, a statement for his tax adviser, property by property.",
+      "urdu": "ٹیکس کے وقت، ہر جائیداد کی اسٹیٹمنٹ ٹیکس مشیر کے لیے تیار۔"
+    },
+    {
+      "id": "11-closing",
+      "card": true,
+      "english": "Maalik-e-Makaan. Rent, tenants and receipts, in Urdu and English.",
+      "urdu": "مالکِ مکان۔ کرایہ، کرایہ دار اور رسیدیں، اردو اور انگریزی میں۔"
+    }
+  ]
+}
