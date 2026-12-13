@@ -34,9 +34,9 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   443 to 473 ms after its longer clip (405 to 448 ms in the run before), every first word within 0.1
   ms of its place, -16.1 LUFS and -2.3 dBTP in both languages, and the closing card pixel for pixel
   the one before. CI's `product-tour` artifact carries the three videos and the poster
-  (`docs/uat.md`, Narration). Still open, in `docs/owner-actions.md`: the listening check, now with
-  the Urdu accent (Google lists its Urdu voices only as Urdu (India)), the brand name, Raast,
-  rupees, Zafar Mobiles and the two amounts said aloud. The clips are committed to this public
+  (`docs/uat.md`, Narration). The owner listened to all three videos on 13 December, the Urdu
+  accent, the brand name, Raast, rupees, Zafar Mobiles and the two amounts included, and passed
+  them ("Done. Good to go"). The clips are committed to this public
   repository outside its MIT licence (D-28, `app/uat/tour/voice/README.md`); what Google Cloud's
   terms allow for Text-to-Speech audio is still open, on the lawyer's list.
 
@@ -55,8 +55,8 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   its phrases end at the phone change and its cadence on the closing card, both put on the frame
   where the card goes up. It is mastered to -18 LUFS and -1.5 dBTP and muxed as AAC-LC at
   256 kb/s and 48 kHz; `tour_video.py` checks the stream, its loudness, its timing and the
-  picture at both marks. Still open: a person's listening check on a phone speaker and
-  headphones (`docs/owner-actions.md`), and a 15 to 30-second cut for the App Store's app preview.
+  picture at both marks. The owner listened and passed it on 13 December (with the narration).
+  Still open: a 15 to 30-second cut for the App Store's app preview.
   The narration (above) followed the same day.
 
 - **The store screenshots are goldens, so they follow the app.** The owner asked on 12 December

@@ -592,9 +592,10 @@ music alone ([details](uat.md#soundtrack)), and `maalik-e-makaan-tour-en.mp4` an
 `maalik-e-makaan-tour-ur.mp4` with the voice you chose saying each caption in English or in Urdu
 ([details](uat.md#narration)). They pass the checks `make tour` runs (loudness and peaks, the
 music's balance and its timing at the phone change and the closing card, and each line's voice
-in its place and clear of the music), but nobody has listened to them yet. You may send a video
-to other programmes, and a change to the music or the words should not merge until a person has
-heard it.
+in its place and clear of the music). You listened to all three on 13 December 2026 and passed
+them ("Done. Good to go"). You may send a video to other programmes. Listen again, with the steps
+below, when a pull request changes the music, the words or the voice: it should not merge until a
+person has heard it.
 
 1. Download the `product-tour` artifact from the latest CI run on `main`, or from the pull request
    that changes the music or the words (Actions, CI, the run, Artifacts). Unzip it: it holds the
@@ -711,8 +712,9 @@ DNS record, a Vercel project or an Auth setting.
   [lawyer's list](roadmap/legal-review.md#design).
 - 13 December 2026: you chose Charon, a Google Cloud Text-to-Speech voice, for the product tour
   in both English and Urdu, from eight voices on a listening page. The tour now has a narrated
-  video in each language beside the one with music alone ([details](uat.md#narration));
-  [listening to them](#listen-to-the-product-tour) is still to do.
+  video in each language beside the one with music alone ([details](uat.md#narration)); you
+  [listened to all three](#listen-to-the-product-tour) the same day and passed them ("Done. Good to
+  go").
 - 12 December 2026: you chose not to move the website and the web app to `mmakaan.tech`, so round
   one of the .tech fund is skipped: an entry had to run on .tech when it was submitted ([its later
   rounds](#later-decisions-not-due-yet)).
