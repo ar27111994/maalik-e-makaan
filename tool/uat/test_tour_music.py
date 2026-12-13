@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import array
+import itertools
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -131,13 +135,65 @@ class FitTest(unittest.TestCase):
         self.assertAlmostEqual(tour_music.cost(3.0, 3.0), 0.5 * abs(math.log(3.0 / 3.2)))
         self.assertGreater(tour_music.cost(3.1, 3.3), tour_music.cost(3.2, 3.2))
 
-    def test_a_tempo_outside_64_to_92_names_its_section(self) -> None:
-        with self.assertRaisesRegex(ValueError, r"section A \(60.000 s\) would be 48.0"):
-            tour_music.fit(60.0, 90.0)
-        with self.assertRaisesRegex(ValueError, r"section B \(60.000 s\) would be 52.0"):
-            tour_music.fit(30.0, 90.0)
-        with self.assertRaisesRegex(ValueError, r"section A \(25.000 s\) would be 105.6"):
-            tour_music.fit(25.0, 45.0)
+    def test_a_section_no_count_fits_names_itself_and_its_nearest(self) -> None:
+        for (change, closing), message in (
+            (
+                (60.0, 90.0),
+                re.escape(
+                    "section A (60.000 s) fits no 9 to 12 bars at 64 to 92 beats a minute: the"
+                    " nearest is 12 bars at 48.0"
+                ),
+            ),
+            ((30.0, 90.0), r"section B \(60\.000 s\) fits no 9 to 13 bars .* 13 bars at 52\.0$"),
+            # A fits (9 bars at 86.4), so B is the one named: 20 s is 108 at the fewest bars.
+            ((25.0, 45.0), r"section B \(20\.000 s\) fits no 9 to 13 bars .* 9 bars at 108\.0$"),
+            ((22.0, 50.0), r"section A \(22\.000 s\) fits no 9 to 12 bars .* 9 bars at 98\.2$"),
+        ):
+            with (
+                self.subTest(marks=(change, closing)),
+                self.assertRaisesRegex(ValueError, message),
+            ):
+                tour_music.fit(change, closing)
+
+    def test_a_cheaper_pair_out_of_tempo_never_wins(self) -> None:
+        # A 33.8 s: 9 bars would be 63.9 a minute, and (9, 13) is the cheapest pair of all, but
+        # out of range; (10, 13) is the cheapest in it, at 71.0 and 66.4.
+        span_b = 80.8 - 33.8
+        self.assertLess(
+            tour_music.cost(33.8 / 9, span_b / 13), tour_music.cost(33.8 / 10, span_b / 13)
+        )
+        shape = tour_music.fit(33.8, 80.8)
+        self.assertEqual((shape.bars_a, shape.bars_b), (10, 13))
+        self.assertEqual(round(240 / shape.bar_a, 1), 71.0)
+        self.assertEqual(round(240 / shape.bar_b, 1), 66.4)
+
+    def test_every_span_some_pair_fits_is_fitted_in_tempo_at_the_least_cost(self) -> None:
+        # M and C - M from 22 to 50 s on a 0.1 s grid: 78,961 pairs of spans.
+        spans = [tenths / 10 for tenths in range(220, 501)]
+        for change in spans:
+            fits_a = [n for n in tour_music.BARS_A if tour_music.in_tempo(change, n)]
+            for span in spans:
+                closing = change + span
+                span_b = closing - change  # as fit() works it out
+                fits_b = [n for n in tour_music.BARS_B if tour_music.in_tempo(span_b, n)]
+                if not fits_a or not fits_b:
+                    with self.assertRaises(ValueError):
+                        tour_music.fit(change, closing)
+                    continue
+                shape = tour_music.fit(change, closing)
+                self.assertIn(shape.bars_a, fits_a)
+                self.assertIn(shape.bars_b, fits_b)
+                best = min(tour_music.cost(change / a, span_b / b) for a in fits_a for b in fits_b)
+                self.assertEqual(tour_music.cost(shape.bar_a, shape.bar_b), best)
+
+    def test_tempo_and_its_range(self) -> None:
+        self.assertEqual(tour_music.tempo(32.0, 10), 75.0)
+        self.assertTrue(tour_music.in_tempo(240 * 9 / 64, 9))  # 64 exactly
+        self.assertTrue(tour_music.in_tempo(240 * 9 / 92, 9))  # 92 exactly
+        self.assertFalse(tour_music.in_tempo(33.8, 9))
+        self.assertEqual(tour_music.outside(75.0), 0)
+        self.assertAlmostEqual(tour_music.outside(46.0), math.log(64 / 46))
+        self.assertAlmostEqual(tour_music.outside(184.0), math.log(2))
 
     def test_bars_start_on_the_samples_of_0_m_and_c(self) -> None:
         for marks in TOURS:
@@ -485,6 +541,17 @@ class GraphTest(unittest.TestCase):
         self.assertTrue(lines[-1].endswith("afade=t=out:st=73.33333:d=1.5:curve=hsin[out]"))
         self.assertNotIn("atrim=end=", text)
 
+    def test_the_room_names_aevals_channel_layout(self) -> None:
+        # ffmpeg 6.1 leaves aeval's output without a channel layout; the biquads after it then
+        # pass the impulse through unfiltered (RenderTest measures that), so the layout is named.
+        for seed in tour_music.IMPULSE_SEEDS:
+            chain = tour_music.impulse(seed)
+            self.assertRegex(chain, r"aeval=exprs='[^']*':c=mono,aformat=channel_layouts=mono,")
+            self.assertTrue(chain.startswith(f"anoisesrc=d=2.6:c=pink:r=48000:a=0.5:seed={seed},"))
+            self.assertTrue(chain.endswith("lowpass=f=3800:p=1,highpass=f=200:p=1"))
+            self.assertIn(f"{chain}[ir{'lr'[tour_music.IMPULSE_SEEDS.index(seed)]}]",
+                          tour_music.graph(tour_music.score(*RECORDED)))  # fmt: skip
+
     def test_a_part_without_notes_is_an_error(self) -> None:
         piece = tour_music.score(*RECORDED)
         silent = tour_music.Score(
@@ -591,8 +658,44 @@ class FfmpegTest(unittest.TestCase):
             tour_music.first_onset(piece, piece.length)
 
 
+def small_piece() -> tour_music.Score:
+    """Three seconds of the piece for ffmpeg to render whole: the first three notes of each
+    part, a quarter of a second apart, through the buses, the room and the master."""
+    piece = tour_music.score(*RECORDED)
+    notes = []
+    for part in tour_music.BUSES:
+        for index, note in enumerate(parts(piece, part)[:3]):
+            start = 0.25 * index
+            notes.append(replace(note, start=start, hold=min(note.hold, 1.2), length=3.0 - start))
+    return tour_music.Score(3.0, 1.0, 2.0, piece.fit, piece.bars[:1], tuple(notes))
+
+
+def samples(path: Path, graph: str | None = None) -> list[float]:
+    """[path]'s audio as float samples, interleaved, with nothing done to it; or, with [graph]
+    (a filtergraph ending in [out]), what that graph makes."""
+    command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin"]
+    if graph is None:
+        command += ["-i", str(path)]
+    else:
+        path.write_text(graph, encoding="utf-8")
+        command += ["-filter_complex_script", str(path), "-map", "[out]"]
+    done = subprocess.run(  # noqa: S603 - ffmpeg from PATH, on a test's own file
+        [*command, "-f", "f32le", "-"], check=True, capture_output=True
+    )
+    values = array.array("f")
+    values.frombytes(done.stdout)
+    if sys.byteorder == "big":
+        values.byteswap()
+    return list(values)
+
+
+def power(values: list[float]) -> float:
+    return math.fsum(value * value for value in values) / len(values)
+
+
 class RenderTest(unittest.TestCase):
-    """ffmpeg's side: each instrument rendered for 0.1 s, and the master's loudness."""
+    """ffmpeg's side: each instrument, the room, a small piece through the whole graph, and the
+    master's loudness."""
 
     def setUp(self) -> None:
         if HAVE_FFMPEG:
@@ -666,6 +769,65 @@ class RenderTest(unittest.TestCase):
                     angle = (note.pan + 1) * math.pi / 4
                     expected = 20 * math.log10(math.sin(angle) / math.cos(angle))
                     self.assertAlmostEqual(found["rms2"] - found["rms1"], expected, delta=0.05)
+
+    def test_the_room_is_a_decaying_impulse_kept_to_its_band(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            made = [
+                samples(Path(temp) / "ir.graph", f"{tour_music.impulse(seed)}[out]\n")
+                for seed in tour_music.IMPULSE_SEEDS
+            ]
+        self.assertNotEqual(made[0], made[1])
+        for values in made:
+            self.assertEqual(len(values), round(2.6 * tour_music.RATE))
+            # Filtered to 200 Hz to 3.8 kHz, sample-to-sample steps carry about 8 dB less
+            # than the samples; unfiltered pink noise (the biquads passing it through, as
+            # ffmpeg 6.1's do without a named layout) about 4.5 dB less.
+            steps = [later - value for value, later in itertools.pairwise(values)]
+            self.assertLess(10 * math.log10(power(steps) / power(values)), -6.5)
+            # It falls about 57 dB from its first half second to its last.
+            half = tour_music.RATE // 2
+            self.assertGreater(10 * math.log10(power(values[:half]) / power(values[-half:])), 40)
+
+    def test_the_whole_graph_renders_a_small_piece(self) -> None:
+        piece = small_piece()
+        self.assertEqual(piece.samples, 144_000)
+        version = tour_music.ffmpeg_version(tour_music.run_version())
+        with tempfile.TemporaryDirectory() as temp:
+            script = Path(temp) / "piece.graph"
+            script.write_text(tour_music.graph(piece), encoding="utf-8")
+            renders = []
+            for name in ("first.wav", "again.wav"):
+                out = Path(temp) / name
+                subprocess.run(  # noqa: S603 - ffmpeg, on the test's own graph
+                    tour_music.render_command(script, out, version), check=True
+                )
+                renders.append(out.read_bytes())
+            # The same score renders to the same file, byte for byte.
+            self.assertEqual(renders[0], renders[1])
+            out = Path(temp) / "first.wav"
+            command = ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(out)]
+            probed = json.loads(
+                subprocess.run(  # noqa: S603 - ffprobe from PATH
+                    command, check=True, capture_output=True, text=True
+                ).stdout
+            )["streams"][0]
+            self.assertEqual(
+                (probed["codec_name"], probed["sample_rate"], probed["channels"]),
+                ("pcm_f32le", "48000", 2),
+            )
+            self.assertEqual(probed["duration_ts"], piece.samples)
+            values = samples(out)
+        self.assertEqual(len(values), 2 * piece.samples)
+        self.assertLess(max(map(abs, values)), 1.0)  # no sample clips
+        middle = values[2 * 48_000 : 2 * 72_000]  # 1 s to 1.5 s, both channels
+        self.assertGreater(10 * math.log10(power(middle)), -50)
+        for channel in (0, 1):
+            self.assertGreater(power(middle[channel::2]), 0)
+        # The fade: the last 10 ms is at least 40 dB under the middle, and the first sample,
+        # 20 ms before the fade in ends, is silence.
+        tail = values[-2 * 480 :]
+        self.assertLess(10 * math.log10(power(tail) / power(middle)), -40)
+        self.assertEqual(values[:2], [0.0, 0.0])
 
     def test_master_brings_a_render_to_the_target_in_linear_mode(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

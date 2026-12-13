@@ -55,7 +55,9 @@ TO_THE_END = 99.0
 # a true peak up to -1.5 dBTP, which leaves the AAC encoder 0.5 dB.
 LOUDNESS, TRUE_PEAK, LOUDNESS_RANGE = -18.0, -2.0, 11.0
 FADE_OUT = 1.5
-# ffmpeg 6.1 is the oldest whose filters (afir's gtype, adelay's S) this uses.
+# The oldest ffmpeg release the piece is rendered and tested with: Ubuntu 24.04's, which CI
+# installs. (Later releases ignore afir's gtype and normalise the room's impulse by irnorm
+# instead, so they can render the room at another level.)
 OLDEST_FFMPEG = (6, 1)
 
 # Each chord: the keys' voicing (MIDI, low to high) and the bass note.
@@ -260,32 +262,52 @@ def cost(bar_a: float, bar_b: float) -> float:
     )
 
 
+BARS_A, BARS_B = range(9, 13), range(9, 14)
+
+
 def candidates() -> list[tuple[int, int]]:
-    """The bar counts fit() tries, in its order: A's 9 to 12, then B's 9 to 13."""
-    return list(itertools.product(range(9, 13), range(9, 14)))
+    """The bar counts fit() weighs, in its order: A's 9 to 12, then B's 9 to 13."""
+    return list(itertools.product(BARS_A, BARS_B))
+
+
+def tempo(span: float, count: int) -> float:
+    """The tempo, in beats a minute, of [count] bars of 4/4 across [span] seconds."""
+    return 240 * count / span
+
+
+def in_tempo(span: float, count: int) -> bool:
+    """Whether [count] bars across [span] seconds keep to 64 to 92 beats a minute."""
+    return SLOWEST <= tempo(span, count) <= FASTEST
+
+
+def outside(beats: float) -> float:
+    """How far [beats] a minute lies outside 64 to 92, as a ratio (0 inside it)."""
+    return abs(math.log(beats / clip(beats, SLOWEST, FASTEST)))
 
 
 def fit(change: float, closing: float) -> Fit:
     """The bar counts whose tempos are closest to each other and to 75 a minute.
 
-    The first strict minimum of cost() in candidates()' order wins (min()
-    keeps the first of equals). Either
-    section's tempo outside 64 to 92 beats a minute is a ValueError.
+    Only pairs whose two tempos both keep to 64 to 92 beats a minute are
+    weighed; among them the first strict minimum of cost() in candidates()'
+    order wins (min() keeps the first of equals). A section that no bar
+    count fits in that range is a ValueError naming it and its nearest count.
     """
     span_b = closing - change
-    bars_a, bars_b = min(candidates(), key=lambda pair: cost(change / pair[0], span_b / pair[1]))
-    result = Fit(bars_a, bars_b, change / bars_a, span_b / bars_b)
-    for section, span, bar in (
-        ("A", change, result.bar_a),
-        ("B", closing - change, result.bar_b),
-    ):
-        tempo = 240 / bar
-        if not SLOWEST <= tempo <= FASTEST:
+    for section, span, counts in (("A", change, BARS_A), ("B", span_b, BARS_B)):
+        if not any(in_tempo(span, count) for count in counts):
+            nearest = min(counts, key=lambda count: outside(tempo(span, count)))
             raise ValueError(
-                f"section {section} ({span:.3f} s) would be {tempo:.1f} beats a minute,"
-                f" outside {SLOWEST:.0f} to {FASTEST:.0f}"
+                f"section {section} ({span:.3f} s) fits no {counts[0]} to {counts[-1]} bars at"
+                f" {SLOWEST:.0f} to {FASTEST:.0f} beats a minute: the nearest is {nearest} bars"
+                f" at {tempo(span, nearest):.1f}"
             )
-    return result
+    # Each tempo depends on its own section's count alone, so a pair in range exists here.
+    fitting = [
+        pair for pair in candidates() if in_tempo(change, pair[0]) and in_tempo(span_b, pair[1])
+    ]
+    bars_a, bars_b = min(fitting, key=lambda pair: cost(change / pair[0], span_b / pair[1]))
+    return Fit(bars_a, bars_b, change / bars_a, span_b / bars_b)
 
 
 def progression(intro: int, elastic: int) -> tuple[list[Harmony], list[Harmony]]:
@@ -603,6 +625,20 @@ def source(note: Note, label: str) -> str:
     )
 
 
+def impulse(seed: int) -> str:
+    """One channel of the room's impulse: 2.6 s of pink noise from [seed], decaying 60 dB in
+    2.2 s, kept to 200 Hz to 3.8 kHz."""
+    return (
+        f"anoisesrc=d=2.6:c=pink:r={RATE}:a=0.5:seed={seed},"
+        "aformat=sample_fmts=fltp:channel_layouts=mono,"
+        "aeval=exprs='val(0)*(1-exp(-t/0.010))*exp(-6.9078*t/2.2)':c=mono,"
+        # aeval's output has a channel count but no layout, and ffmpeg
+        # 6.1's biquad filters then pass it through untouched: name it.
+        "aformat=channel_layouts=mono,"
+        "lowpass=f=3800:p=1,highpass=f=200:p=1"
+    )
+
+
 def graph(piece: Score) -> str:
     """The whole filtergraph for [piece], ending in [out]: the pre-master, 48 kHz stereo."""
     lines: list[str] = []
@@ -621,15 +657,7 @@ def graph(piece: Score) -> str:
     lines.append("[dry]asplit=2[dry1][dry2]")
     lines.append("[dry2]highpass=f=220:p=2,lowpass=f=4500:p=2[send]")
     for channel, seed in zip("lr", IMPULSE_SEEDS, strict=True):
-        lines.append(
-            f"anoisesrc=d=2.6:c=pink:r={RATE}:a=0.5:seed={seed},"
-            "aformat=sample_fmts=fltp:channel_layouts=mono,"
-            "aeval=exprs='val(0)*(1-exp(-t/0.010))*exp(-6.9078*t/2.2)':c=mono,"
-            # aeval's output has a channel count but no layout, and ffmpeg
-            # 6.1's biquad filters then pass it through untouched: name it.
-            "aformat=channel_layouts=mono,"
-            f"lowpass=f=3800:p=1,highpass=f=200:p=1[ir{channel}]"
-        )
+        lines.append(f"{impulse(seed)}[ir{channel}]")
     lines.append("[irl][irr]amerge=inputs=2,pan=stereo|c0=c0|c1=c1,adelay=delays=960S:all=1[ir]")
     lines.append("[send][ir]afir=dry=1:wet=1:gtype=gn,volume=-15dB[wet]")
     lines.append(
@@ -644,13 +672,14 @@ def graph(piece: Score) -> str:
 
 def ffmpeg_version(banner: str) -> tuple[int, int]:
     """The release (major, minor) in ffmpeg -version's first line."""
+    needs = f"it needs {OLDEST_FFMPEG[0]}.{OLDEST_FFMPEG[1]} or later"
     found = re.match(r"ffmpeg version n?(\d+)\.(\d+)", banner)
     if not found:
         first = banner.splitlines()[0] if banner else ""
-        raise RuntimeError(f"cannot tell ffmpeg's release from {first!r}; it needs 6.1 or later")
+        raise RuntimeError(f"cannot tell ffmpeg's release from {first!r}; {needs}")
     version = (int(found[1]), int(found[2]))
     if version < OLDEST_FFMPEG:
-        raise RuntimeError(f"ffmpeg {version[0]}.{version[1]} is too old; it needs 6.1 or later")
+        raise RuntimeError(f"ffmpeg {version[0]}.{version[1]} is too old; {needs}")
     return version
 
 
