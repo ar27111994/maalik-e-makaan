@@ -9,7 +9,7 @@
 // accessibility tree of a screen the tour stops on holds something shaped
 // like a phone number, CNIC or IBAN. tool/uat/tour.sh resets the database
 // first (the story needs the seed as it is) and turns the frames written
-// here into the video.
+// here into the video, with its music fitted to the marks in tour.json.
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -281,6 +281,12 @@ test("the product tour", async ({ browser, baseURL }) => {
     "ٹیکس کے وقت، ہر جائیداد کی اسٹیٹمنٹ ٹیکس مشیر کے لیے تیار۔",
   );
 
+  // The closing card goes up now: the music's cadence lands on it
+  // (tool/uat/tour_music.py), at the first frame painted from here on. The
+  // caption clears on the page's own timer, which can paint a moment after
+  // say() returns, so the screen settles first: that frame comes before the mark.
+  await ahmed.waitForTimeout(250);
+  const closing = { segment: "2-ahmed", at: Date.now() };
   await card(
     ahmed,
     {
@@ -295,5 +301,8 @@ test("the product tour", async ({ browser, baseURL }) => {
   );
   segments.push(await ahmedFilm.stop());
 
-  writeFileSync(join(out, "tour.json"), JSON.stringify({ size, poster, segments }, null, 1));
+  writeFileSync(
+    join(out, "tour.json"),
+    JSON.stringify({ size, poster, marks: { closing }, segments }, null, 1),
+  );
 });

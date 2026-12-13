@@ -432,7 +432,12 @@ demo portfolio in [`supabase/seed.sql`](../supabase/seed.sql) as two of its peop
 - **Ahmed**, the owner in the UK, uses it in English. He sees Imran's payment arrive, confirms in
   Cash in hand the Rs 120,000 Imran sent him by Raast, and opens the tax-year statement.
 
-Each scene has a caption in English and Urdu. The spec is
+Each scene has a caption in English and Urdu. The captions, the cards and the touch dot are drawn
+only from the design system: a caption is the narrator, in the brand's cobalt (`primary` with
+`onPrimary` text, radius `md`, a `hairline` of `surface` round it) in each script's `title` role;
+the cards are the mark's tile with the brand-name lockup the link-preview card uses
+(`BRAND_LOCKUP` in [`website/src/lib/brand.ts`](../website/src/lib/brand.ts)); the dot is the
+app's focus ring. The spec is
 [`app/uat/tour/tour.spec.ts`](../app/uat/tour/tour.spec.ts), its helpers are in
 [`support/tour.ts`](../app/uat/support/tour.ts) and its settings in
 [`tour.config.ts`](../app/uat/tour.config.ts).
@@ -442,7 +447,7 @@ make tour                      # reset the database, build, record, encode
 UAT_SKIP_BUILD=1 make tour     # reuse app/build/uat/web
 ```
 
-It needs what `make test-uat` needs, and `ffmpeg`. How it works:
+It needs what `make test-uat` needs, and `ffmpeg` 6.1 or later. How it works:
 
 1. [`tool/uat/tour.sh`](../tool/uat/tour.sh) resets the database, because the story needs the
    seed as it is, and runs `tool/uat/run.sh` with `tour.config.ts`.
@@ -462,6 +467,35 @@ It needs what `make test-uat` needs, and `ffmpeg`. How it works:
    video plays while it downloads, then checks the codec, size, rate, length (45 to 150 seconds)
    and box order. It writes `app/uat/build/tour/maalik-e-makaan-tour.mp4` and a poster,
    `maalik-e-makaan-tour.jpg`, taken from the Urdu receipt.
+6. It then adds the music and checks the result again (below).
+
+### Soundtrack
+
+The tour has a music bed, "Warm keys": electric piano, bass and a soft pad in D major, at about
+75 beats a minute. It is original, made only by code in this repository,
+[`tool/uat/tour_music.py`](../tool/uat/tour_music.py), from `ffmpeg`'s own tone and noise
+sources: no samples, soundfonts, downloads or generated audio. It carries only the repository's
+licence, so AR LABS owns it outright, with no music licence to track, and the video can go into
+programme submissions and store listings as it is. No audio file is committed; each run makes it
+again, the same for the same `tour.json`.
+
+It is fitted to the video, not looped. A short introduction runs under the title card and
+Imran's first scenes; the first phrase ends as the phone changes to Ahmed's, at the start of the
+second stretch; and the last bar resolves on the closing card, from Gm6 to D6/9, at the mark
+`tour.spec.ts` writes into `tour.json` just before that card goes up. Each half takes its own
+tempo (64 to 92 beats a minute) so that its bars fit exactly, and the last chord rings and fades
+out over the final 1.5 seconds.
+
+It is mastered to -18 LUFS integrated with true peaks at or under -1.5 dBTP, and muxed as
+stereo AAC-LC at 256 kb/s and 48 kHz, the audio the App Store takes for an app preview. After the
+mux, `tour_video.py` checks the audio stream (codec, rate, channels, length within 0.05 s of the
+video), its loudness and true peak (`ebur128`), that it is balanced and free of hiss and rumble,
+and that the music lines up with the phone change and the closing card to within 15 ms.
+
+There is no narration: a voice is the owner's choice. The captions carry everything said, so the
+tour works muted, as most people first see it. Before a change to the music merges, a person
+listens on a phone speaker and on headphones for the lead's level against the keys, the step in
+tempo at the phone change, the low B in the bass under Bm11, and the closing cadence.
 
 In CI the `uat` job records the tour after the journeys and uploads the video and poster as the
 `product-tour` artifact, so every commit's run has a video of that commit. Nothing publishes it.

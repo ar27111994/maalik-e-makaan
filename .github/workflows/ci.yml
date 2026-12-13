@@ -515,7 +515,8 @@ jobs:
           UAT_SCREENSHOTS: ${{ runner.temp }}/uat-screenshots
         run: make test-uat
       # The product tour (docs/uat.md): the journeys' build, the seed reset, the
-      # story recorded and encoded. ffmpeg from Ubuntu when the image lacks it.
+      # story recorded, encoded and given its music. ffmpeg from Ubuntu (6.1 on
+      # 24.04, the oldest tour_music.py takes) when the image lacks it.
       - name: The product tour (make tour)
         env:
           UAT_SKIP_BUILD: "1"
