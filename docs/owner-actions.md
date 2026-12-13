@@ -630,14 +630,11 @@ heard it.
 voice are fine as they are, or what to change: the music (quieter, a different ending, or none), a
 word to say differently, or the Urdu voice.
 
-**Google's terms for the voice.** The voice clips are made by Google Cloud Text-to-Speech under
-your Google Cloud account, and nobody has read what that account's terms allow for its audio. The
-clips are committed to this repository, which is public, so they are published with it, beside
-the repository's MIT licence; CI uploads the narrated videos as artifacts of its runs; and a
-narrated video may go on the website, to a programme or to a store. Read the terms, or add the
-question to the [lawyer's review](#get-the-lawyers-review-back-and-settle-it): may the clips sit
-in a public repository, under or beside its MIT licence, and may the videos be published? Tell
-the agent the answer.
+**The voice clips' licence** is decided: on 13 December 2026 you agreed that the clips go into the
+public repository outside its MIT licence, with a note that they may not be used to train or
+improve speech models (D-28, [their note](../app/uat/tour/voice/README.md)). What Google's terms
+allow for Text-to-Speech audio, including in a narrated video you publish, was read only in part
+and is still open, on the [lawyer's list](roadmap/legal-review.md#design).
 
 ## Optional
 
@@ -708,6 +705,10 @@ DNS record, a Vercel project or an Auth setting.
 
 ## Recently done
 
+- 13 December 2026: you agreed that the product tour's voice clips go into the public repository
+  outside its MIT licence, with a note that they may not be used to train or improve speech models
+  (D-28). What Google Cloud's terms allow for Text-to-Speech audio is still open, on the
+  [lawyer's list](roadmap/legal-review.md#design).
 - 13 December 2026: you chose Charon, a Google Cloud Text-to-Speech voice, for the product tour
   in both English and Urdu, from eight voices on a listening page. The tour now has a narrated
   video in each language beside the one with music alone ([details](uat.md#narration));

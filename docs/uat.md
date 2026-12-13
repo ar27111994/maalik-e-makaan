@@ -536,11 +536,10 @@ service's own list of its voices (read on 13 December 2026) has every Urdu voice
 [listening check](owner-actions.md#listen-to-the-product-tour). The clips are made with Google
 Cloud Text-to-Speech under the owner's Google Cloud account. They are committed to this
 repository, which is public, so they are published with it, and CI uploads the narrated videos as
-artifacts of its runs ([In CI](#in-ci)). Google's terms for that account were not read for this
-work: what they allow for the audio, in this repository and under its MIT licence as much as in a
-published video, is the owner's to check ([owner
-actions](owner-actions.md#listen-to-the-product-tour), and
-[`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md#the-product-tours-voice)).
+artifacts of its runs ([In CI](#in-ci)). They are not under the repository's MIT licence (D-28 in
+[`.planning/PROJECT.md`](../.planning/PROJECT.md)); [their note](../app/uat/tour/voice/README.md)
+says what that means, and a clip made again with `make tour-voice` falls under it too
+([`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md#the-product-tours-voice)).
 
 **The words** have one source, [`app/uat/tour/narration.json`](../app/uat/tour/narration.json): the
 lines in order, each with a stable id (`01-imran`), its caption in English and in Urdu and, where

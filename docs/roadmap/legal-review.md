@@ -86,7 +86,12 @@ directories) could not be fetched.
 - **Questions for the lawyer,** sent with the pack: does PECA s.16 reach a landlord's or a
   platform's copies of CNICs kept for police registration; would the current Bill classify CNIC
   copies as critical and so rule out Mumbai hosting; is AR LABS a "service provider" under s.32; do
-  the consumer Acts cover a free or paid app; which language prevails when bilingual terms differ.
+  the consumer Acts cover a free or paid app; which language prevails when bilingual terms differ;
+  and what Google Cloud's terms allow for the product tour's voice: audio made with its
+  Text-to-Speech service, committed to the public repository outside the MIT licence, heard in the
+  narrated videos CI uploads with each run, and in any video the owner publishes (D-28,
+  [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md#the-product-tours-voice)). The pack on
+  pull request #66, which cites this page at `ae0112c`, does not have this question yet.
 
 ### Residence (decision 1)
 

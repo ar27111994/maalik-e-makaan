@@ -36,9 +36,9 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   the one before. CI's `product-tour` artifact carries the three videos and the poster
   (`docs/uat.md`, Narration). Still open, in `docs/owner-actions.md`: the listening check, now with
   the Urdu accent (Google lists its Urdu voices only as Urdu (India)), the brand name, Raast,
-  rupees, Zafar Mobiles and the two amounts said aloud, and what Google Cloud's terms allow for the
-  audio: the clips are committed to this public repository, beside its MIT licence, and a narrated
-  video may be published.
+  rupees, Zafar Mobiles and the two amounts said aloud. The clips are committed to this public
+  repository outside its MIT licence (D-28, `app/uat/tour/voice/README.md`); what Google Cloud's
+  terms allow for Text-to-Speech audio is still open, on the lawyer's list.
 
 - **The product tour is on-brand and has an original music bed (13 December 2026).** `make tour`
   (#158) records the release web build through the demo portfolio as its two people use it, Imran
@@ -931,7 +931,7 @@ and goes to https://app.mmakaan.app`, with the App Links file still answered the
 
 ## Active Decisions
 
-- PROJECT.md D-01…D-27 record the decisions, and P-01 and P-02 the open proposals. The ones that
+- PROJECT.md D-01…D-28 record the decisions, and P-01 and P-02 the open proposals. The ones that
   carry most weight:
   - D-04: RLS plus composite foreign keys;
   - D-05: exact money;
@@ -971,7 +971,11 @@ and goes to https://app.mmakaan.app`, with the App Links file still answered the
     pins its first step, alone, in `MmActionBar`: the receipt's "Share receipt" (a voided one's
     "Open the ledger") and the tax-year statement's "Share PDF", with "Share CSV" after the
     figures, off the first screen for everyone; the year's field and the not-tax-advice note are
-    shorter in both languages; the tenancy's statement keeps its app-bar icon.
+    shorter in both languages; the tenancy's statement keeps its app-bar icon;
+  - D-28 (the owner, 2026-12-13, "Ok"): the product tour's 22 voice clips in `app/uat/tour/voice/`
+    are committed outside the MIT licence, with a note that they may not be used to train or
+    improve speech models; `LICENSE` is unchanged, and what Google Cloud's terms allow for
+    Text-to-Speech audio is on the lawyer's list.
 - Open proposals, waiting for the owner: P-01 automatic WhatsApp reminders (against D-11); P-02
   Raast Request-to-Pay and open banking (against "recorded, not processed"). The website's promise
   of no analytics is withdrawn by D-18; its new text waits for the lawyer's review.
