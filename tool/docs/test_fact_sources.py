@@ -697,6 +697,38 @@ class VariantsModelsAndPostgresTest(unittest.TestCase):
             ):
                 fs.parse_tour_ffmpeg(text)
 
+    def test_tour_voices(self) -> None:
+        self.assertEqual(
+            fs.parse_tour_voices(docs_fixture.TOUR_VOICE),
+            (
+                fs.TourVoice("English", "en-GB", "en-GB-Test-A"),
+                fs.TourVoice("Urdu", "ur-IN", "ur-IN-Test-B"),
+            ),
+        )
+        good = '    "en": {"languageCode": "en-GB", "name": "en-GB-Test-A"},\n'
+        for text, message in (
+            ("VOICES = dict()\n", r"sets `VOICES = \{` … `\}` 0 times, not once"),
+            (f"VOICES = {{\n{good}}}\nVOICES = {{\n{good}}}\n", "2 times, not once"),
+            ("VOICES = {\n}\n", "VOICES names no voice"),
+            (
+                f"VOICES = {{\n{good}    # Urdu next\n}}\n",
+                r"has the VOICES line '# Urdu next', not",
+            ),
+            (
+                'VOICES = {\n    "fr": {"languageCode": "fr-FR", "name": "fr-FR-Test-A"},\n}\n',
+                "the language 'fr', which TOUR_LANGUAGES has no name for",
+            ),
+            (
+                'VOICES = {\n    "ur": {"languageCode": "ur-IN", "name": "en-GB-Test-A"},\n}\n',
+                "the voice en-GB-Test-A is not one of ur-IN's",
+            ),
+        ):
+            with (
+                self.subTest(text=text),
+                self.assertRaisesRegex(SourceShapeError, f"tool/uat/tour_voice.py: .*{message}"),
+            ):
+                fs.parse_tour_voices(text)
+
     def test_mm_variants(self) -> None:
         self.assertEqual(fs.parse_mm_variants(docs_fixture.HARNESS), ("light", "dark", "largeText"))
         with self.assertRaisesRegex(SourceShapeError, "has no `enum MmVariant"):
@@ -938,6 +970,10 @@ class RepoTest(unittest.TestCase):
             self.assertIs(repo.website_lock(), repo.website_lock())
             self.assertEqual(repo.mm_variants(), ("light", "dark", "largeText"))
             self.assertEqual(repo.tour_ffmpeg(), (7, 0))
+            self.assertEqual(
+                [voice.name for voice in repo.tour_voices()], ["en-GB-Test-A", "ur-IN-Test-B"]
+            )
+            self.assertIs(repo.tour_voices(), repo.tour_voices())
             self.assertEqual(repo.tla_models(), ("Alpha", "Beta"))
             self.assertEqual((repo.supabase_major(), repo.ci_postgres()), (17, 16))
 

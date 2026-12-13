@@ -444,6 +444,7 @@ export PATH=/opt/flutter/bin:$PATH   # Flutter 3.47
 | `make test-tools`     | Every directory under `tool/` with tests                                               |
 | `make test`           | <!-- docs:make-test-targets -->`test-tools`<!-- /docs:make-test-targets -->          |
 | Tour                  | Needs <!-- docs:tour-ffmpeg-min -->`ffmpeg`<!-- /docs:tour-ffmpeg-min -->                        |
+| Tour voice            | Says it in <!-- docs:tour-voices -->Charon<!-- /docs:tour-voices -->                             |
 | UAT                   | <!-- docs:uat-journeys -->3<!-- /docs:uat-journeys --> journeys                       |
 
 ## CI jobs
@@ -523,6 +524,7 @@ UAT = """\
 
 - Suite: Playwright, <!-- docs:uat-journeys -->3<!-- /docs:uat-journeys --> journeys.
 - The tour needs <!-- docs:tour-ffmpeg-min -->`ffmpeg` 6.1<!-- /docs:tour-ffmpeg-min -->.
+- Its voices: <!-- docs:tour-voices -->Charon<!-- /docs:tour-voices -->.
 """
 
 WEBSITE_README = """\
@@ -623,6 +625,15 @@ TOUR_MUSIC = """\
 OLDEST_FFMPEG = (7, 0)
 """
 
+TOUR_VOICE = """\
+# The voices the tour is narrated in.
+VOICES = {
+    "en": {"languageCode": "en-GB", "name": "en-GB-Test-A"},
+    "ur": {"languageCode": "ur-IN", "name": "ur-IN-Test-B"},
+}
+LANGUAGES = tuple(VOICES)
+"""
+
 FILES: dict[str, str] = {
     "contracts/origins.json": ORIGINS,
     "commitlint.config.mjs": COMMITLINT,
@@ -658,6 +669,7 @@ FILES: dict[str, str] = {
     "supabase/config.toml": "[db]\nport = 54322\nmajor_version = 17\n",
     "packages/mm_ui/test/support/harness.dart": HARNESS,
     "tool/uat/tour_music.py": TOUR_MUSIC,
+    "tool/uat/tour_voice.py": TOUR_VOICE,
     "formal/tla/Alpha/Alpha.tla": "---- MODULE Alpha ----\n====\n",
     "formal/tla/Beta/Beta.tla": "---- MODULE Beta ----\n====\n",
     "formal/tla/Beta/BetaProbes.tla": "---- MODULE BetaProbes ----\n====\n",
