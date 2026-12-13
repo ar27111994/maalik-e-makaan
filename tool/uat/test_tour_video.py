@@ -89,20 +89,31 @@ def box(kind: bytes, body: bytes = b"") -> bytes:
 GOOD_STREAM = {
     "codec_name": "h264",
     "profile": "High",
+    "level": 40,
     "pix_fmt": "yuv420p",
+    "field_order": "progressive",
     "width": 886,
     "height": 1920,
+    "sample_aspect_ratio": "1:1",
     "avg_frame_rate": "30/1",
+    "r_frame_rate": "30/1",
+    "bit_rate": "229171",
+    "disposition": {"default": 1, "dub": 0},
 }
 SIZE = {"width": 886, "height": 1920}
+# The tour's length: 45 to 150 s.
+BOUNDS = (tour_video.SHORTEST, tour_video.LONGEST)
 GOOD_AUDIO = {
     "codec_type": "audio",
     "codec_name": "aac",
     "profile": "LC",
     "sample_rate": "48000",
     "channels": 2,
+    "channel_layout": "stereo",
     "duration": "74.854000",
+    "disposition": {"default": 1, "dub": 0},
 }
+GOOD_CONTAINER = tour_video.Container(".mp4", 2_600_000, "isom")
 GOOD_SOUND = tour_video.Sound(
     streams=[GOOD_AUDIO],
     video_seconds=74.833333,
@@ -328,12 +339,16 @@ class BoxesTest(unittest.TestCase):
 
 class ProblemsTest(unittest.TestCase):
     def test_a_good_video_has_none(self) -> None:
-        self.assertEqual(tour_video.problems(GOOD_STREAM, 70.0, SIZE, 70.01, FASTSTART), [])
+        self.assertEqual(
+            tour_video.problems(GOOD_STREAM, 70.0, SIZE, 70.01, FASTSTART, bounds=BOUNDS), []
+        )
 
     def test_the_length_may_be_two_frames_out(self) -> None:
-        self.assertEqual(tour_video.problems(GOOD_STREAM, 70.06, SIZE, 70.0, FASTSTART), [])
         self.assertEqual(
-            tour_video.problems(GOOD_STREAM, 70.07, SIZE, 70.0, FASTSTART),
+            tour_video.problems(GOOD_STREAM, 70.06, SIZE, 70.0, FASTSTART, bounds=BOUNDS), []
+        )
+        self.assertEqual(
+            tour_video.problems(GOOD_STREAM, 70.07, SIZE, 70.0, FASTSTART, bounds=BOUNDS),
             ["70.07 s long, but the frames add up to 70.00 s"],
         )
 
@@ -341,51 +356,146 @@ class ProblemsTest(unittest.TestCase):
         stream = {
             "codec_name": "vp8",
             "profile": "Baseline",
+            "level": 42,
             "pix_fmt": "yuv444p",
+            "field_order": "tt",
             "width": 443,
             "height": 960,
+            "sample_aspect_ratio": "2:1",
             "avg_frame_rate": "25/1",
+            "r_frame_rate": "60/1",
+            "bit_rate": "12500000",
+            "disposition": {"default": 0},
         }
-        found = tour_video.problems(stream, 70.0, SIZE, 70.0, FASTSTART)
+        found = tour_video.problems(stream, 70.0, SIZE, 70.0, FASTSTART, bounds=BOUNDS)
         self.assertEqual(
             found,
             [
                 "codec vp8, not h264",
                 "profile Baseline, not High",
+                "level 42, not 1 to 40 (Level 4.0, the App Store's highest)",
                 "pixel format yuv444p, not yuv420p",
+                "field order tt, not progressive",
                 "size 443x960, not 886x1920",
+                "sample aspect ratio 2:1, not 1:1",
                 "frame rate 25/1, not 30/1",
+                "base frame rate 60/1, not 30/1",
+                "video bit rate 12500000 b/s, not at most 12,000,000",
+                "the video track is not enabled (its default disposition is not 1)",
             ],
         )
 
+    def test_a_property_ffprobe_did_not_report_is_a_problem(self) -> None:
+        found = tour_video.problems({}, 70.0, SIZE, 70.0, FASTSTART, bounds=BOUNDS)
+        self.assertEqual(
+            found,
+            [
+                "codec None, not h264",
+                "profile None, not High",
+                "level None, not 1 to 40 (Level 4.0, the App Store's highest)",
+                "pixel format None, not yuv420p",
+                "field order None, not progressive",
+                "size NonexNone, not 886x1920",
+                "sample aspect ratio None, not 1:1",
+                "frame rate None, not 30/1",
+                "base frame rate None, not 30/1",
+                "video bit rate None b/s, not at most 12,000,000",
+                "the video track is not enabled (its default disposition is not 1)",
+            ],
+        )
+        for change in ({"level": 0}, {"level": "40"}, {"bit_rate": "N/A"}, {"bit_rate": 229171}):
+            with self.subTest(change=change):
+                found = tour_video.problems(
+                    {**GOOD_STREAM, **change}, 70.0, SIZE, 70.0, FASTSTART, bounds=BOUNDS
+                )
+                self.assertEqual(len(found), 1, found)
+
+    def test_the_apple_edges_pass(self) -> None:
+        for change in ({"level": 1}, {"level": 40}, {"bit_rate": "12000000"}, {"bit_rate": "0"}):
+            with self.subTest(change=change):
+                self.assertEqual(
+                    tour_video.problems(
+                        {**GOOD_STREAM, **change}, 70.0, SIZE, 70.0, FASTSTART, bounds=BOUNDS
+                    ),
+                    [],
+                )
+
+    def test_the_length_must_lie_within_the_bounds_given(self) -> None:
+        # The App Store's 15 to 30 s, half a second inside each end.
+        for seconds, inside in ((15.4, False), (15.5, True), (29.5, True), (29.6, False)):
+            with self.subTest(seconds=seconds):
+                found = tour_video.problems(
+                    GOOD_STREAM, seconds, SIZE, seconds, FASTSTART, bounds=(15.5, 29.5)
+                )
+                expected = [] if inside else [f"{seconds:.2f} s long, outside 15.5 to 29.5 s"]
+                self.assertEqual(found, expected)
+
     def test_a_length_the_frames_do_not_add_up_to(self) -> None:
-        found = tour_video.problems(GOOD_STREAM, 70.0, SIZE, 72.0, FASTSTART)
+        found = tour_video.problems(GOOD_STREAM, 70.0, SIZE, 72.0, FASTSTART, bounds=BOUNDS)
         self.assertEqual(found, ["70.00 s long, but the frames add up to 72.00 s"])
 
     def test_a_tour_far_shorter_or_longer_than_a_tour(self) -> None:
         self.assertIn(
-            "30.0 s long, outside 45 to 150 s",
-            tour_video.problems(GOOD_STREAM, 30.0, SIZE, 30.0, FASTSTART),
+            "30.00 s long, outside 45 to 150 s",
+            tour_video.problems(GOOD_STREAM, 30.0, SIZE, 30.0, FASTSTART, bounds=BOUNDS),
         )
         self.assertIn(
-            "200.0 s long, outside 45 to 150 s",
-            tour_video.problems(GOOD_STREAM, 200.0, SIZE, 200.0, FASTSTART),
+            "200.00 s long, outside 45 to 150 s",
+            tour_video.problems(GOOD_STREAM, 200.0, SIZE, 200.0, FASTSTART, bounds=BOUNDS),
         )
 
     def test_the_index_after_the_data_or_missing(self) -> None:
-        late = tour_video.problems(GOOD_STREAM, 70.0, SIZE, 70.0, ["ftyp", "mdat", "moov"])
+        late = tour_video.problems(
+            GOOD_STREAM, 70.0, SIZE, 70.0, ["ftyp", "mdat", "moov"], bounds=BOUNDS
+        )
         self.assertEqual(
             late, ["the index does not come before the data (boxes: ftyp, mdat, moov)"]
         )
-        missing = tour_video.problems(GOOD_STREAM, 70.0, SIZE, 70.0, ["ftyp", "mdat"])
+        missing = tour_video.problems(
+            GOOD_STREAM, 70.0, SIZE, 70.0, ["ftyp", "mdat"], bounds=BOUNDS
+        )
         self.assertEqual(len(missing), 1)
+
+
+class ContainerTest(unittest.TestCase):
+    def test_a_good_file_has_none(self) -> None:
+        self.assertEqual(tour_video.container_problems(GOOD_CONTAINER), [])
+        for suffix, brand in ((".m4v", "M4V "), (".mov", "qt  "), (".mp4", "mp42")):
+            with self.subTest(suffix=suffix, brand=brand):
+                found = tour_video.Container(suffix, 1, brand)
+                self.assertEqual(tour_video.container_problems(found), [])
+        edge = dataclasses.replace(GOOD_CONTAINER, size=tour_video.LARGEST_FILE)
+        self.assertEqual(tour_video.container_problems(edge), [])
+
+    def test_names_each_fault(self) -> None:
+        for change, problem in (
+            ({"suffix": ".avi"}, "a .avi file, not .mp4, .m4v, .mov"),
+            ({"suffix": ""}, "a suffixless file, not .mp4, .m4v, .mov"),
+            ({"suffix": ".MP4"}, "a .MP4 file, not .mp4, .m4v, .mov"),
+            ({"brand": None}, "major brand None, not an MP4 or QuickTime one"),
+            ({"brand": "3gp4"}, "major brand 3gp4, not an MP4 or QuickTime one"),
+            ({"size": 524_288_001}, "524,288,001 bytes, over 524,288,000 (500 MB)"),
+        ):
+            with self.subTest(problem=problem):
+                found = dataclasses.replace(GOOD_CONTAINER, **change)
+                self.assertEqual(tour_video.container_problems(found), [problem])
+
+    def test_the_video_checks_carry_the_files(self) -> None:
+        found = tour_video.problems(
+            GOOD_STREAM, 70.0, SIZE, 70.0, FASTSTART, bounds=BOUNDS,
+            container=dataclasses.replace(GOOD_CONTAINER, suffix=".webm"),
+        )  # fmt: skip
+        self.assertEqual(found, ["a .webm file, not .mp4, .m4v, .mov"])
 
 
 class SoundProblemsTest(unittest.TestCase):
     def test_a_good_soundtrack_has_none(self) -> None:
         self.assertEqual(tour_video.sound_problems(GOOD_SOUND), [])
         self.assertEqual(
-            tour_video.problems(GOOD_STREAM, 70.0, SIZE, 70.0, FASTSTART, GOOD_SOUND), []
+            tour_video.problems(
+                GOOD_STREAM, 70.0, SIZE, 70.0, FASTSTART, bounds=BOUNDS, sound=GOOD_SOUND
+            ),
+            [],
         )
 
     def test_names_each_fault(self) -> None:
@@ -396,6 +506,18 @@ class SoundProblemsTest(unittest.TestCase):
             ({"streams": [{**GOOD_AUDIO, "profile": "HE-AAC"}]}, "audio aac HE-AAC, not aac LC"),
             ({"streams": [{**GOOD_AUDIO, "sample_rate": "44100"}]}, "audio at 44100 Hz, not 48000"),
             ({"streams": [{**GOOD_AUDIO, "channels": 1}]}, "1 audio channels, not 2"),
+            (
+                {"streams": [{**GOOD_AUDIO, "channel_layout": "2 channels"}]},
+                "audio channel layout 2 channels, not stereo",
+            ),
+            (
+                {"streams": [{**GOOD_AUDIO, "disposition": {"default": 0}}]},
+                "the audio track is not enabled (its default disposition is not 1)",
+            ),
+            (
+                {"streams": [{k: v for k, v in GOOD_AUDIO.items() if k != "disposition"}]},
+                "the audio track is not enabled (its default disposition is not 1)",
+            ),
             (
                 {"streams": [{**GOOD_AUDIO, "duration": "74.900000"}]},
                 "audio 74.900 s long, the video 74.833 s",
@@ -449,8 +571,8 @@ class SoundProblemsTest(unittest.TestCase):
 
     def test_the_video_checks_still_run_with_sound(self) -> None:
         found = tour_video.problems(
-            {**GOOD_STREAM, "codec_name": "vp8"}, 70.0, SIZE, 70.0, FASTSTART,
-            tour_video.Sound(**{**GOOD_SOUND.__dict__, "true_peak": 0.0}),
+            {**GOOD_STREAM, "codec_name": "vp8"}, 70.0, SIZE, 70.0, FASTSTART, bounds=BOUNDS,
+            sound=tour_video.Sound(**{**GOOD_SOUND.__dict__, "true_peak": 0.0}),
         )  # fmt: skip
         self.assertEqual(found, ["codec vp8, not h264", "true peak 0.0 dBTP, over -1.5"])
 
@@ -460,10 +582,11 @@ class PictureProblemsTest(unittest.TestCase):
         self.assertEqual(tour_video.picture_problems(GOOD_PICTURES), [])
         self.assertEqual(
             tour_video.problems(
-                GOOD_STREAM, 70.0, SIZE, 70.0, FASTSTART, GOOD_SOUND, GOOD_PICTURES
+                GOOD_STREAM, 70.0, SIZE, 70.0, FASTSTART, bounds=BOUNDS, sound=GOOD_SOUND,
+                pictures=GOOD_PICTURES,
             ),
             [],
-        )
+        )  # fmt: skip
 
     def test_names_each_fault(self) -> None:
         still = (
@@ -491,8 +614,8 @@ class PictureProblemsTest(unittest.TestCase):
 
     def test_the_video_checks_still_run_with_pictures(self) -> None:
         found = tour_video.problems(
-            {**GOOD_STREAM, "codec_name": "vp8"}, 70.0, SIZE, 70.0, FASTSTART, GOOD_SOUND,
-            {"M": tour_video.Picture(1025, 0.0, 0.0)},
+            {**GOOD_STREAM, "codec_name": "vp8"}, 70.0, SIZE, 70.0, FASTSTART, bounds=BOUNDS,
+            sound=GOOD_SOUND, pictures={"M": tour_video.Picture(1025, 0.0, 0.0)},
         )  # fmt: skip
         self.assertEqual(len(found), 2)
         self.assertEqual(found[0], "codec vp8, not h264")
@@ -655,9 +778,16 @@ class CommandsTest(unittest.TestCase):
     def test_the_encoder_makes_a_steady_h264_file_that_starts_playing_at_once(self) -> None:
         command = tour_video.encode_command(Path("list"), Path("out.mp4"))
         joined = " ".join(command)
-        for part in ("-f concat", "-safe 0", "fps=30,format=yuv420p", "-c:v libx264", "+faststart"):
+        for part in (
+            "-f concat", "-safe 0", "fps=30,format=yuv420p", "-c:v libx264",
+            "-profile:v high -level:v 4.0", "+faststart",
+        ):  # fmt: skip
             self.assertIn(part, joined)
         self.assertEqual(command[-1], "out.mp4")
+        # No option after it may lift the level's limits: references, a preset or x264's own.
+        for option in ("-refs", "-x264-params", "-x264opts", "-tune"):
+            self.assertNotIn(option, command)
+        self.assertEqual(command.count("-preset"), 1)
 
     def test_the_poster_is_one_frame_from_the_given_moment(self) -> None:
         command = tour_video.poster_command(Path("v.mp4"), Path("p.jpg"), 12.3456)
@@ -1055,6 +1185,7 @@ def narration(**changes: object) -> tour_video.Narration:
         "stream": GOOD_STREAM,
         "seconds": 70.0,
         "order": FASTSTART,
+        "container": GOOD_CONTAINER,
         "placed": [clip],
         "gain": 0.5,
         "sound": GOOD_NARRATED_SOUND,
@@ -1066,14 +1197,15 @@ def narration(**changes: object) -> tour_video.Narration:
 
 class NarrationProblemsTest(unittest.TestCase):
     def found(self, **changes: object) -> list[str]:
-        return tour_video.narration_problems(narration(**changes), SIZE, 70.0)
+        return tour_video.narration_problems(narration(**changes), SIZE, 70.0, BOUNDS)
 
     def test_a_good_narration_has_none(self) -> None:
         self.assertEqual(self.found(), [])
         self.assertEqual(
             tour_video.problems(
-                GOOD_STREAM, 70.0, SIZE, 70.0, FASTSTART, GOOD_SOUND, GOOD_PICTURES,
-                {"01-a": tour_video.Picture(300, 120.0, 0.0)}, [narration(), narration(language="en")],
+                GOOD_STREAM, 70.0, SIZE, 70.0, FASTSTART, bounds=BOUNDS, sound=GOOD_SOUND,
+                pictures=GOOD_PICTURES, captioned={"01-a": tour_video.Picture(300, 120.0, 0.0)},
+                narrations=[narration(), narration(language="en")], container=GOOD_CONTAINER,
             ),
             [],
         )  # fmt: skip
@@ -1086,6 +1218,12 @@ class NarrationProblemsTest(unittest.TestCase):
              "true peak -1.4 dBTP, over -1.5"),
             ({"order": ["ftyp", "mdat", "moov"]}, "the index does not come before the data"),
             ({"stream": {**GOOD_STREAM, "profile": "Main"}}, "profile Main, not High"),
+            ({"stream": {**GOOD_STREAM, "level": 42}}, "level 42, not 1 to 40"),
+            ({"container": dataclasses.replace(GOOD_CONTAINER, size=600_000_000)},
+             "600,000,000 bytes, over 524,288,000 (500 MB)"),
+            ({"sound": dataclasses.replace(GOOD_NARRATED_SOUND, streams=[
+                {**GOOD_AUDIO, "disposition": {"default": 0}}])},
+             "the audio track is not enabled"),
             ({"voices": {}}, "the Urdu clip of 01-a was not measured"),
             ({"voices": {"01-a": voice(None, 12.0, 11.0)}},
              "the Urdu clip of 01-a is not where it was placed: it does not match the sound"),
@@ -1106,6 +1244,12 @@ class NarrationProblemsTest(unittest.TestCase):
                 self.assertTrue(found[0].startswith("maalik-e-makaan-tour-ur.mp4: "), found[0])
                 self.assertIn(problem, found[0])
 
+    def test_the_bounds_given_are_the_ones_checked(self) -> None:
+        found = tour_video.narration_problems(narration(), SIZE, 70.0, (15.5, 29.5))
+        self.assertEqual(
+            found, ["maalik-e-makaan-tour-ur.mp4: 70.00 s long, outside 15.5 to 29.5 s"]
+        )
+
     def test_the_edges_pass(self) -> None:
         voice = tour_video.Voice
         for edge in (voice(0.030, 10.0, 10.0), voice(-0.030, 10.0, 12.0)):
@@ -1118,8 +1262,9 @@ class NarrationProblemsTest(unittest.TestCase):
 
     def test_the_music_only_files_own_checks_are_unchanged(self) -> None:
         found = tour_video.problems(
-            GOOD_STREAM, 70.0, SIZE, 70.0, FASTSTART, GOOD_NARRATED_SOUND, GOOD_PICTURES
-        )
+            GOOD_STREAM, 70.0, SIZE, 70.0, FASTSTART, bounds=BOUNDS, sound=GOOD_NARRATED_SOUND,
+            pictures=GOOD_PICTURES,
+        )  # fmt: skip
         self.assertEqual(found, ["loudness -16.0 LUFS, not -18 +- 0.5"])
 
 
@@ -1156,8 +1301,8 @@ class NarrateTest(unittest.TestCase):
 
     def problems(self, made: tour_video.Narration) -> list[str]:
         # A ten-second video: its length is not what these tests are about.
-        with mock.patch.object(tour_video, "SHORTEST", 5.0):
-            return tour_video.narration_problems(made, {"width": 64, "height": 128}, 10.0)
+        size = {"width": 64, "height": 128}
+        return tour_video.narration_problems(made, size, 10.0, (5.0, tour_video.LONGEST))
 
     def test_the_voice_is_placed_ducked_over_and_brought_to_its_loudness(self) -> None:
         made = self.narrate()
@@ -1326,6 +1471,128 @@ class ListenTest(unittest.TestCase):
             subprocess.run(command, check=True)  # noqa: S603 - a test fixture
             unaligned = tour_video.listen(muxed, other, {"five": (5.0, 5.004)})
             self.assertIsNone(unaligned.onsets["five"])
+
+
+def sps(video: Path) -> dict[str, int]:
+    """The first H.264 sequence parameter set in [video], as ffmpeg's trace_headers prints it:
+    each field's name and value."""
+    command = [
+        "ffmpeg", "-hide_banner", "-nostdin", "-i", str(video), "-map", "0:v:0", "-c:v", "copy",
+        "-bsf:v", "trace_headers", "-frames:v", "1", "-f", "null", "-",
+    ]  # fmt: skip
+    log = subprocess.run(command, check=True, capture_output=True, text=True).stderr  # noqa: S603
+    fields: dict[str, int] = {}
+    for name, value in re.findall(r"\b([a-z_0-9]+)\s+[01]+ = (\d+)$", log, re.MULTILINE):
+        fields.setdefault(name, int(value))
+    return fields
+
+
+class AppStoreTest(unittest.TestCase):
+    """A video at the App Store's 886 x 1920, through the tour's own encode and mux: every check
+    passes, the stream fits Level 4.0, and each mutant of it is refused."""
+
+    def setUp(self) -> None:
+        need_ffmpeg(self)
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def encode(self, seconds: int, name: str, command=tour_video.encode_command) -> Path:
+        """[seconds] of two still colours at 886 x 1920, listed and encoded as the tour is."""
+        frames = []
+        for index, colour in enumerate(("0x1f3a93", "white")):
+            path = self.root / "frames" / f"{index}.jpg"
+            path.parent.mkdir(exist_ok=True)
+            make = [
+                "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color={colour}:size=886x1920",
+                "-frames:v", "1", str(path),
+            ]  # fmt: skip
+            subprocess.run(make, check=True)  # noqa: S603 - ffmpeg from PATH, a test fixture
+            frames.append(f"frames/{index}.jpg")
+        tour = {
+            "segments": [
+                {
+                    "name": "a",
+                    "frames": [
+                        {"file": frames[0], "at": 0},
+                        {"file": frames[1], "at": seconds * 500},
+                    ],
+                    "end": seconds * 1000,
+                }
+            ]
+        }
+        listing = self.root / f"{name}.ffconcat"
+        listing.write_text(tour_video.concat_list(tour_video.shots(tour, self.root)))
+        video = self.root / f"{name}.mp4"
+        subprocess.run(command(listing, video), check=True)  # noqa: S603 - ffmpeg, our list
+        return video
+
+    def test_a_preview_sized_video_passes_every_check_at_level_4_0(self) -> None:
+        silent = self.encode(16, "silent")
+        music = noise_music(16.0, self.root)
+        video = self.root / "preview.mp4"
+        subprocess.run(tour_video.mux_command(silent, music, video), check=True)  # noqa: S603
+        stream, seconds = tour_video.probe(video)
+        sound = tour_video.listen(video, music, {})
+        found = tour_video.container(video)
+        self.assertEqual(found, tour_video.Container(".mp4", video.stat().st_size, "isom"))
+        self.assertEqual(
+            tour_video.problems(
+                stream, seconds, SIZE, 16.0, tour_video.boxes(video.read_bytes()),
+                bounds=(15.5, 29.5), sound=sound, container=found,
+            ),
+            [],
+        )  # fmt: skip
+        self.assertEqual((stream["level"], stream["width"], stream["height"]), (40, 886, 1920))
+        self.assertEqual(sound.streams[0]["channel_layout"], "stereo")
+        # The label and the limit it stands for: Level 4.0's picture buffer holds four
+        # 886 x 1920 frames, and the stream asks for no more.
+        header = sps(video)
+        self.assertEqual(header["profile_idc"], 100)  # High
+        self.assertEqual(header["level_idc"], 40)
+        self.assertLessEqual(header["max_num_ref_frames"], 4)
+        self.assertLessEqual(header["max_dec_frame_buffering"], 4)
+
+        # A track whose tkhd is not enabled is refused, the video's and the audio's.
+        data = video.read_bytes()
+        first = data.index(b"tkhd")
+        second = data.index(b"tkhd", first + 4)
+        for at, kind in ((first, "video"), (second, "audio")):
+            with self.subTest(kind=kind):
+                self.assertEqual(data[at + 5 : at + 8], b"\x00\x00\x03")  # enabled, in movie
+                copy = bytearray(data)
+                copy[at + 7] &= 0xFE
+                off = self.root / f"off-{kind}.mp4"
+                off.write_bytes(bytes(copy))
+                command = ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(off)]
+                streams = json.loads(
+                    subprocess.run(  # noqa: S603 - ffprobe from PATH
+                        command, check=True, capture_output=True, text=True
+                    ).stdout
+                )["streams"]
+                picture, audio = streams
+                found = tour_video.problems(
+                    picture, seconds, SIZE, 16.0, tour_video.boxes(off.read_bytes()),
+                    bounds=(15.5, 29.5),
+                    sound=dataclasses.replace(sound, streams=[audio]),
+                )  # fmt: skip
+                problem = f"the {kind} track is not enabled (its default disposition is not 1)"
+                self.assertEqual(found, [problem])
+
+    def test_without_the_level_x264_signals_4_2_and_the_check_refuses_it(self) -> None:
+        def unlevelled(listing: Path, video: Path) -> list[str]:
+            command = tour_video.encode_command(listing, video)
+            at = command.index("-level:v")
+            return command[:at] + command[at + 2 :]
+
+        video = self.encode(2, "unlevelled", unlevelled)
+        stream, seconds = tour_video.probe(video)
+        self.assertEqual(stream["level"], 42)
+        self.assertEqual(sps(video)["max_dec_frame_buffering"], 5)
+        found = tour_video.problems(
+            stream, seconds, SIZE, 2.0, tour_video.boxes(video.read_bytes()), bounds=(1.0, 3.0)
+        )
+        self.assertEqual(found, ["level 42, not 1 to 40 (Level 4.0, the App Store's highest)"])
 
 
 class MainTest(unittest.TestCase):

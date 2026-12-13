@@ -478,8 +478,13 @@ It needs what `make test-uat` needs, and <!-- docs:tour-ffmpeg-min from tool/uat
    IBAN. The time spent on these checks, and on waiting for data, is cut from the video.
 5. [`tool/uat/tour_video.py`](../tool/uat/tour_video.py) takes out the cuts, puts each frame's
    start on the nearest of the video's frames and holds it until the next one. It encodes H.264
-   at 30 frames a second with the index first, so the video plays while it downloads, then
-   checks the codec, size, rate, length (45 to 150 seconds) and box order. Its poster,
+   High Profile at Level 4.0, the highest the App Store takes for an app preview, at 30 frames a
+   second with the index first, so the video plays while it downloads. It then checks the file
+   against the App Store's specification for an app preview: the codec, profile and level;
+   the size, progressive scan and square pixels; a constant 30 frames a second; a video bit rate
+   of at most 12 Mb/s (Apple's target is 10 to 12, so this is only a ceiling); the track
+   enabled; an `.mp4`, `.m4v` or `.mov` file with an MP4 or QuickTime brand, of at most 500 MB;
+   and the length (45 to 150 seconds) and box order. Its poster,
    `app/uat/build/tour/maalik-e-makaan-tour.jpg`, is taken from the Urdu receipt.
 6. It then adds the music and checks the result again (below), into
    `app/uat/build/tour/maalik-e-makaan-tour.mp4`.
@@ -515,8 +520,8 @@ needs 13.04 to 30 seconds before the closing card (five bars at 92 beats a minut
 
 It is mastered to -18 LUFS integrated with true peaks at or under -1.5 dBTP, and muxed as
 stereo AAC-LC at 256 kb/s and 48 kHz, the audio the App Store takes for an app preview. After the
-mux, `tour_video.py` checks the audio stream (codec, rate, channels, length within 0.05 s of the
-video), its loudness and true peak (`ebur128`), that it is balanced and free of hiss and rumble,
+mux, `tour_video.py` checks the audio stream (codec, rate, two channels laid out as stereo, its
+track enabled, length within 0.05 s of the video), its loudness and true peak (`ebur128`), that it is balanced and free of hiss and rumble,
 and that the music lines up with the phone change and the closing card to within 15 ms. It also
 checks the picture at those two frames: it must change there and then hold still, or the mark is
 not where the card goes up.

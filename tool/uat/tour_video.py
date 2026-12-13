@@ -9,23 +9,27 @@ stretches spent on checks (cuts). Chrome sends a frame only when the screen
 changes, so each frame is held until the next one: every frame's start, less
 any cut, is put on the nearest of the video's frames (shots()), an ffconcat
 list gives each its time on screen, and ffmpeg encodes that at a steady 30
-frames a second in H.264 (High profile, yuv420p, the index first), which
-phones, browsers and the stores play. Because every start is already on a
+frames a second in H.264 (High profile at Level 4.0, yuv420p, the index
+first), which phones, browsers and the stores play: Level 4.0 is the highest
+the App Store takes for an app preview. Because every start is already on a
 frame, the encoder rounds nothing, and the frame a moment falls on is known
 here exactly (frame_at()).
 
-The video is then checked: ffprobe for the codec and its profile, the size,
-rate and length (the length the list asked for, within a frame or two), and
-the file's top-level boxes for the index ('moov') before the data ('mdat'),
-so it starts playing while it downloads.
+The video is then checked: ffprobe for the codec, its profile and level, the
+size, progressive scan, square pixels, a constant 30 frames a second, a bit
+rate under the App Store's 12 Mb/s, the track enabled, and the length (the
+length the list asked for, within a frame or two, and within the video's
+bounds); the file for its suffix, its brand (an MP4 or QuickTime one) and a
+size under the App Store's 500 MB; and its top-level boxes for the index
+('moov') before the data ('mdat'), so it starts playing while it downloads.
 
 Then the music (tool/uat/tour_music.py) is made to fit it: the video's
 length, the change of phone (the second segment's start) and the closing
 card (the first frame painted after the tour's closing mark), on the
 video's frames. It is muxed in as AAC-LC at 256 kb/s, 48 kHz stereo (what the App
 Store takes for an app preview's sound), with the video stream copied, and
-the result is checked again: one audio stream of that kind, as long as the
-video, at -18 LUFS (+- 0.5) with a true peak under -1.5 dBTP (ebur128), little
+the result is checked again: one audio stream of that kind (stereo, its track
+enabled), as long as the video, at -18 LUFS (+- 0.5) with a true peak under -1.5 dBTP (ebur128), little
 above 6 kHz or below 60 Hz, left and right in balance, and the music's first
 onsets just after the change of phone and the closing card. The picture is
 checked at those two marks too: it must change on the mark's frame and then
@@ -81,6 +85,17 @@ POSTER = "maalik-e-makaan-tour.jpg"
 # A tour is about a minute and a half; far outside this, a step has stalled
 # or the story has lost a scene.
 SHORTEST, LONGEST = 45.0, 150.0
+# What the App Store takes for an app preview (Apple's App Preview specifications; docs/uat.md,
+# Product tour): H.264 up to High Profile Level 4.0 (ffprobe's level 40), progressive, at most
+# 30 frames a second, with 10 to 12 Mb/s its target (so VIDEO_CEILING is a ceiling only); every
+# track enabled; a .mov, .m4v or .mp4 file of at most 500 MB (524,288,000 bytes, the App Store
+# Connect API's maxFileSize). The brands are the ISO base media and QuickTime ones those files
+# carry, as ffprobe reports the ftyp box's major brand.
+LEVEL = 40
+VIDEO_CEILING = 12_000_000
+SUFFIXES = (".mp4", ".m4v", ".mov")
+BRANDS = ("isom", "iso2", "mp41", "mp42", "M4V", "qt")
+LARGEST_FILE = 524_288_000
 # The soundtrack in the MP4: AAC-LC, 48 kHz stereo, at the App Store's rate.
 AUDIO_RATE = 48_000
 AUDIO_BITRATE = "256k"
@@ -241,7 +256,7 @@ def encode_command(listing: Path, video: Path) -> list[str]:
         "-f", "concat", "-safe", "0", "-i", str(listing),
         "-vf", f"fps={FPS},format=yuv420p",
         "-c:v", "libx264", "-preset", "slow", "-crf", "20",
-        "-profile:v", "high", "-movflags", "+faststart",
+        "-profile:v", "high", "-level:v", "4.0", "-movflags", "+faststart",
         str(video),
     ]  # fmt: skip
 
@@ -280,36 +295,60 @@ def problems(
     expected: dict,
     wanted: float,
     order: list[str],
+    *,
+    bounds: tuple[float, float],
     sound: Sound | None = None,
     pictures: dict[str, Picture] | None = None,
     captioned: dict[str, Picture] | None = None,
     narrations: list[Narration] = (),
+    container: Container | None = None,
 ) -> list[str]:
-    """What is wrong with the encoded video, from ffprobe's [stream] and length.
+    """What is wrong with the encoded video, from ffprobe's [stream] and length, for a video
+    whose length must lie within [bounds] (seconds).
 
     With [sound] (listen()'s measure of the muxed video), its audio too, and
     with [pictures] (scenes()), the picture at the music's marks. With
     [captioned] (scenes() in each caption's band), each caption's first frame,
-    and with [narrations], each narrated video (narration_problems()).
+    with [narrations], each narrated video (narration_problems()), and with
+    [container] (container()), the file itself.
     """
     found = []
     if stream.get("codec_name") != "h264":
         found.append(f"codec {stream.get('codec_name')}, not h264")
     if stream.get("profile") != "High":
         found.append(f"profile {stream.get('profile')}, not High")
+    level = stream.get("level")
+    if not (isinstance(level, int) and 1 <= level <= LEVEL):
+        found.append(
+            f"level {level}, not 1 to {LEVEL} (Level {LEVEL / 10:.1f}, the App Store's highest)"
+        )
     if stream.get("pix_fmt") != "yuv420p":
         found.append(f"pixel format {stream.get('pix_fmt')}, not yuv420p")
+    if stream.get("field_order") != "progressive":
+        found.append(f"field order {stream.get('field_order')}, not progressive")
     size = (stream.get("width"), stream.get("height"))
     if size != (expected["width"], expected["height"]):
         found.append(f"size {size[0]}x{size[1]}, not {expected['width']}x{expected['height']}")
+    if stream.get("sample_aspect_ratio") != "1:1":
+        found.append(f"sample aspect ratio {stream.get('sample_aspect_ratio')}, not 1:1")
     if stream.get("avg_frame_rate") != f"{FPS}/1":
         found.append(f"frame rate {stream.get('avg_frame_rate')}, not {FPS}/1")
+    if stream.get("r_frame_rate") != f"{FPS}/1":
+        found.append(f"base frame rate {stream.get('r_frame_rate')}, not {FPS}/1")
+    rate = stream.get("bit_rate")
+    if not (isinstance(rate, str) and rate.isdigit() and int(rate) <= VIDEO_CEILING):
+        found.append(f"video bit rate {rate} b/s, not at most {VIDEO_CEILING:,}")
+    if (stream.get("disposition") or {}).get("default") != 1:
+        found.append("the video track is not enabled (its default disposition is not 1)")
     if abs(seconds - wanted) > 2 / FPS:
         found.append(f"{seconds:.2f} s long, but the frames add up to {wanted:.2f} s")
-    if not SHORTEST <= seconds <= LONGEST:
-        found.append(f"{seconds:.1f} s long, outside {SHORTEST:.0f} to {LONGEST:.0f} s")
+    shortest, longest = bounds
+    if not shortest <= seconds <= longest:
+        found.append(f"{seconds:.2f} s long, outside {shortest:g} to {longest:g} s")
     if "moov" not in order or "mdat" not in order or order.index("moov") > order.index("mdat"):
         found.append(f"the index does not come before the data (boxes: {', '.join(order)})")
+    if container is not None:
+        found += container_problems(container)
     if sound is not None:
         found += sound_problems(sound)
     if pictures is not None:
@@ -317,8 +356,42 @@ def problems(
     if captioned is not None:
         found += caption_problems(captioned)
     for narration in narrations:
-        found += narration_problems(narration, expected, wanted)
+        found += narration_problems(narration, expected, wanted, bounds)
     return found
+
+
+@dataclass(frozen=True)
+class Container:
+    """What container() reads of a video file: its suffix, its size in bytes, and the major
+    brand of its ftyp box (None without one)."""
+
+    suffix: str
+    size: int
+    brand: str | None
+
+
+def container(video: Path) -> Container:
+    """[video]'s Container, as ffprobe reads the file."""
+    command = [
+        "ffprobe", "-v", "error", "-show_entries", "format=size:format_tags=major_brand",
+        "-of", "json", str(video),
+    ]  # fmt: skip
+    # ffprobe from PATH, on the file this script wrote.
+    done = subprocess.run(command, check=True, capture_output=True, text=True)  # noqa: S603
+    found = json.loads(done.stdout)["format"]
+    return Container(video.suffix, int(found["size"]), found.get("tags", {}).get("major_brand"))
+
+
+def container_problems(found: Container) -> list[str]:
+    """What is wrong with the file itself, from container()'s [found]."""
+    result = []
+    if found.suffix not in SUFFIXES:
+        result.append(f"a {found.suffix or 'suffixless'} file, not {', '.join(SUFFIXES)}")
+    if (found.brand or "").strip() not in BRANDS:
+        result.append(f"major brand {found.brand}, not an MP4 or QuickTime one")
+    if found.size > LARGEST_FILE:
+        result.append(f"{found.size:,} bytes, over {LARGEST_FILE:,} (500 MB)")
+    return result
 
 
 @dataclass(frozen=True)
@@ -376,6 +449,10 @@ def sound_problems(sound: Sound, loudness: float = LOUDNESS) -> list[str]:
         found.append(f"audio at {stream.get('sample_rate')} Hz, not {AUDIO_RATE}")
     if stream.get("channels") != 2:
         found.append(f"{stream.get('channels')} audio channels, not 2")
+    if stream.get("channel_layout") != "stereo":
+        found.append(f"audio channel layout {stream.get('channel_layout')}, not stereo")
+    if (stream.get("disposition") or {}).get("default") != 1:
+        found.append("the audio track is not enabled (its default disposition is not 1)")
     seconds = float(stream.get("duration", "nan"))
     if not abs(seconds - sound.video_seconds) <= AUDIO_SLACK:
         found.append(f"audio {seconds:.3f} s long, the video {sound.video_seconds:.3f} s")
@@ -834,13 +911,15 @@ class Voice:
 @dataclass(frozen=True)
 class Narration:
     """A narrated video and what was measured of it: its video stream, length and top-level
-    boxes (as probe() and boxes() read them), its placed clips, the gain (dB) that brought its
-    mix to NARRATED_LOUDNESS, the soundtrack (listen()) and each clip's voice (hear())."""
+    boxes (as probe() and boxes() read them), the file (container()), its placed clips, the
+    gain (dB) that brought its mix to NARRATED_LOUDNESS, the soundtrack (listen()) and each
+    clip's voice (hear())."""
 
     language: str
     stream: dict
     seconds: float
     order: list[str]
+    container: Container
     placed: list[Placed]
     gain: float
     sound: Sound
@@ -933,12 +1012,22 @@ def hear(video: Path, music: Path, placed: list[Placed], gain: float) -> dict[st
     return result
 
 
-def narration_problems(narration: Narration, expected: dict, wanted: float) -> list[str]:
+def narration_problems(
+    narration: Narration, expected: dict, wanted: float, bounds: tuple[float, float]
+) -> list[str]:
     """What is wrong with a narrated video, each problem named with its file: the video's own
-    checks (problems(), [expected] and [wanted] as for the music-only file), its soundtrack
-    (sound_problems(), at NARRATED_LOUDNESS), and each clip's voice. Each clip's place was
-    checked before the mix (add_voices())."""
-    found = problems(narration.stream, narration.seconds, expected, wanted, narration.order)
+    checks (problems(), [expected], [wanted] and [bounds] as for the music-only file), its
+    soundtrack (sound_problems(), at NARRATED_LOUDNESS), and each clip's voice. Each clip's
+    place was checked before the mix (add_voices())."""
+    found = problems(
+        narration.stream,
+        narration.seconds,
+        expected,
+        wanted,
+        narration.order,
+        bounds=bounds,
+        container=narration.container,
+    )
     found += sound_problems(narration.sound, NARRATED_LOUDNESS)
     for clip in narration.placed:
         voice = narration.voices.get(clip.id)
@@ -1057,6 +1146,7 @@ def narrate(
         stream=stream,
         seconds=seconds,
         order=boxes(out.read_bytes()),
+        container=container(out),
         placed=placed,
         gain=gain,
         sound=listen(out, music, onsets, windows),
@@ -1209,7 +1299,11 @@ def main(argv: list[str] | None = None) -> int:
     subprocess.run(encode_command(listing, video), check=True)  # noqa: S603 - ffmpeg, our list
 
     stream, seconds = probe(video)
-    found = problems(stream, seconds, tour["size"], wanted, boxes(video.read_bytes()))
+    bounds = (SHORTEST, LONGEST)
+    order = boxes(video.read_bytes())
+    found = problems(
+        stream, seconds, tour["size"], wanted, order, bounds=bounds, container=container(video)
+    )
     if found:
         return report(found)
 
@@ -1226,7 +1320,17 @@ def main(argv: list[str] | None = None) -> int:
     stream, seconds = probe(video)
     order = boxes(video.read_bytes())
     found = problems(
-        stream, seconds, tour["size"], wanted, order, sound, pictures, captioned, narrations
+        stream,
+        seconds,
+        tour["size"],
+        wanted,
+        order,
+        bounds=bounds,
+        sound=sound,
+        pictures=pictures,
+        captioned=captioned,
+        narrations=narrations,
+        container=container(video),
     )
     if found:
         return report(found)
