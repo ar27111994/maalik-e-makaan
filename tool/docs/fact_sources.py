@@ -48,6 +48,8 @@ SUPABASE_CONFIG = "supabase/config.toml"
 MM_VARIANTS = "packages/mm_ui/test/support/harness.dart"
 TLA_DIR = "formal/tla"
 ORIGINS = "contracts/origins.json"
+TOUR_MUSIC = "tool/uat/tour_music.py"
+TOUR_VOICE = "tool/uat/tour_voice.py"
 
 # The pins ci.yml's env sets, which other workflows repeat (C11 holds the copies equal).
 TOOLCHAIN_VARS = (
@@ -654,6 +656,64 @@ def parse_mm_variants(text: str) -> tuple[str, ...]:
     if not names:
         raise SourceShapeError(MM_VARIANTS, "MmVariant has no value `  name(…)`")
     return tuple(names)
+
+
+def parse_tour_ffmpeg(text: str) -> tuple[int, int]:
+    """The oldest ffmpeg the product tour's music takes: `OLDEST_FFMPEG = (major, minor)`."""
+    found = re.findall(r"^OLDEST_FFMPEG = \((\d+), (\d+)\)$", text, re.M)
+    if len(found) != 1:
+        raise SourceShapeError(
+            TOUR_MUSIC, f"sets `OLDEST_FFMPEG = (major, minor)` {len(found)} times, not once"
+        )
+    major, minor = found[0]
+    return int(major), int(minor)
+
+
+# What the docs call each language the product tour is narrated in (VOICES' keys).
+TOUR_LANGUAGES = {"en": "English", "ur": "Urdu"}
+
+
+@dataclass(frozen=True)
+class TourVoice:
+    language: str  # the docs' name for it: "English"
+    code: str  # its BCP 47 code, as the service takes it: "en-GB"
+    name: str  # the voice: "en-GB-Chirp3-HD-Charon"
+
+
+def parse_tour_voices(text: str) -> tuple[TourVoice, ...]:
+    """The product tour's voices, in order: `VOICES = {` in tool/uat/tour_voice.py, one
+    `    "en": {"languageCode": "en-GB", "name": "en-GB-…"},` line per language, then `}`."""
+    blocks = re.findall(r"^VOICES = \{\n(.*?)^\}$", text, re.M | re.S)
+    if len(blocks) != 1:
+        raise SourceShapeError(
+            TOUR_VOICE, f"sets `VOICES = {{` … `}}` {len(blocks)} times, not once"
+        )
+    entry = re.compile(
+        r'^    "(?P<key>[a-z]{2})": \{"languageCode": "(?P<code>[a-z]{2}-[A-Z]{2})",'
+        r' "name": "(?P<name>[A-Za-z0-9-]+)"\},$'
+    )
+    voices = []
+    for line in blocks[0].splitlines():
+        match = entry.match(line)
+        if not match:
+            raise SourceShapeError(
+                TOUR_VOICE,
+                f'has the VOICES line {line.strip()!r}, not `"xx": {{"languageCode": "xx-XX",'
+                ' "name": "…"},`',
+            )
+        if match["key"] not in TOUR_LANGUAGES:
+            raise SourceShapeError(
+                TOUR_VOICE,
+                f"VOICES has the language {match['key']!r}, which TOUR_LANGUAGES has no name for",
+            )
+        if not match["name"].startswith(f"{match['code']}-"):
+            raise SourceShapeError(
+                TOUR_VOICE, f"the voice {match['name']} is not one of {match['code']}'s"
+            )
+        voices.append(TourVoice(TOUR_LANGUAGES[match["key"]], match["code"], match["name"]))
+    if not voices:
+        raise SourceShapeError(TOUR_VOICE, "VOICES names no voice")
+    return tuple(voices)
 
 
 def tla_models(tracked: Sequence[str]) -> tuple[str, ...]:
@@ -1301,6 +1361,12 @@ class Repo:
 
     def mm_variants(self) -> tuple[str, ...]:
         return self._cached("mm-variants", lambda: parse_mm_variants(self.text(MM_VARIANTS)))
+
+    def tour_ffmpeg(self) -> tuple[int, int]:
+        return self._cached("tour-ffmpeg", lambda: parse_tour_ffmpeg(self.text(TOUR_MUSIC)))
+
+    def tour_voices(self) -> tuple[TourVoice, ...]:
+        return self._cached("tour-voices", lambda: parse_tour_voices(self.text(TOUR_VOICE)))
 
     def tla_models(self) -> tuple[str, ...]:
         return self._cached("tla-models", lambda: tla_models(self.tracked))

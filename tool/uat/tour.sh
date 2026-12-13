@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # The product tour (docs/uat.md, Product tour): the release web build driven
-# through the demo portfolio's story and recorded, then encoded to a video.
+# through the demo portfolio's story and recorded, then encoded to three videos
+# of one picture: with its music alone, and narrated in English and in Urdu
+# from the committed voice clips (make tour-voice makes them; this needs no key).
 #
-#   tool/uat/tour.sh   # app/uat/build/tour/maalik-e-makaan-tour.mp4 and .jpg
+#   tool/uat/tour.sh   # in app/uat/build/tour/: maalik-e-makaan-tour.mp4,
+#                      # maalik-e-makaan-tour-en.mp4, maalik-e-makaan-tour-ur.mp4
+#                      # and the poster, maalik-e-makaan-tour.jpg
 #
 # The story needs the seed as it is, so the database is reset first, even
 # when the stack has just been started. Needs what tool/uat/run.sh needs, and
@@ -18,5 +22,14 @@ for tool in ffmpeg ffprobe; do
   }
 done
 
+OUT=$ROOT/app/uat/build/tour
 UAT_RESET=1 "$ROOT/tool/uat/run.sh" --config tour.config.ts "$@"
-python3 "$ROOT/tool/uat/tour_video.py" "$ROOT/app/uat/build/tour"
+python3 "$ROOT/tool/uat/tour_video.py" "$OUT"
+# What CI uploads as the product-tour artifact: every file, not only some.
+for file in maalik-e-makaan-tour.mp4 maalik-e-makaan-tour-en.mp4 maalik-e-makaan-tour-ur.mp4 \
+  maalik-e-makaan-tour.jpg; do
+  [[ -s $OUT/$file ]] || {
+    echo "error: the tour wrote no $OUT/$file" >&2
+    exit 1
+  }
+done

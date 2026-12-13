@@ -44,6 +44,8 @@ from fact_sources import (
     SECURITY,
     SUPABASE_CONFIG,
     TLA_DIR,
+    TOUR_MUSIC,
+    TOUR_VOICE,
     WEBSITE_LOCK,
     WEBSITE_PACKAGE,
     Origins,
@@ -285,6 +287,15 @@ def render_app_origin(repo: Repo) -> str:
     return f"<{repo.origins().app}>"
 
 
+def render_tour_ffmpeg(repo: Repo) -> str:
+    major, minor = repo.tour_ffmpeg()
+    return f"{code('ffmpeg')} {major}.{minor} or later"
+
+
+def render_tour_voices(repo: Repo) -> str:
+    return prose_list([f"{code(voice.name)} in {voice.language}" for voice in repo.tour_voices()])
+
+
 FACTS: tuple[Fact, ...] = (
     Fact(
         "G1",
@@ -447,6 +458,24 @@ FACTS: tuple[Fact, ...] = (
         (ORIGINS,),
         (README, OPERATIONS, WEBSITE_README),
         render_app_origin,
+    ),
+    Fact(
+        "G19",
+        "tour-ffmpeg-min",
+        "inline",
+        f"{TOUR_MUSIC} OLDEST_FFMPEG",
+        (TOUR_MUSIC,),
+        (COMMANDS, UAT),
+        render_tour_ffmpeg,
+    ),
+    Fact(
+        "G20",
+        "tour-voices",
+        "inline",
+        f"{TOUR_VOICE} VOICES",
+        (TOUR_VOICE,),
+        (COMMANDS, UAT),
+        render_tour_voices,
     ),
 )
 

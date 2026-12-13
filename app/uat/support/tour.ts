@@ -2,9 +2,13 @@
 // like a person would, with each tap shown on screen and the app's own
 // animations, recorded frame by frame and captioned in English and Urdu.
 // The captions are HTML over the page, set in the app's own fonts (served
-// with the build), so the Urdu is shaped by the browser, not drawn. Their
-// colours, type, spacing and radii are the design tokens', and the cards
-// carry the brand mark, both read from their one source.
+// with the build), so the Urdu is shaped by the browser, not drawn. Every
+// colour, size, radius and type value in the overlays is a design token's
+// (design/tokens/maalik.tokens.json), the brand lockup's
+// (website/src/lib/brand.ts) or the app theme's focus overlay, each read from
+// its one source: the captions are the narrator in the brand's cobalt, the
+// cards are the mark's tile, and the touch dot is drawn like the app's focus
+// ring round a filled control. A caption never covers what its scene is about.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +28,11 @@ function colour(name: string): string {
   return tokens.color.light[name].$value.hex;
 }
 
-/** [hex] with an alpha, as CSS. */
+/**
+ * [hex] with an alpha, as CSS. Only the touch dot's fill takes one: the app
+ * theme's focus overlay, `focusColor: colors.focus.withValues(alpha: 0.12)`
+ * in packages/mm_ui/lib/src/theme/mm_theme.dart.
+ */
 function translucent(hex: string, alpha: number): string {
   const value = Number.parseInt(hex.slice(1), 16);
   return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
@@ -35,10 +43,10 @@ function px(group: "space" | "radius" | "size", name: string): number {
   return tokens[group][name].$value.value;
 }
 
-/** A type style token as CSS, its size times [scale] (a card is read at a distance). */
-function typeStyle(script: "latin" | "urdu", name: string, scale = 1): string {
+/** A type style token as CSS, at its own size or at [size] px (the brand lockup's). */
+function typeStyle(script: "latin" | "urdu", name: string, size?: number): string {
   const style = tokens.typography[script][name].$value;
-  return `font-size: ${style.fontSize.value * scale}px; font-weight: ${style.fontWeight};
+  return `font-size: ${size ?? style.fontSize.value}px; font-weight: ${style.fontWeight};
     line-height: ${style.lineHeight}`;
 }
 
@@ -56,8 +64,29 @@ function brandConstant(name: string): string {
 const markViewBox = brandConstant("MARK_VIEWBOX");
 const markGlyph = brandConstant("MARK_GLYPH_PATH");
 
-/** Type on a full-screen card: the app's styles at this size, as a title reads. */
-const cardScale = 1.25;
+/**
+ * The brand lockup's sizes in px (BRAND_LOCKUP in website/src/lib/brand.ts,
+ * the link-preview cards' own), read from its plain number literals.
+ */
+type LockupPart = "mark" | "urduName" | "secondaryName" | "englishName";
+const lockup = ((): Record<LockupPart, number> => {
+  const body = brand.match(/BRAND_LOCKUP\s*=\s*\{([^}]*)\}/)?.[1] ?? "";
+  const sizes = new Map(
+    [...body.matchAll(/^\s*(\w+):\s*(\d+),$/gm)].map(([, name, value]) => [name, Number(value)]),
+  );
+  const read = (part: LockupPart): number => {
+    const size = sizes.get(part);
+    if (size === undefined)
+      throw new Error(`website/src/lib/brand.ts: BRAND_LOCKUP has no ${part}`);
+    return size;
+  };
+  return {
+    mark: read("mark"),
+    urduName: read("urduName"),
+    secondaryName: read("secondaryName"),
+    englishName: read("englishName"),
+  };
+})();
 
 /**
  * Text the tour must never show: a phone number (Pakistani, or any other in
@@ -84,10 +113,95 @@ export async function expectNothingPersonal(page: Page, where: string): Promise<
   expect(await personalNumbers(page), `personal numbers on ${where}`).toEqual([]);
 }
 
-/** How long a caption stays, from its length: about 15 characters a second. */
+/**
+ * One line the tour says (app/uat/tour/narration.json): its caption in English and Urdu, what
+ * the voice says where that differs, and whether it is said over the closing card instead.
+ */
+export interface Line {
+  id: string;
+  english: string;
+  urdu: string;
+  spokenEnglish?: string;
+  spokenUrdu?: string;
+  card?: boolean;
+}
+
+/** The tour's words, in the order it says them: app/uat/tour/narration.json, their one source. */
+export const lines: readonly Line[] = (
+  JSON.parse(readFileSync(join(__dirname, "..", "tour", "narration.json"), "utf8")) as {
+    lines: Line[];
+  }
+).lines;
+
+/** The line [id] of app/uat/tour/narration.json. */
+export function line(id: string): Line {
+  const found = lines.find((each) => each.id === id);
+  if (!found) throw new Error(`app/uat/tour/narration.json has no line ${id}`);
+  return found;
+}
+
+/** How long a caption stays to be read, from its length: about 15 characters a second. */
 export function readingTime(english: string, urdu: string): number {
   const characters = Math.max(english.length, urdu.length);
   return Math.min(6_000, Math.max(2_200, Math.round((characters / 15) * 1_000)));
+}
+
+/**
+ * The voice (docs/uat.md, Narration): each line's clip, in each language, has its first word
+ * LEAD_MS after its caption's first frame, and the caption stays TAIL_MS after the clip ends.
+ * One picture serves the English and the Urdu videos, so a caption is held for the longer of
+ * its two clips, counted from its first frame as Chrome painted it (overlay()). The video
+ * puts that frame and the caption's end on its own frames, which can take up to a frame
+ * (1/30 s) off the tail. tour.json carries both (voice): tool/uat/tour_video.py places each
+ * clip LEAD_MS after its caption's first frame, and fails when a caption leaves less than
+ * TAIL_MS, less a frame, after its clip, so they have this one source.
+ */
+export const LEAD_MS = 250;
+export const TAIL_MS = 450;
+
+/** One voice clip, as app/uat/tour/voice/manifest.json records it (make tour-voice). */
+interface Clip {
+  id: string;
+  language: "en" | "ur";
+  text: string;
+  durationMs: number;
+  speechStartMs: number;
+}
+
+const clips: readonly Clip[] = (
+  JSON.parse(readFileSync(join(__dirname, "..", "tour", "voice", "manifest.json"), "utf8")) as {
+    clips: Clip[];
+  }
+).clips;
+
+/**
+ * How long line [id] is said, in ms: from its first word to its clip's end, in whichever
+ * language takes longer. It fails when a clip is missing or says other words than the line.
+ */
+export function voiceTime(id: string): number {
+  const said = line(id);
+  const words = { en: said.spokenEnglish ?? said.english, ur: said.spokenUrdu ?? said.urdu };
+  return Math.max(
+    ...(["en", "ur"] as const).map((language) => {
+      const clip = clips.find((each) => each.id === id && each.language === language);
+      if (!clip || clip.text !== words[language]) {
+        throw new Error(
+          `app/uat/tour/voice has no ${language} clip that says ${id}'s words: run make tour-voice`,
+        );
+      }
+      return clip.durationMs - clip.speechStartMs;
+    }),
+  );
+}
+
+/**
+ * How long line [id] stays on screen from its first frame, in ms: long enough to read ([least]
+ * for a card, which is not read as a caption is), and for its voice to start LEAD_MS in,
+ * finish, and leave TAIL_MS before it goes.
+ */
+export function holdTime(id: string, least?: number): number {
+  const { english, urdu } = line(id);
+  return Math.max(least ?? readingTime(english, urdu), LEAD_MS + voiceTime(id) + TAIL_MS);
 }
 
 /** Loads the app's fonts for the captions. */
@@ -103,48 +217,148 @@ export async function loadCaptionFonts(page: Page): Promise<void> {
   }, fonts);
 }
 
-/**
- * Shows [html] over the page for [duration] ms and returns when it is gone.
- * (Playwright's showOverlay waits out a duration itself; the wait here makes
- * up any difference, so a caption's length never depends on that.)
- */
-async function overlay(page: Page, html: string, duration: number): Promise<void> {
-  const shown = Date.now();
-  await page.screencast.showOverlay(html, { duration });
-  const left = duration - (Date.now() - shown);
-  if (left > 0) await page.waitForTimeout(left);
+/** When an overlay was put up and when it was taken down, in ms on the frames' clock. */
+export interface Shown {
+  /** Just before it was put up: its first frame is the first painted at or after this. */
+  at: number;
+  /** Just before it was taken down: it is on every frame painted before this. */
+  until: number;
 }
 
-const captionStyle = `
-  position: fixed; inset-inline: ${px("space", "s3")}px; bottom: ${px("space", "s5")}px;
-  z-index: 2147483647; padding: ${px("space", "s3")}px ${px("space", "s4")}px;
-  border-radius: ${px("radius", "md")}px;
-  background: ${translucent(colour("ink"), 0.9)}; color: ${colour("surface")};
-  box-shadow: 0 ${px("space", "s1")}px ${px("space", "s6")}px ${translucent(colour("ink"), 0.3)};
-  font-family: Tour, system-ui, sans-serif;
-`;
+/**
+ * Shows [html] over the page for [duration] ms and returns when it was up. While [film]
+ * records, the time runs from the overlay's first frame as Chrome painted it, so the time
+ * Chrome takes to paint it is not taken from its end; otherwise from when it was put up.
+ */
+async function overlay(
+  page: Page,
+  html: string,
+  duration: number,
+  film?: Recording,
+): Promise<Shown> {
+  const at = Date.now();
+  const shown = await page.screencast.showOverlay(html);
+  const from = film ? await film.firstFrameFrom(at) : at;
+  const left = duration - (Date.now() - from);
+  if (left > 0) await page.waitForTimeout(left);
+  const until = Date.now();
+  await shown.dispose();
+  return { at, until };
+}
 
 /**
- * Shows a caption in English and Urdu at the foot of the screen and waits
- * while it is read. The app's own text stays above it.
+ * A caption is the narrator, in the brand's cobalt: `primary`, opaque, with
+ * `onPrimary` text and a `hairline` of `surface` round it, so it stands
+ * apart from cobalt in the app under it (a filled button, the navigation
+ * bar's indicator). It sits `s5` from the foot of the screen, or from its top.
  */
-export async function say(page: Page, english: string, urdu: string): Promise<void> {
-  await overlay(
-    page,
-    `<div style="${captionStyle}">
+function captionStyle(at: "top" | "bottom"): string {
+  const edge = at === "top" ? "inset-block-start" : "inset-block-end";
+  return `
+  position: fixed; inset-inline: ${px("space", "s3")}px; ${edge}: ${px("space", "s5")}px;
+  z-index: 2147483647; padding: ${px("space", "s3")}px ${px("space", "s4")}px;
+  border-radius: ${px("radius", "md")}px;
+  border: ${px("size", "hairline")}px solid ${colour("surface")};
+  background: ${colour("primary")}; color: ${colour("onPrimary")};
+  font-family: Tour, system-ui, sans-serif;
+`;
+}
+
+/** What a caption is about, and where it goes. */
+export interface Scene {
+  /**
+   * The controls and text the scene is about, which the caption must leave in
+   * view: say() fails if one is off screen or the caption would cover it. An
+   * empty list says the scene is about the whole screen.
+   */
+  about: Locator[];
+  /**
+   * The foot of the screen (the default), or its top: for a bottom sheet,
+   * whose top is only the page dimmed behind it.
+   */
+  at?: "top" | "bottom";
+}
+
+/** A caption's box on [page], in CSS pixels, laid out as the overlay will lay it out. */
+async function captionBox(page: Page, html: string): Promise<Box> {
+  // Laid out, unseen, in the page itself: the overlay's own layer is closed to
+  // the page. Both use the fonts loadCaptionFonts() added to the document.
+  return page.evaluate((markup) => {
+    const holder = document.createElement("div");
+    holder.style.visibility = "hidden";
+    holder.innerHTML = markup;
+    document.documentElement.append(holder);
+    const box = holder.firstElementChild!.getBoundingClientRect();
+    holder.remove();
+    return { x: box.x, y: box.y, width: box.width, height: box.height };
+  }, html);
+}
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Whether two boxes share any area. */
+function overlaps(one: Box, other: Box): boolean {
+  return (
+    one.x < other.x + other.width &&
+    other.x < one.x + one.width &&
+    one.y < other.y + other.height &&
+    other.y < one.y + one.height
+  );
+}
+
+/**
+ * Shows line [id]'s caption, in English and Urdu, each language in its script's `title` role,
+ * for as long as holdTime() says from its first frame: while it is read, and while its voice
+ * says it. [film] notes when it went up and came down, for the voice. It fails, before it
+ * shows, if what [scene] is about is off screen or would be under the caption.
+ */
+export async function say(page: Page, film: Recording, id: string, scene: Scene): Promise<void> {
+  const { english, urdu, card } = line(id);
+  if (card) throw new Error(`${id} is said over the closing card, not as a caption`);
+  const html = `<div style="${captionStyle(scene.at ?? "bottom")}">
        <div style="${typeStyle("latin", "title")}">${english}</div>
        <div dir="rtl" lang="ur" style="font-family: TourUrdu, sans-serif;
-         ${typeStyle("urdu", "body", 1.2)}; margin-top: ${px("space", "s1")}px">${urdu}</div>
-     </div>`,
-    readingTime(english, urdu),
-  );
+         ${typeStyle("urdu", "title")}; margin-top: ${px("space", "s1")}px">${urdu}</div>
+     </div>`;
+  const caption = await captionBox(page, html);
+  const viewport = page.viewportSize()!;
+  for (const subject of scene.about) {
+    const box = await subject.boundingBox();
+    if (!box || box.y < 0 || box.y + box.height > viewport.height) {
+      throw new Error(`"${english}" is about ${subject}, which is not on screen`);
+    }
+    if (overlaps(caption, box)) {
+      throw new Error(
+        `"${english}" would cover ${subject} (caption ${Math.round(caption.y)} to ` +
+          `${Math.round(caption.y + caption.height)} px, it ${Math.round(box.y)} to ` +
+          `${Math.round(box.y + box.height)} px): put it at the other edge`,
+      );
+    }
+  }
+  const hold = holdTime(id);
+  // The caption's first frame is the first painted after it goes up, so the screen must not
+  // be painting something else then.
+  await film.still();
+  const shown = await overlay(page, html, hold, film);
+  film.said(id, shown, [
+    caption.y / viewport.height,
+    (caption.y + caption.height) / viewport.height,
+  ]);
 }
 
 /** What a full-screen card says: a title in Urdu and English, and smaller lines under it. */
 export interface CardLines {
   english: string;
   urdu: string;
-  /** The title is the brand name: the mark above it, and the Urdu in the wordmark's Nastaliq. */
+  /**
+   * The title is the brand name: the lockup, with the mark above it, the
+   * Urdu in the wordmark's Nastaliq leading and the English name after it.
+   */
   wordmark?: boolean;
   smallEnglish?: string;
   smallUrdu?: string;
@@ -152,31 +366,41 @@ export interface CardLines {
   addresses?: string;
 }
 
+/**
+ * A full-screen card: the mark's tile (`primary`, with `onPrimary` on it).
+ * A title that is not the brand name is in each script's `headline` role,
+ * the smaller lines in `title`; the brand name is the lockup.
+ */
 function cardHtml(lines: CardLines): string {
   const small = (text: string | undefined, urdu: boolean) =>
     text
       ? `<div ${urdu ? 'dir="rtl" lang="ur"' : 'lang="en"'} style="font-family: ${urdu ? "TourUrdu" : "Tour"},
-           sans-serif; ${typeStyle(urdu ? "urdu" : "latin", "body", cardScale)}">${text}</div>`
+           sans-serif; ${typeStyle(urdu ? "urdu" : "latin", "title")}">${text}</div>`
       : "";
   // On the card, the card is the mark's tile: the house alone, in `onPrimary`.
   // An image, because the screencast's overlay leaves out inline SVG.
   const house = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${markViewBox}"><path
     d="${markGlyph}" fill="${colour("onPrimary")}"/></svg>`;
-  const markSize = px("size", "appBar");
+  const markSize = lockup.mark;
   const mark = lines.wordmark
     ? `<img alt="" width="${markSize}" height="${markSize}" style="justify-self: center"
          src="data:image/svg+xml,${encodeURIComponent(house)}">`
     : "";
   const urduTitle = lines.wordmark
-    ? `font-family: TourWordmark, TourUrdu, serif; ${typeStyle("urdu", "wordmark", 2)}`
-    : `font-family: TourUrdu, sans-serif; ${typeStyle("urdu", "headline", cardScale)}`;
+    ? `font-family: TourWordmark, TourUrdu, serif; ${typeStyle("urdu", "wordmark", lockup.urduName)}`
+    : `font-family: TourUrdu, sans-serif; ${typeStyle("urdu", "headline")}`;
+  // After the wordmark, the English name is regular weight, as on the link-preview card: the
+  // `body` role's weight at the lockup's size.
+  const englishTitle = lines.wordmark
+    ? typeStyle("latin", "body", lockup.secondaryName)
+    : typeStyle("latin", "headline");
   return `<div style="position: fixed; inset: 0; z-index: 2147483647; display: grid;
        place-content: center; gap: ${px("space", "s3")}px; padding: ${px("space", "s8")}px;
        text-align: center; text-wrap: balance; background: ${colour("primary")}; color: ${colour("onPrimary")};
        font-family: Tour, system-ui, sans-serif">
        ${mark}
        <div dir="rtl" lang="ur" style="${urduTitle}">${lines.urdu}</div>
-       <div lang="en" style="${typeStyle("latin", "headline", cardScale)}">${lines.english}</div>
+       <div lang="en" style="${englishTitle}">${lines.english}</div>
        <div style="height: ${px("space", "s2")}px"></div>
        ${small(lines.smallUrdu, true)}
        ${small(lines.smallEnglish, false)}
@@ -184,9 +408,39 @@ function cardHtml(lines: CardLines): string {
      </div>`;
 }
 
-/** A full-screen card: the title, a change of phone, the closing addresses. */
-export async function card(page: Page, lines: CardLines, duration = 3_500): Promise<void> {
-  await overlay(page, cardHtml(lines), duration);
+/**
+ * A full-screen card for [duration] ms, from its first frame while [film] records it: the
+ * closing card.
+ */
+export async function card(
+  page: Page,
+  lines: CardLines,
+  duration = 3_500,
+  film?: Recording,
+): Promise<Shown> {
+  return overlay(page, cardHtml(lines), duration, film);
+}
+
+/**
+ * What the card that says line [id] (narration.json, the line with `card: true`) shows of it,
+ * in each language: its title, the line up to its first full stop, and under it the rest,
+ * without its last. So the card shows the words its voice says, from their one source.
+ */
+export function cardWords(
+  id: string,
+): Pick<CardLines, "english" | "urdu" | "smallEnglish" | "smallUrdu"> {
+  const said = line(id);
+  if (!said.card) throw new Error(`${id} is said as a caption, not over a card`);
+  const split = (text: string, stop: string): [string, string] => {
+    const end = text.indexOf(`${stop} `);
+    if (end < 1 || !text.endsWith(stop) || text.length <= end + 3) {
+      throw new Error(`${id}: "${text}" is not a title and a line, each ending in ${stop}`);
+    }
+    return [text.slice(0, end), text.slice(end + 2, -stop.length)];
+  };
+  const [english, smallEnglish] = split(said.english, ".");
+  const [urdu, smallUrdu] = split(said.urdu, "۔");
+  return { english, urdu, smallEnglish, smallUrdu };
 }
 
 /**
@@ -201,16 +455,24 @@ export async function showCard(
   return page.screencast.showOverlay(cardHtml(lines));
 }
 
-/** The dot that shows where a finger lands, as phone recordings show taps. */
+/**
+ * The dot that shows where a finger lands, as phone recordings show taps:
+ * the size of the app's smallest touch target, drawn like the focus the app
+ * draws outside a filled control. Its fill is the theme's focus overlay
+ * (`focusColor`, `focus` at 0.12, in packages/mm_ui/lib/src/theme/mm_theme.dart),
+ * then a `focusGap` ring painted in `surface` and a `focusRing` of `focus`.
+ * (MmFocusRingBorder leaves its gap clear, so the control's surroundings show
+ * through; the dot sits over the control, so it paints the gap.)
+ */
 function touchDot(x: number, y: number): string {
-  // A fingertip: the size of the app's smallest touch target, ringed like its focus.
   const size = px("size", "minTarget");
-  const primary = colour("primary");
+  const gap = px("size", "focusGap");
+  const focus = colour("focus");
   return `<div style="position: fixed; left: ${x - size / 2}px; top: ${y - size / 2}px;
     width: ${size}px; height: ${size}px; border-radius: ${px("radius", "full")}px;
-    pointer-events: none; z-index: 2147483647; background: ${translucent(primary, 0.28)};
-    border: ${px("size", "frame")}px solid ${translucent(colour("surface"), 0.95)};
-    box-shadow: 0 0 0 ${px("size", "focusRing")}px ${translucent(primary, 0.7)}"></div>`;
+    pointer-events: none; z-index: 2147483647; background: ${translucent(focus, 0.12)};
+    box-shadow: 0 0 0 ${gap}px ${colour("surface")},
+      0 0 0 ${gap + px("size", "focusRing")}px ${focus}"></div>`;
 }
 
 /**
@@ -349,6 +611,25 @@ export interface Segment {
 }
 
 /**
+ * A line of narration.json said in a stretch of the tour, as tool/uat/tour_video.py reads it
+ * (tour.json, marks.spoken): when its caption, or the closing card, was up, and where on the
+ * screen it was, from its top to its foot, as shares of the screen's height.
+ */
+export interface Spoken extends Shown {
+  id: string;
+  segment: string;
+  band: [number, number];
+}
+
+/** The longest firstFrameFrom() waits for a frame, in ms: an overlay is painted well within it. */
+const FIRST_FRAME_LONGEST_MS = 2_000;
+
+/** How long the screen must have sent no frame for still() to count it still, in ms. */
+const STILL_MS = 150;
+/** The longest still() waits for that, in ms: a screen that keeps moving is left to the checks. */
+const STILL_LONGEST_MS = 1_500;
+
+/**
  * Records a page as JPEG frames, each stamped with the time Chrome painted
  * it. Chrome sends a frame only when the screen changes, so
  * tool/uat/tour_video.py holds each frame until the next one.
@@ -356,18 +637,29 @@ export interface Segment {
 export class Recording {
   private readonly frames: Segment["frames"] = [];
   private readonly cuts: Segment["cuts"] = [];
+  /** When the last frame came, on the system clock. */
+  private lastFrame = 0;
+  /** The lines said while recording, in order. */
+  readonly spoken: Spoken[] = [];
 
   private constructor(
     private readonly page: Page,
     private readonly name: string,
   ) {}
 
-  /** Starts recording [page] into [dir]/[name]/ at [size] pixels. */
+  /**
+   * Starts recording [page] into [dir]/[name]/ at [size] pixels. Chrome's first
+   * frame or two can be the page without an overlay that was already up (the
+   * tour's title and the phones' cards, put up before this), about 85 ms of
+   * them, so the first [settle] ms are cut: the video starts on the screen as
+   * it is then.
+   */
   static async start(
     page: Page,
     dir: string,
     name: string,
     size: { width: number; height: number },
+    settle = 300,
   ): Promise<Recording> {
     const recording = new Recording(page, name);
     mkdirSync(join(dir, name), { recursive: true });
@@ -378,9 +670,46 @@ export class Recording {
         const file = join(name, `${String(recording.frames.length).padStart(6, "0")}.jpg`);
         writeFileSync(join(dir, file), data);
         recording.frames.push({ file, at: timestamp });
+        recording.lastFrame = Date.now();
       },
     });
+    await page.waitForTimeout(settle);
+    // From the clock's start, so no part of a frame painted before this is kept.
+    recording.cuts.push({ from: 0, to: Date.now() });
     return recording;
+  }
+
+  /**
+   * Notes that line [id] of narration.json is said in this stretch, while its caption (or the
+   * closing card) was [shown], over [band] of the screen.
+   */
+  said(id: string, shown: Shown, band: [number, number]): void {
+    this.spoken.push({ id, segment: this.name, at: shown.at, until: shown.until, band });
+  }
+
+  /**
+   * When the first frame painted at or after [at] was painted, in ms on the frames' clock: the
+   * frame tool/uat/tour_video.py takes as an overlay's first (first_painted()). It waits for
+   * that frame to arrive, FIRST_FRAME_LONGEST_MS at most.
+   */
+  async firstFrameFrom(at: number): Promise<number> {
+    const from = Date.now();
+    for (;;) {
+      const painted = this.frames.filter((frame) => frame.at >= at).map((frame) => frame.at);
+      if (painted.length) return Math.min(...painted);
+      if (Date.now() - from > FIRST_FRAME_LONGEST_MS) {
+        throw new Error(`Chrome painted no frame within ${FIRST_FRAME_LONGEST_MS} ms of ${at}`);
+      }
+      await this.page.waitForTimeout(5);
+    }
+  }
+
+  /** Waits until Chrome has sent no frame for STILL_MS (STILL_LONGEST_MS at most). */
+  async still(): Promise<void> {
+    const from = Date.now();
+    while (Date.now() - this.lastFrame < STILL_MS && Date.now() - from < STILL_LONGEST_MS) {
+      await this.page.waitForTimeout(20);
+    }
   }
 
   /**

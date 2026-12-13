@@ -39,7 +39,7 @@ design system, calculators, content, adding a page or a guide, security headers.
   through `src/lib/screenshot-images.ts`; never copy them into `public/` or `src/`. Their words
   live in `src/content/screenshots/{en,ur}.yaml`, with no figures, names or dates, and a scene
   that changes what it shows has its alt text re-read in the same pull request.
-- The home page's hero holds the one screen in a first view (`HERO_SCENE`, D-28): eager, with a
+- The home page's hero holds the one screen in a first view (`HERO_SCENE`, D-29): eager, with a
   high fetch priority, the page's largest paint and the only screen with a 720 px file. Every
   other screen is lazy and below the first view on a phone. The hero keeps two buttons and a lede
   of two sentences at most, so that a 360 × 640 phone shows the screen's first figures;

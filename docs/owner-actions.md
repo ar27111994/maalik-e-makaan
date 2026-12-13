@@ -1,6 +1,6 @@
 # Owner actions
 
-Up to date as of 10 December 2026.
+Up to date as of 13 December 2026.
 
 Everything waiting on you, the owner: what only you can do, and the decisions only you can make.
 Each item says what to do, when it is done and what to tell the agent. Never send a password, a key,
@@ -33,7 +33,8 @@ actions](release-readiness.md#owner-actions) keeps the history.
   address](#check-the-old-web-app-address), [your phones](#check-the-links-on-your-phones), [a 1.4.3
   download](#check-a-143-download), [auto-renew for
   mmakaan.app](#turn-on-auto-renew-for-mmakaanapp-two-minutes), [the .tech
-  terms](#read-the-tech-funds-terms-you-accepted);
+  terms](#read-the-tech-funds-terms-you-accepted), [the product tour's music and
+  voice](#listen-to-the-product-tour);
   [Checkly](#check-the-monitors-when-checklys-trial-ends) when its trial ends.
 - **Also:** [optional](#optional), [not sure if done](#not-sure-if-done), [standing
   rules](#standing-rules), [recently done](#recently-done).
@@ -587,6 +588,58 @@ them. The agent's connector reads the plan as "Trial" (22 November 2026) but sho
 **Done when:** all three still run after the trial. **Then tell the agent:** the end date, and
 afterwards the plan's new name.
 
+### Listen to the product tour
+
+**Why:** `make tour` makes three videos from one picture: `maalik-e-makaan-tour.mp4` with the
+music alone ([details](uat.md#soundtrack)), and `maalik-e-makaan-tour-en.mp4` and
+`maalik-e-makaan-tour-ur.mp4` with the voice you chose saying each caption in English or in Urdu
+([details](uat.md#narration)). They pass the checks `make tour` runs (loudness and peaks, the
+music's balance and its timing at the phone change and the closing card, and each line's voice
+in its place and clear of the music). You listened to all three on 13 December 2026 and passed
+them ("Done. Good to go"). You may send a video to other programmes. Listen again, with the steps
+below, when a pull request changes the music, the words or the voice: it should not merge until a
+person has heard it.
+
+1. Download the `product-tour` artifact from the latest CI run on `main`, or from the pull request
+   that changes the music or the words (Actions, CI, the run, Artifacts). Unzip it: it holds the
+   three videos and their poster.
+2. Play `maalik-e-makaan-tour.mp4` once on a phone's own speaker and once on headphones. Listen
+   for:
+   - the lead line's level against the keys: it should sit with them, not over them;
+   - the step in tempo when the phone changes to Ahmed's, about 40 seconds in;
+   - the low B in the bass under the Bm11 chord, and the bass in general: about a quarter of the
+     music's energy is in the octave from 62 to 125 Hz, which a phone speaker barely plays, so it
+     may sound thin there and full on headphones;
+   - the closing cadence, from Gm6 to D6/9, as the closing card goes up.
+3. Play `maalik-e-makaan-tour-en.mp4` and `maalik-e-makaan-tour-ur.mp4` the same two ways.
+   Listen for:
+   - each line starting as its caption appears, and the music dipping under the voice and coming
+     back after it, not pumping;
+   - the voice clear over the music on the phone's speaker;
+   - in Urdu, the accent: Google lists its only Urdu voices as Urdu (India), none as Urdu
+     (Pakistan), so say whether it suits Pakistani viewers;
+   - any word said wrongly, above all the brand name (Maalik-e-Makaan, مالکِ مکان), Raast,
+     rupees and Zafar Mobiles;
+   - the two amounts, 90,000 and 120,000 rupees. The Urdu lines give them to the voice in
+     figures, and nobody has heard how it reads them: they should sound as نوے ہزار and
+     ایک لاکھ بیس ہزار (a lakh and twenty thousand, not a hundred and twenty thousand).
+
+   Tell the agent the word or amount and how it should sound: it respells it in that line's
+   `spokenEnglish` or `spokenUrdu` (`app/uat/tour/narration.json`) and makes only that line's
+   clip again with `make tour-voice`, on your cloud environment, which adds the service's key.
+
+4. Watch `maalik-e-makaan-tour.mp4` once with the sound off: the captions should carry everything.
+
+**Done when:** you have heard all three both ways. **Then tell the agent:** that the music and the
+voice are fine as they are, or what to change: the music (quieter, a different ending, or none), a
+word to say differently, or the Urdu voice.
+
+**The voice clips' licence** is decided: on 13 December 2026 you agreed that the clips go into the
+public repository outside its MIT licence, with a note that they may not be used to train or
+improve speech models (D-28, [their note](../app/uat/tour/voice/README.md)). What Google's terms
+allow for Text-to-Speech audio, including in a narrated video you publish, was read only in part
+and is still open, on the [lawyer's list](roadmap/legal-review.md#design).
+
 ## Optional
 
 Nothing in the project waits on these.
@@ -656,6 +709,15 @@ DNS record, a Vercel project or an Auth setting.
 
 ## Recently done
 
+- 13 December 2026: you agreed that the product tour's voice clips go into the public repository
+  outside its MIT licence, with a note that they may not be used to train or improve speech models
+  (D-28). What Google Cloud's terms allow for Text-to-Speech audio is still open, on the
+  [lawyer's list](roadmap/legal-review.md#design).
+- 13 December 2026: you chose Charon, a Google Cloud Text-to-Speech voice, for the product tour
+  in both English and Urdu, from eight voices on a listening page. The tour now has a narrated
+  video in each language beside the one with music alone ([details](uat.md#narration)); you
+  [listened to all three](#listen-to-the-product-tour) the same day and passed them ("Done. Good to
+  go").
 - 12 December 2026: you chose not to move the website and the web app to `mmakaan.tech`, so round
   one of the .tech fund is skipped: an entry had to run on .tech when it was submitted ([its later
   rounds](#later-decisions-not-due-yet)).

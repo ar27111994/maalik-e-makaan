@@ -325,7 +325,7 @@ date, the not-advice notice and its sources.
   fails the build until it has words in both languages and a place in `src/lib/screenshots.ts`;
   a scene that changes what it shows has its alt text re-read in the same pull request.
 
-  The home page's first view shows the app itself (D-28 in
+  The home page's first view shows the app itself (D-29 in
   [`.planning/PROJECT.md`](../.planning/PROJECT.md)): who owes what, and since when
   (`HERO_SCENE`, the Money screen), in a phone's frame, in the page's language, with a note of its
   version and that its names and amounts are made up. On a phone it stands under the heading, a

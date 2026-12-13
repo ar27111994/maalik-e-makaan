@@ -519,7 +519,34 @@ threads with one trustworthy ledger and adds the Pakistan-specific work global t
   (`.planning/STATE.md`). Recorded in `DESIGN.md` (Sharing a document),
   `packages/mm_ui/COMPONENTS.md` and the doc comment of `MmActionBar`.
 
-- D-28: **The home page's first view shows the app.** (Asked for by the owner, 13 December 2026:
+- D-28: **The product tour's voice is published, but not under the MIT licence.** (Decided by the
+  owner, 13 December 2026, quoting "push the clips, but exclude them from the MIT licence," and
+  answering "Ok" to the agent's recommendation to "push the clips, but exclude them from the MIT
+  licence, with a note that they mustn't be used to train or improve speech models".) The 22 Ogg
+  Opus clips in `app/uat/tour/voice/en/` and `ur/`, made with Google Cloud Text-to-Speech under the
+  owner's Google Cloud account, are committed to the public repository, but the MIT licence does
+  not cover them: this repository gives no licence for them, and they may not be used to train or
+  improve speech models. They are committed so that CI, and anyone running `make tour`, can rebuild
+  the narrated tour without a Google Cloud key. `LICENSE` itself is unchanged, so that GitHub and
+  package tools still read it as the MIT licence; the exception is stated in the clips' own note,
+  `app/uat/tour/voice/README.md`, which the other files point to. Why: committed under the MIT
+  licence, the clips would have been offered to everyone for any purpose, model training included,
+  while Google Cloud's service terms, read in part on 13 December 2026, say that the customer will
+  not use output from an AI/ML Service, or allow its End Users to, to create or improve models
+  similar to a Google Model (section 17(b)), and that Generated Output is Customer Data in which
+  Google asserts no ownership (section 20(a)). With the clips in the repository, CI makes the
+  narrated videos on every run without a key and gets the same audio each time; keeping them out
+  and making the narrated videos by hand for each release, with the key, would add a step that is
+  easy to forget. The cost: whether Text-to-Speech is a generative AI or an AI/ML service under
+  those terms was not confirmed (no section on it was found, and its FAQ did not load), so what the
+  terms allow is on the lawyer's list (`docs/roadmap/legal-review.md`); and the note binds no one by
+  itself: whether anyone holds rights in machine-made audio, and so whether its limits can be
+  enforced against someone who clones the repository or downloads a published video, is for the
+  lawyer too. Recorded in `app/uat/tour/voice/README.md`, `THIRD_PARTY_NOTICES.md` (The product
+  tour's voice), `README.md` (Licence), `llms.txt`, `docs/uat.md` (Narration),
+  `docs/owner-actions.md` (Listen to the product tour) and `docs/roadmap/legal-review.md` (Design).
+
+- D-29: **The home page's first view shows the app.** (Asked for by the owner, 13 December 2026:
   show the product in the home page's first screen; the design picked from three that two
   judges scored.) The hero pairs its heading, a lede of two sentences at most and two
   buttons with the app's own Money screen, who owes what and since when, from the Google Play

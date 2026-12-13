@@ -50,6 +50,7 @@ BINARY_SUFFIXES = {
     ".gz",
     ".mp4",
     ".webm",
+    ".ogg",
     ".avif",
     ".heic",
     ".svgz",

@@ -1,6 +1,6 @@
 {
   "Exclude": [
-    "\\.(png|jpg|webp|ico|ttf|otf|woff2?|jar)$",
+    "\\.(png|jpg|webp|ico|ttf|otf|woff2?|jar|ogg)$",
     "^app/(android|ios|linux|macos|web|windows)/",
     "(^|/)(pubspec|package-lock)\\.(lock|json)$",
     "deno\\.lock$",

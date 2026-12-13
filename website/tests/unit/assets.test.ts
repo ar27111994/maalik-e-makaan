@@ -1,7 +1,7 @@
 // The committed icons and Open Graph images (written by `npm run og`).
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { markSvg, MARK_GLYPH_PATH } from "../../src/lib/brand.ts";
+import { BRAND_LOCKUP, markSvg, MARK_GLYPH_PATH } from "../../src/lib/brand.ts";
 import { ogImage } from "../../src/lib/seo/meta.ts";
 import { pngSize } from "./png.ts";
 
@@ -43,5 +43,21 @@ describe("icons", () => {
     // One closed outline of straight lines and circular arcs (tool/design/build_app_icons.py).
     expect(MARK_GLYPH_PATH).toMatch(/^M[^M]*Z$/);
     expect(MARK_GLYPH_PATH).toMatch(/^[MLHVAZ\d .]+$/);
+  });
+});
+
+describe("the brand lockup", () => {
+  test("is plain number literals, as the product tour reads them from the source", () => {
+    // app/uat/support/tour.ts reads brand.ts as text (it is not a module there).
+    const source = readFileSync(new URL("../../src/lib/brand.ts", import.meta.url), "utf8");
+    const body = /BRAND_LOCKUP\s*=\s*\{([^}]*)\}/.exec(source)?.[1] ?? "";
+    const read: Record<string, number> = Object.fromEntries(
+      [...body.matchAll(/^\s*(\w+):\s*(\d+),$/gm)].map(([, name, value]): [string, number] => [
+        name ?? "",
+        Number(value),
+      ]),
+    );
+    expect(read).toEqual(BRAND_LOCKUP);
+    expect(Object.keys(read)).toEqual(["mark", "urduName", "secondaryName", "englishName"]);
   });
 });
