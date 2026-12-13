@@ -740,17 +740,23 @@ def master(premaster: Path, out: Path) -> dict:
 
     Two passes, the second linear: one gain for the whole piece, so its
     dynamics stay as written. If loudnorm cannot stay linear (the peak would
-    pass the ceiling), that is an error: the fix is a lower pre-master peak,
-    never loudnorm's dynamic mode.
+    pass the ceiling), that is an error, and [out] is left as it was: the fix
+    is a lower pre-master peak, never loudnorm's dynamic mode.
     """
     first = run(master_commands(premaster, out, None))
-    second = run(master_commands(premaster, out, loudnorm_report(first)))
-    report = loudnorm_report(second)
-    if report.get("normalization_type") != "linear":
-        raise RuntimeError(
-            f"loudnorm went {report.get('normalization_type')}, not linear: "
-            f"lower the pre-master's peak (it measured {report.get('input_tp')} dBTP)"
-        )
+    # The second pass writes beside [out] and replaces it only once loudnorm says it stayed
+    # linear: a refused master never takes the place of the last one.
+    unchecked = out.with_name(f"{out.stem}.unchecked{out.suffix}")
+    try:
+        report = loudnorm_report(run(master_commands(premaster, unchecked, loudnorm_report(first))))
+        if report.get("normalization_type") != "linear":
+            raise RuntimeError(
+                f"loudnorm went {report.get('normalization_type')}, not linear: "
+                f"lower the pre-master's peak (it measured {report.get('input_tp')} dBTP)"
+            )
+        unchecked.replace(out)
+    finally:
+        unchecked.unlink(missing_ok=True)
     return report
 
 

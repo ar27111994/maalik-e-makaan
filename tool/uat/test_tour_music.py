@@ -32,6 +32,12 @@ RAMP = (
     "aevalsrc=exprs='0.02*(1.5+sin(2*PI*0.25*t))*sin(2*PI*440*t)':s=48000:d=12,"
     "aformat=channel_layouts=stereo"
 )
+# A quiet tone with a full-scale click every 3 s: one gain that brings it to -18 LUFS would take
+# its peaks past -2 dBTP, so loudnorm goes dynamic.
+SPIKY = (
+    "aevalsrc=exprs='0.01*sin(2*PI*440*t)+if(lt(mod(t,3),0.0005),0.95,0)':s=48000:d=12,"
+    "aformat=channel_layouts=stereo"
+)
 
 # The last recorded tour (L, M, C), and three more the fit was measured on.
 RECORDED = (74.833, 34.1, 70.867)
@@ -698,6 +704,29 @@ class FfmpegTest(unittest.TestCase):
         ):
             tour_music.master(Path("p.wav"), Path("m.wav"))
 
+    def test_a_refused_master_leaves_the_last_one_in_place(self) -> None:
+        reports = [
+            '{"input_i": "-20", "input_tp": "-1", "input_lra": "3", "input_thresh": "-30",'
+            ' "target_offset": "0"}',
+            '{"normalization_type": "dynamic", "input_tp": "-1.00"}',
+        ]
+
+        def ffmpeg(command: list[str]) -> str:
+            if command[-1] != "-":  # The second pass writes its master; the first writes none.
+                Path(command[-1]).write_bytes(b"dynamic")
+            return reports.pop(0)
+
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp) / "m.wav"
+            out.write_bytes(b"linear")
+            with (
+                mock.patch.object(tour_music, "run", side_effect=ffmpeg),
+                self.assertRaisesRegex(RuntimeError, "went dynamic"),
+            ):
+                tour_music.master(Path(temp) / "p.wav", out)
+            self.assertEqual(out.read_bytes(), b"linear")
+            self.assertEqual([path.name for path in Path(temp).iterdir()], ["m.wav"])
+
     def test_make_needs_ffmpeg(self) -> None:
         with (
             mock.patch.object(tour_music.shutil, "which", return_value=None),
@@ -930,6 +959,21 @@ class RenderTest(unittest.TestCase):
             self.assertTrue((directory / "tour-music.graph").exists())
             self.assertEqual(piece.fit.bars_a, 11)
             self.assertGreaterEqual(version, (6, 1))
+
+    def test_make_keeps_the_last_master_when_loudnorm_goes_dynamic(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            (directory / "tour-music.wav").write_bytes(b"linear")
+            with (
+                mock.patch.object(tour_music, "graph", side_effect=lambda piece: f"{SPIKY}[out]\n"),
+                self.assertRaisesRegex(RuntimeError, "went dynamic, not linear"),
+            ):
+                tour_music.make(*RECORDED, directory)
+            self.assertEqual((directory / "tour-music.wav").read_bytes(), b"linear")
+            self.assertEqual(
+                sorted(path.name for path in directory.iterdir()),
+                ["tour-music.graph", "tour-music.wav"],
+            )
 
 
 class MainTest(unittest.TestCase):
