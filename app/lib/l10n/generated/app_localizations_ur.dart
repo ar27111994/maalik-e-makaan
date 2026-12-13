@@ -5405,6 +5405,11 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String taxYearChoice(String endYear, String startYear) {
+    return '$endYear (جولائی $startYear سے جون $endYear)';
+  }
+
+  @override
   String get loadingTaxYear => 'ٹیکس سال لوڈ ہو رہا ہے';
 
   @override
@@ -5415,7 +5420,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get notTaxAdviceBody =>
-      'یہ نمبر آپ کے ریکارڈ سے ہیں، آپ کے ٹیکس مشیر کی مدد کے لیے۔ یہ ٹیکس کا حساب نہیں۔ ایپ کبھی یہ حساب نہیں لگاتی کہ آپ کے ذمے کتنا ٹیکس ہے۔';
+      'یہ نمبر آپ کے ریکارڈ سے ہیں، ٹیکس مشیر کے لیے۔ ایپ کبھی حساب نہیں لگاتی کہ آپ کے ذمے کتنا ٹیکس ہے۔';
 
   @override
   String get grossRentLabel => 'کرایہ، ٹیکس کٹنے سے پہلے';

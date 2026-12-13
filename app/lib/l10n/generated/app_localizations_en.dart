@@ -5410,6 +5410,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String taxYearChoice(String endYear, String startYear) {
+    return '$endYear (July $startYear to June $endYear)';
+  }
+
+  @override
   String get loadingTaxYear => 'Loading the tax year';
 
   @override
@@ -5420,7 +5425,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notTaxAdviceBody =>
-      'These figures come from your records, to help your tax adviser. They are not a tax calculation: the app never works out the tax you owe.';
+      'These figures come from your records, for your tax adviser. The app never works out the tax you owe.';
 
   @override
   String get grossRentLabel => 'Rent received, gross';

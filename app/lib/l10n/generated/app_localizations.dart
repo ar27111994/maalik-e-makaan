@@ -8906,11 +8906,17 @@ abstract class AppLocalizations {
   /// **'Tax year'**
   String get taxYearLabel;
 
-  /// A tax year in a list.
+  /// A tax year in a list with no Tax year label above it (the export sheet). Keep in step with taxYearChoice.
   ///
   /// In en, this message translates to:
   /// **'Tax year {endYear}: July {startYear} to June {endYear}'**
   String taxYearOption(String endYear, String startYear);
+
+  /// A tax year as an option of the tax-year statement's field, under its label Tax year: the year it ends in, then its months. Keep in step with taxYearOption.
+  ///
+  /// In en, this message translates to:
+  /// **'{endYear} (July {startYear} to June {endYear})'**
+  String taxYearChoice(String endYear, String startYear);
 
   /// What screen readers hear while the tax year loads.
   ///
@@ -8933,7 +8939,7 @@ abstract class AppLocalizations {
   /// Warning on tax statements: informational only.
   ///
   /// In en, this message translates to:
-  /// **'These figures come from your records, to help your tax adviser. They are not a tax calculation: the app never works out the tax you owe.'**
+  /// **'These figures come from your records, for your tax adviser. The app never works out the tax you owe.'**
   String get notTaxAdviceBody;
 
   /// Rent and late fees settled in the tax year, cash plus tax withheld.

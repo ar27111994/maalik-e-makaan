@@ -17,8 +17,12 @@ import 'package:mm_ui/mm_ui.dart';
 /// The tax-year statement (RPT-01): for a tax year (July to June), each
 /// property's gross rent, the tax tenants withheld, the one-fifth repairs
 /// allowance, the rent after it and the expenses recorded, with the
-/// totals; shared as a PDF or a CSV file. It says first that it is not tax
-/// advice, and works out no tax.
+/// totals; shared as a PDF from the bar below, and as a CSV file after the
+/// figures it holds. The bar holds that one action: two labels side by side
+/// stack in Urdu, and would push the figures off the first screen. An icon
+/// in the app bar would too, on a 360 dp phone: beside it the Urdu title
+/// moves under the toolbar. It says first that it is not tax advice, and
+/// works out no tax.
 class TaxYearScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -53,7 +57,6 @@ class _TaxYearScreenState extends ConsumerState<TaxYearScreen>
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (failure != null) FailureBanner(failure: failure),
           MmBanner(
             tone: MmBannerTone.info,
             title: l10n.notTaxAdviceTitle,
@@ -66,14 +69,19 @@ class _TaxYearScreenState extends ConsumerState<TaxYearScreen>
               for (var back = 0; back < TaxYearScreen.yearsShown; back++)
                 MmOption(
                   value: TaxYear(_current.endYear - back),
-                  label: l10n.taxYearOption(
+                  // The field's label says "Tax year" already.
+                  label: l10n.taxYearChoice(
                     '${_current.endYear - back}',
                     '${_current.endYear - back - 1}',
                   ),
                 ),
             ],
             value: _year,
-            onChanged: (year) => setState(() => _year = year),
+            onChanged: (year) => setState(() {
+              _year = year;
+              // A failure to share last year's CSV is not this year's.
+              this.failure = null;
+            }),
           ),
           const SizedBox(height: MmSpace.s6),
           if (provider != null)
@@ -82,7 +90,23 @@ class _TaxYearScreenState extends ConsumerState<TaxYearScreen>
               onRetry: () => ref.invalidate(provider),
               loadingLabel: l10n.loadingTaxYear,
               failedTitle: l10n.taxYearLoadFailedTitle,
-              builder: (statement) => _Statement(statement: statement),
+              builder: (statement) => _Statement(
+                statement: statement,
+                // Its failure shows next to the button that caused it.
+                csv: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (failure != null) FailureBanner(failure: failure),
+                    MmButton(
+                      label: l10n.shareCsvAction,
+                      icon: MmIcons.spreadsheet,
+                      variant: MmButtonVariant.secondary,
+                      busy: busy,
+                      onPressed: () => _shareCsv(statement),
+                    ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),
@@ -94,22 +118,18 @@ class _TaxYearScreenState extends ConsumerState<TaxYearScreen>
                 icon: MmIcons.share,
                 onPressed: () => shareTaxYearPdf(context, ref, statement),
               ),
-              secondary: MmButton(
-                label: l10n.shareCsvAction,
-                icon: MmIcons.spreadsheet,
-                variant: MmButtonVariant.secondary,
-                busy: busy,
-                onPressed: () => _shareCsv(statement),
-              ),
             ),
     );
   }
 }
 
 class _Statement extends StatelessWidget {
-  const new({required this.statement});
+  const new({required this.statement, required this.csv});
 
   final TaxYearStatement statement;
+
+  /// Sharing the figures as a CSV file, after them; an empty year has none.
+  final Widget csv;
 
   @override
   Widget build(BuildContext context) {
@@ -163,6 +183,8 @@ class _Statement extends StatelessWidget {
           l10n.deductibleNote,
           style: text.bodyMedium!.copyWith(color: context.mm.colors.inkMuted),
         ),
+        const SizedBox(height: MmSpace.s6),
+        csv,
       ],
     );
   }
