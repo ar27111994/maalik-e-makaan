@@ -1,4 +1,4 @@
-// The product tour (docs/uat.md, Product tour): a minute and a quarter of the app as the
+// The product tour (docs/uat.md, Product tour): a minute and a half of the app as the
 // demo portfolio's two people use it, recorded from the release web build.
 // Imran, the caretaker in Lahore, records a cash payment in Urdu and opens
 // the receipt's sharing (a PDF in Urdu or English); Ahmed, the owner in the United Kingdom, sees it in English,
@@ -8,9 +8,10 @@
 // test: it fails when a step can no longer be done, and when the
 // accessibility tree of a screen the tour stops on holds something shaped
 // like a phone number, CNIC or IBAN. The captions' words are read from
-// narration.json beside this file, their one source. tool/uat/tour.sh resets
-// the database first (the story needs the seed as it is) and turns the frames
-// written here into the video, with its music fitted to the marks in tour.json.
+// narration.json beside this file, their one source, and each is held while
+// its voice says it. tool/uat/tour.sh resets the database first (the story
+// needs the seed as it is) and turns the frames written here into the videos,
+// with the music fitted to the marks in tour.json and the voice placed by them.
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

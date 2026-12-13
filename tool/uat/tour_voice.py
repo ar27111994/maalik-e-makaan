@@ -14,10 +14,11 @@ the audio settings: request_body()), the file's SHA-256, its length and where it
 starts, both in whole milliseconds (measure()). tool/uat/tour_video.py places the clips from
 the manifest, and tool/uat/test_tour_voice.py fails when a clip is missing or out of date.
 
-The service does not say a line the same way twice: the same request gave clips of different
-lengths. So a clip is made again only when it is missing or out of date (its words, voice or
-settings changed, or its file no longer matches the manifest), and every other line keeps its
-exact audio; --all makes every clip again. A clip whose line has left narration.json is removed.
+The service does not always say a line the same way: three identical requests gave two identical
+clips and a third 0.48 s longer. So a clip is made again only when it is missing or out of date
+(its words, voice or settings changed, or its file no longer matches the manifest), and every
+other line keeps its exact audio; --all makes every clip again. A clip whose line has left
+narration.json is removed.
 
 On the owner's cloud environment the network adds the service's key to each request, so the
 request here carries none. Elsewhere, set GOOGLE_TTS_API_KEY: it is sent in the X-Goog-Api-Key

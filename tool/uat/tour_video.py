@@ -75,7 +75,7 @@ TIMESTAMPS_PER_SECOND = 1000
 MICROSECONDS = 1_000_000
 VIDEO = "maalik-e-makaan-tour.mp4"
 POSTER = "maalik-e-makaan-tour.jpg"
-# A tour is about a minute and a quarter; far outside this, a step has stalled
+# A tour is about a minute and a half; far outside this, a step has stalled
 # or the story has lost a scene.
 SHORTEST, LONGEST = 45.0, 150.0
 # The soundtrack in the MP4: AAC-LC, 48 kHz stereo, at the App Store's rate.
