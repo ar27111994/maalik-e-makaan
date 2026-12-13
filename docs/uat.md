@@ -506,6 +506,13 @@ up. Both marks are put on the video frame where their card first shows, the same
 picture takes. Each half takes its own tempo (64 to 92 beats a minute) so that its bars fit
 exactly, and the last chord rings and fades out over the final 1.5 seconds.
 
+A video with no change of phone takes the short form, from its length and its closing mark alone
+(`python3 tool/uat/tour_music.py L C music.wav`): one to four bars of the introduction, then the
+tour's last phrase into the same cadence on the closing card, all at one tempo that fits the bars
+exactly. Nothing in it is new; the chords, voicings, motif and cadence are the tour's own. It
+needs 13.04 to 30 seconds before the closing card (five bars at 92 beats a minute to eight at
+64), and fails, naming the nearest fit, outside them.
+
 It is mastered to -18 LUFS integrated with true peaks at or under -1.5 dBTP, and muxed as
 stereo AAC-LC at 256 kb/s and 48 kHz, the audio the App Store takes for an app preview. After the
 mux, `tour_video.py` checks the audio stream (codec, rate, channels, length within 0.05 s of the

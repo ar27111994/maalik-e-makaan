@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import array
+import hashlib
 import itertools
 import json
 import math
@@ -42,6 +43,9 @@ SPIKY = (
 # The last recorded tour (L, M, C), and three more the fit was measured on.
 RECORDED = (74.833, 34.1, 70.867)
 TOURS = (RECORDED, (70.0, 31.0, 66.0), (78.0, 36.0, 74.0), (84.0, 39.5, 80.0))
+# Short forms (L, C): the shortest C any count fits (5 bars at 91.8 a minute), a recorded
+# preview's, the longest a 29.5 s preview reaches, and the longest any count fits (8 bars at 64).
+SHORTS = ((16.067, 13.067), (27.6, 24.6), (29.4, 26.4), (33.0, 30.0))
 
 CHORD_TONES = {
     "D69": {"D", "F#", "A", "B", "E"},
@@ -129,6 +133,32 @@ class MarksTest(unittest.TestCase):
                     (change + 1) / 30,
                     closing / 30,
                 )
+
+    def test_the_short_form_checks_c_and_the_coda_alone(self) -> None:
+        self.assertEqual(tour_music.marks(27.6001, None, 24.6), (828 / 30, None, 738 / 30))
+        # C under 25 s and no M: the tour's section guards are not the short form's.
+        self.assertEqual(tour_music.marks(5.0, None, 3.0), (5.0, None, 3.0))
+        for marks, message in (
+            ((24.0, None, 0.0), "out of order: C 0.000 s, L 24.000 s"),
+            ((20.0, None, 24.0), "out of order: C 24.000 s, L 20.000 s"),
+            ((24.6, None, 24.6), "out of order: C 24.600 s, L 24.600 s"),
+            ((26.5, None, 24.6), "L - C is 1.900 s"),
+            ((32.7, None, 24.6), "L - C is 8.100 s"),
+        ):
+            with self.subTest(marks=marks), self.assertRaisesRegex(ValueError, message):
+                tour_music.marks(*marks)
+
+    def test_every_frame_on_the_short_forms_coda_edges(self) -> None:
+        for closing in range(1, 901):
+            for coda, fits in ((59, False), (60, True), (240, True), (241, False)):
+                marks = ((closing + coda) / 30, None, closing / 30)
+                with self.subTest(closing=closing, coda=coda):
+                    if fits:
+                        self.assertEqual(tour_music.marks(*marks), marks)
+                    else:
+                        self.assertRaisesRegex(
+                            ValueError, "the coda needs", tour_music.marks, *marks
+                        )
 
 
 class FitTest(unittest.TestCase):
@@ -292,6 +322,170 @@ class ProgressionTest(unittest.TestCase):
     def test_the_last_bar_turns_to_gm6_on_beat_three(self) -> None:
         _, section_b = tour_music.progression(3, 3)
         self.assertEqual(section_b[-1], ((0.0, "Gmaj9"), (2.0, "Gm6")))
+
+
+class ShortFormTest(unittest.TestCase):
+    """The short form, for a video with no change of phone: L and C alone."""
+
+    def test_the_measured_table(self) -> None:
+        # C: bars and tempo. The count changes where two counts' bars are equally far from
+        # 3.2 s by ratio: 3.2 * sqrt(n * (n + 1)) s, so about 17.53, 20.73 and 23.94 s.
+        for closing, (count, beats) in (
+            (392 / 30, (5, 91.8)),
+            (17.5, (5, 68.6)),
+            (17.6, (6, 81.8)),
+            (20.7, (6, 69.6)),
+            (20.8, (7, 80.8)),
+            (23.9, (7, 70.3)),
+            (24.0, (8, 80.0)),
+            (24.6, (8, 78.0)),
+            (26.4, (8, 72.7)),
+            (30.0, (8, 64.0)),
+        ):
+            with self.subTest(closing=closing):
+                shape = tour_music.fit_short(closing)
+                self.assertEqual(shape.bars, count)
+                self.assertEqual(round(240 / shape.bar, 1), beats)
+                self.assertEqual(shape.intro, count - 4)
+                self.assertAlmostEqual(shape.bars * shape.bar, closing)
+
+    def test_every_frame_from_13_04_to_30_s_is_fitted_in_tempo_nearest_the_nominal(self) -> None:
+        def distance(bar: float) -> float:
+            return abs(math.log(bar / tour_music.NOMINAL_BAR))
+
+        for frame in range(392, 901):
+            closing = frame / 30
+            with self.subTest(closing=closing):
+                shape = tour_music.fit_short(closing)
+                self.assertIn(shape.bars, tour_music.SHORT_BARS)
+                self.assertTrue(tour_music.in_tempo(closing, shape.bars))
+                for other in tour_music.SHORT_BARS:
+                    if tour_music.in_tempo(closing, other):
+                        self.assertLessEqual(distance(shape.bar), distance(closing / other))
+
+    def test_a_c_no_count_fits_names_its_nearest(self) -> None:
+        for closing, message in (
+            (
+                391 / 30,
+                "the short form (13.033 s to C) fits no 5 to 8 bars at 64 to 92 beats a minute:"
+                " the nearest is 5 bars at 92.1",
+            ),
+            (901 / 30, "the short form (30.033 s to C) fits no 5 to 8 bars"),
+            (4.0, "the nearest is 5 bars at 300.0"),
+            (60.0, "the nearest is 8 bars at 32.0"),
+        ):
+            with (
+                self.subTest(closing=closing),
+                self.assertRaisesRegex(ValueError, re.escape(message)),
+            ):
+                tour_music.fit_short(closing)
+        self.assertRaisesRegex(ValueError, "fits no 5 to 8 bars", tour_music.score, 6.0, None, 4.0)
+
+    def test_the_bars_run_from_the_introduction_into_p4_and_end_on_c(self) -> None:
+        p4 = ["G13#11", "F#m11", "Em11", "Gmaj9|Gm6"]
+        intros = ["D69", "Em9/D", "D69", "Em9/D"]
+        for closing, count in ((16.0, 5), (19.2, 6), (22.4, 7), (25.6, 8), (24.6, 8)):
+            with self.subTest(closing=closing):
+                shape = tour_music.fit_short(closing)
+                self.assertEqual(shape.bars, count)
+                score_bars = tour_music.short_bars(shape)
+                self.assertEqual(
+                    ProgressionTest.chords([bar.harmony for bar in score_bars]),
+                    intros[: count - 4] + p4,
+                )
+                self.assertEqual(
+                    [bar.section for bar in score_bars], ["A"] * (count - 4) + ["B"] * 4
+                )
+                for index, bar in enumerate(score_bars):
+                    self.assertEqual(bar.start, index * shape.bar)
+                    self.assertEqual(bar.length, shape.bar)
+                self.assertEqual(
+                    round(score_bars[-1].end * tour_music.RATE), round(closing * tour_music.RATE)
+                )
+
+    def test_the_short_score_is_the_tours_ending_on_its_own_marks(self) -> None:
+        ranges = {"keys": (50, 67), "lead": (64, 76), "bass": (35, 47), "pad": (55, 67)}
+        d_major = {"D", "E", "F#", "G", "A", "B", "C#"}
+        for marks in SHORTS:
+            with self.subTest(marks=marks):
+                piece = tour_music.score(marks[0], None, marks[1])
+                self.assertIsNone(piece.change)
+                self.assertIsInstance(piece.fit, tour_music.Short)
+                for note in piece.notes:
+                    low, high = ranges[note.part]
+                    self.assertTrue(low <= note.pitch <= high, note)
+                    self.assertGreaterEqual(note.start, 0)
+                    self.assertLessEqual(note.start + note.length, piece.length + 1e-9)
+                    self.assertGreater(note.hold, 0)
+                # Only Gm6's B flat is outside D major: M4 has no G#, and P4's F#m11 voicing
+                # none either.
+                outside = {
+                    (note.part, name(note.pitch))
+                    for note in piece.notes
+                    if name(note.pitch) not in d_major
+                }
+                self.assertEqual(outside, {("keys", "A#"), ("pad", "A#")})
+                # The same cadence as the tour's, on this C.
+                strikes = tour_music.strikes(list(piece.bars), piece.closing)
+                self.assertEqual([strike.chord for strike in strikes[-2:]], ["Gm6", "D6/9"])
+                self.assertEqual(strikes[-1].onset, piece.closing)
+                final = [note for note in piece.notes if note.start >= piece.closing]
+                self.assertEqual(
+                    sorted((note.part, note.pitch) for note in final if note.part != "pad"),
+                    [("bass", 38), ("keys", 50), ("keys", 57), ("keys", 59), ("keys", 64),
+                     ("lead", 66)],
+                )  # fmt: skip
+                for note in final:
+                    self.assertEqual(note.hold, tour_music.TO_THE_END)
+                    self.assertAlmostEqual(note.start + note.length, piece.length)
+                # The introduction has no bass, as section A's has none.
+                first_p4 = piece.bars[piece.fit.intro]
+                self.assertTrue(all(note.start > first_p4.start for note in parts(piece, "bass")))
+                # The lead: M4 from P4's first bar line, then F#4 over the final chord.
+                lead = parts(piece, "lead")
+                self.assertEqual(
+                    [note.pitch for note in lead],
+                    [pitch for _, pitch, _, _ in tour_music.M4] + [tour_music.FINAL_LEAD],
+                )
+                for note, (beat, _, _, _) in zip(lead, tour_music.M4, strict=False):
+                    offset = note.start - (first_p4.start + beat * first_p4.beat)
+                    self.assertTrue(0.006 <= offset <= 0.018, offset)
+                self.assertAlmostEqual(lead[-1].start, piece.closing + 0.045)
+                self.assertLess(lead[-2].end, piece.closing)
+                # No lead pitch is a keys pitch sounding with it.
+                for line in lead:
+                    for chord in parts(piece, "keys"):
+                        if sounding(line, chord):
+                            self.assertNotEqual(line.pitch, chord.pitch)
+                            self.assertLessEqual(chord.pitch, 64)
+                # The onsets at 0 and C fall 4 to 12 ms after the mark.
+                for mark in (0.0, piece.closing):
+                    near = [
+                        note.start - mark
+                        for note in piece.notes
+                        if note.part != "pad" and abs(note.start - mark) < 0.1
+                    ]
+                    self.assertAlmostEqual(min(near), 0.004)
+                    first = tour_music.first_onset(piece, mark)
+                    self.assertTrue(0.004 - 1e-9 <= first - mark <= 0.012)
+
+    def test_the_short_graph_is_the_same_every_time(self) -> None:
+        first = tour_music.graph(tour_music.score(27.6, None, 24.6))
+        self.assertEqual(first, tour_music.graph(tour_music.score(27.6, None, 24.6)))
+        self.assertNotEqual(first, tour_music.graph(tour_music.score(27.6, None, 24.633)))
+
+    def test_the_tours_own_graphs_are_unchanged(self) -> None:
+        # The graphs main made before the short form shared the lead's code (854e362): the tour
+        # still plays, sample for sample, what it played.
+        for marks, digest in (
+            (RECORDED, "ce47cd0dc74296a5682c1e0a32dee5d07cf3126ceda9042e66f6a6710c58fba7"),
+            ((70.0, 31.0, 66.0), "5be649ba42011aebac48002242f61cb65d38b380d7bec8df256600414b3edb49"),
+            ((78.0, 36.0, 74.0), "5a1fc5714ade827d444f7a389c9e6ba7e029b78e746f26548235d8da01266fe0"),
+            ((84.0, 39.5, 80.0), "1a1e80db6ddac8b29f04b384d9e7f7c5d17f773d7b40723bc10957663f800450"),
+        ):  # fmt: skip
+            with self.subTest(marks=marks):
+                made = tour_music.graph(tour_music.score(*marks)).encode()
+                self.assertEqual(hashlib.sha256(made).hexdigest(), digest)
 
 
 class NotesTest(unittest.TestCase):
@@ -960,6 +1154,40 @@ class RenderTest(unittest.TestCase):
             self.assertEqual(piece.fit.bars_a, 11)
             self.assertGreaterEqual(version, (6, 1))
 
+    def test_make_masters_the_short_form_in_linear_mode_across_its_reach(self) -> None:
+        # C at the shortest any count fits, a recorded preview's, and the longest a 29.5 s
+        # preview reaches: the whole piece, rendered and mastered.
+        real = tour_music.master
+        for length, closing in SHORTS[:3]:
+            reports: list[dict] = []
+
+            def keep(premaster: Path, out: Path, reports: list[dict] = reports) -> dict:
+                reports.append(real(premaster, out))
+                return reports[-1]
+
+            with (
+                self.subTest(closing=closing),
+                tempfile.TemporaryDirectory() as temp,
+                mock.patch.object(tour_music, "master", side_effect=keep),
+            ):
+                made, piece = tour_music.make(length, None, closing, Path(temp))
+                self.assertIsInstance(piece.fit, tour_music.Short)
+                (report,) = reports
+                self.assertEqual(report["normalization_type"], "linear")
+                self.assertAlmostEqual(float(report["output_i"]), -18.0, delta=0.5)
+                self.assertLessEqual(float(report["output_tp"]), -2.0)
+                command = ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(made)]
+                probed = json.loads(
+                    subprocess.run(  # noqa: S603 - ffprobe from PATH
+                        command, check=True, capture_output=True, text=True
+                    ).stdout
+                )["streams"][0]
+                self.assertEqual(
+                    (probed["codec_name"], probed["sample_rate"], probed["channels"]),
+                    ("pcm_s24le", "48000", 2),
+                )
+                self.assertEqual(probed["duration_ts"], piece.samples)
+
     def test_make_keeps_the_last_master_when_loudnorm_goes_dynamic(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
@@ -995,6 +1223,59 @@ class MainTest(unittest.TestCase):
             self.assertEqual(out.read_bytes(), b"RIFF")
             written = "".join(call.args[0] for call in stdout.write.call_args_list)
             self.assertIn("A 11 bars at 77.4 a minute · B 12 bars at 78.3", written)
+
+    def test_two_marks_make_the_short_form(self) -> None:
+        piece = tour_music.score(27.6, None, 24.6)
+        asked = []
+
+        def fake(length: float, change: float | None, closing: float, directory: Path):
+            asked.append((length, change, closing))
+            made = directory / "tour-music.wav"
+            made.write_bytes(b"RIFF")
+            return made, piece
+
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp) / "preview.wav"
+            with (
+                mock.patch.object(tour_music, "make", side_effect=fake),
+                mock.patch("sys.stdout") as stdout,
+            ):
+                self.assertEqual(tour_music.main(["27.6", "24.6", str(out)]), 0)
+            self.assertEqual(out.read_bytes(), b"RIFF")
+        self.assertEqual(asked, [(27.6, None, 24.6)])
+        written = "".join(call.args[0] for call in stdout.write.call_args_list)
+        self.assertIn("preview.wav · 8 bars at 78.0 a minute (short form)", written)
+
+    def test_three_marks_are_l_m_and_c(self) -> None:
+        asked = []
+
+        def fake(length: float, change: float | None, closing: float, directory: Path):
+            asked.append((length, change, closing))
+            made = directory / "tour-music.wav"
+            made.write_bytes(b"RIFF")
+            return made, tour_music.score(*RECORDED)
+
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            mock.patch.object(tour_music, "make", side_effect=fake),
+            mock.patch("sys.stdout"),
+        ):
+            tour_music.main([*map(str, RECORDED), str(Path(temp) / "music.wav")])
+        self.assertEqual(asked, [RECORDED])
+
+    def test_one_or_four_marks_are_refused(self) -> None:
+        for argv, count in ((["24.6", "out.wav"], 1), (["80", "34", "70", "60", "out.wav"], 4)):
+            with (
+                self.subTest(argv=argv),
+                mock.patch.object(tour_music, "make") as make,
+                mock.patch("sys.stderr") as stderr,
+                self.assertRaises(SystemExit) as stopped,
+            ):
+                tour_music.main(argv)
+            self.assertEqual(stopped.exception.code, 2)
+            written = "".join(call.args[0] for call in stderr.write.call_args_list)
+            self.assertIn(f"give L, M and C, or L and C for the short form, not {count}", written)
+            make.assert_not_called()
 
     def test_another_name_leaves_the_tour_master_beside_it(self) -> None:
         piece = tour_music.score(*RECORDED)
