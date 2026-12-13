@@ -2,9 +2,12 @@
 // like a person would, with each tap shown on screen and the app's own
 // animations, recorded frame by frame and captioned in English and Urdu.
 // The captions are HTML over the page, set in the app's own fonts (served
-// with the build), so the Urdu is shaped by the browser, not drawn. Their
-// colours, type, spacing and radii are the design tokens', and the cards
-// carry the brand mark, both read from their one source.
+// with the build), so the Urdu is shaped by the browser, not drawn. Every
+// colour, size, radius and type value in the overlays is a design token's
+// (design/tokens/maalik.tokens.json), the brand lockup's
+// (website/src/lib/brand.ts) or the app theme's focus overlay, each read from
+// its one source: the captions are the narrator in the brand's cobalt, the
+// cards are the mark's tile, and the touch dot is the app's focus ring.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +27,11 @@ function colour(name: string): string {
   return tokens.color.light[name].$value.hex;
 }
 
-/** [hex] with an alpha, as CSS. */
+/**
+ * [hex] with an alpha, as CSS. Only the touch dot's fill takes one: the app
+ * theme's focus overlay, `focusColor: colors.focus.withValues(alpha: 0.12)`
+ * in packages/mm_ui/lib/src/theme/mm_theme.dart.
+ */
 function translucent(hex: string, alpha: number): string {
   const value = Number.parseInt(hex.slice(1), 16);
   return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
@@ -35,10 +42,10 @@ function px(group: "space" | "radius" | "size", name: string): number {
   return tokens[group][name].$value.value;
 }
 
-/** A type style token as CSS, its size times [scale] (a card is read at a distance). */
-function typeStyle(script: "latin" | "urdu", name: string, scale = 1): string {
+/** A type style token as CSS, at its own size or at [size] px (the brand lockup's). */
+function typeStyle(script: "latin" | "urdu", name: string, size?: number): string {
   const style = tokens.typography[script][name].$value;
-  return `font-size: ${style.fontSize.value * scale}px; font-weight: ${style.fontWeight};
+  return `font-size: ${size ?? style.fontSize.value}px; font-weight: ${style.fontWeight};
     line-height: ${style.lineHeight}`;
 }
 
@@ -56,8 +63,29 @@ function brandConstant(name: string): string {
 const markViewBox = brandConstant("MARK_VIEWBOX");
 const markGlyph = brandConstant("MARK_GLYPH_PATH");
 
-/** Type on a full-screen card: the app's styles at this size, as a title reads. */
-const cardScale = 1.25;
+/**
+ * The brand lockup's sizes in px (BRAND_LOCKUP in website/src/lib/brand.ts,
+ * the link-preview cards' own), read from its plain number literals.
+ */
+type LockupPart = "mark" | "urduName" | "secondaryName" | "englishName";
+const lockup = ((): Record<LockupPart, number> => {
+  const body = brand.match(/BRAND_LOCKUP\s*=\s*\{([^}]*)\}/)?.[1] ?? "";
+  const sizes = new Map(
+    [...body.matchAll(/^\s*(\w+):\s*(\d+),$/gm)].map(([, name, value]) => [name, Number(value)]),
+  );
+  const read = (part: LockupPart): number => {
+    const size = sizes.get(part);
+    if (size === undefined)
+      throw new Error(`website/src/lib/brand.ts: BRAND_LOCKUP has no ${part}`);
+    return size;
+  };
+  return {
+    mark: read("mark"),
+    urduName: read("urduName"),
+    secondaryName: read("secondaryName"),
+    englishName: read("englishName"),
+  };
+})();
 
 /**
  * Text the tour must never show: a phone number (Pakistani, or any other in
@@ -115,18 +143,25 @@ async function overlay(page: Page, html: string, duration: number): Promise<void
   if (left > 0) await page.waitForTimeout(left);
 }
 
+/**
+ * A caption is the narrator, in the brand's cobalt: `primary`, opaque, with
+ * `onPrimary` text and a `hairline` of `surface` round it, so it stands
+ * apart from cobalt in the app under it (a filled button, the navigation
+ * bar's indicator).
+ */
 const captionStyle = `
   position: fixed; inset-inline: ${px("space", "s3")}px; bottom: ${px("space", "s5")}px;
   z-index: 2147483647; padding: ${px("space", "s3")}px ${px("space", "s4")}px;
   border-radius: ${px("radius", "md")}px;
-  background: ${translucent(colour("ink"), 0.9)}; color: ${colour("surface")};
-  box-shadow: 0 ${px("space", "s1")}px ${px("space", "s6")}px ${translucent(colour("ink"), 0.3)};
+  border: ${px("size", "hairline")}px solid ${colour("surface")};
+  background: ${colour("primary")}; color: ${colour("onPrimary")};
   font-family: Tour, system-ui, sans-serif;
 `;
 
 /**
  * Shows a caption in English and Urdu at the foot of the screen and waits
- * while it is read. The app's own text stays above it.
+ * while it is read: each line in its script's `title` role. The app's own
+ * text stays above it.
  */
 export async function say(page: Page, english: string, urdu: string): Promise<void> {
   await overlay(
@@ -134,7 +169,7 @@ export async function say(page: Page, english: string, urdu: string): Promise<vo
     `<div style="${captionStyle}">
        <div style="${typeStyle("latin", "title")}">${english}</div>
        <div dir="rtl" lang="ur" style="font-family: TourUrdu, sans-serif;
-         ${typeStyle("urdu", "body", 1.2)}; margin-top: ${px("space", "s1")}px">${urdu}</div>
+         ${typeStyle("urdu", "title")}; margin-top: ${px("space", "s1")}px">${urdu}</div>
      </div>`,
     readingTime(english, urdu),
   );
@@ -144,7 +179,10 @@ export async function say(page: Page, english: string, urdu: string): Promise<vo
 export interface CardLines {
   english: string;
   urdu: string;
-  /** The title is the brand name: the mark above it, and the Urdu in the wordmark's Nastaliq. */
+  /**
+   * The title is the brand name: the lockup, with the mark above it, the
+   * Urdu in the wordmark's Nastaliq leading and the English name after it.
+   */
   wordmark?: boolean;
   smallEnglish?: string;
   smallUrdu?: string;
@@ -152,31 +190,39 @@ export interface CardLines {
   addresses?: string;
 }
 
+/**
+ * A full-screen card: the mark's tile (`primary`, with `onPrimary` on it).
+ * A title that is not the brand name is in each script's `headline` role,
+ * the smaller lines in `title`; the brand name is the lockup.
+ */
 function cardHtml(lines: CardLines): string {
   const small = (text: string | undefined, urdu: boolean) =>
     text
       ? `<div ${urdu ? 'dir="rtl" lang="ur"' : 'lang="en"'} style="font-family: ${urdu ? "TourUrdu" : "Tour"},
-           sans-serif; ${typeStyle(urdu ? "urdu" : "latin", "body", cardScale)}">${text}</div>`
+           sans-serif; ${typeStyle(urdu ? "urdu" : "latin", "title")}">${text}</div>`
       : "";
   // On the card, the card is the mark's tile: the house alone, in `onPrimary`.
   // An image, because the screencast's overlay leaves out inline SVG.
   const house = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${markViewBox}"><path
     d="${markGlyph}" fill="${colour("onPrimary")}"/></svg>`;
-  const markSize = px("size", "appBar");
+  const markSize = lockup.mark;
   const mark = lines.wordmark
     ? `<img alt="" width="${markSize}" height="${markSize}" style="justify-self: center"
          src="data:image/svg+xml,${encodeURIComponent(house)}">`
     : "";
   const urduTitle = lines.wordmark
-    ? `font-family: TourWordmark, TourUrdu, serif; ${typeStyle("urdu", "wordmark", 2)}`
-    : `font-family: TourUrdu, sans-serif; ${typeStyle("urdu", "headline", cardScale)}`;
+    ? `font-family: TourWordmark, TourUrdu, serif; ${typeStyle("urdu", "wordmark", lockup.urduName)}`
+    : `font-family: TourUrdu, sans-serif; ${typeStyle("urdu", "headline")}`;
+  const englishTitle = lines.wordmark
+    ? typeStyle("latin", "headline", lockup.secondaryName)
+    : typeStyle("latin", "headline");
   return `<div style="position: fixed; inset: 0; z-index: 2147483647; display: grid;
        place-content: center; gap: ${px("space", "s3")}px; padding: ${px("space", "s8")}px;
        text-align: center; text-wrap: balance; background: ${colour("primary")}; color: ${colour("onPrimary")};
        font-family: Tour, system-ui, sans-serif">
        ${mark}
        <div dir="rtl" lang="ur" style="${urduTitle}">${lines.urdu}</div>
-       <div lang="en" style="${typeStyle("latin", "headline", cardScale)}">${lines.english}</div>
+       <div lang="en" style="${englishTitle}">${lines.english}</div>
        <div style="height: ${px("space", "s2")}px"></div>
        ${small(lines.smallUrdu, true)}
        ${small(lines.smallEnglish, false)}
@@ -201,16 +247,23 @@ export async function showCard(
   return page.screencast.showOverlay(cardHtml(lines));
 }
 
-/** The dot that shows where a finger lands, as phone recordings show taps. */
+/**
+ * The dot that shows where a finger lands, as phone recordings show taps:
+ * the size of the app's smallest touch target, drawn as the app draws focus
+ * outside a filled control. Its fill is the theme's focus overlay
+ * (`focusColor`, `focus` at 0.12, in packages/mm_ui/lib/src/theme/mm_theme.dart),
+ * then a `focusGap` of `surface` and a `focusRing` of `focus`, as
+ * MmFocusRingBorder rings a filled button.
+ */
 function touchDot(x: number, y: number): string {
-  // A fingertip: the size of the app's smallest touch target, ringed like its focus.
   const size = px("size", "minTarget");
-  const primary = colour("primary");
+  const gap = px("size", "focusGap");
+  const focus = colour("focus");
   return `<div style="position: fixed; left: ${x - size / 2}px; top: ${y - size / 2}px;
     width: ${size}px; height: ${size}px; border-radius: ${px("radius", "full")}px;
-    pointer-events: none; z-index: 2147483647; background: ${translucent(primary, 0.28)};
-    border: ${px("size", "frame")}px solid ${translucent(colour("surface"), 0.95)};
-    box-shadow: 0 0 0 ${px("size", "focusRing")}px ${translucent(primary, 0.7)}"></div>`;
+    pointer-events: none; z-index: 2147483647; background: ${translucent(focus, 0.12)};
+    box-shadow: 0 0 0 ${gap}px ${colour("surface")},
+      0 0 0 ${gap + px("size", "focusRing")}px ${focus}"></div>`;
 }
 
 /**
