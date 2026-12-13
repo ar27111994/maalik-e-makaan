@@ -75,6 +75,11 @@ Note of 2026-11-12: the app's Urdu has since been rewritten in plain everyday wo
 the new wording. The tables and the screenshots still quote what these runs displayed (J8, J12 and
 D6), until `UAT_SCREENSHOTS=docs/uat make test-uat` runs again.
 
+Note of 2026-12-13: J5's screenshot (`uat/en-08-receipt.png`) shows "Share receipt" under the
+receipt card, as it was then. The button is now pinned in a bar at the bottom of the screen
+([D-27](../.planning/PROJECT.md)); the steps are unchanged, and the picture is refreshed by the next
+`UAT_SCREENSHOTS=docs/uat make test-uat`.
+
 ### First run
 
 Run on 2026-11-08 (Pakistan date 2026-11-09) at commit `e853378`, Supabase CLI 2.122.1, Chrome for

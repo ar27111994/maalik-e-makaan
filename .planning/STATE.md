@@ -35,16 +35,18 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   one screen in a scaffold) at 3x: Google Play's phone set at 1,080 × 1,920 and the App Store's
   6.9-inch iPhone set at 1,320 × 2,868, in English and Urdu, seven screens each, 28 images. It
   draws the tests' made-up portfolio, with one occupant changed to drop the fakes' phone number,
-  and fails on any pixel that is not opaque (both stores refuse alpha) and on text shaped like a
-  phone number, CNIC or IBAN. Because they are goldens, CI fails a pull request that changes a screen
-  the stores show until they are re-recorded, and the test fails on a golden no scene records, so
-  every release tag carries its own screens and no others. The stores' copies are not refreshed
-  automatically: when a release changes them, they are uploaded by hand (`docs/operations.md`,
-  Store screenshots, and Releasing step 6). `make store-screenshots` writes the 8-bit RGB files the
-  stores take to `app/build/store-screenshots/` (`tool/design/export_store_screenshots.py`,
-  standard library, through `build_app_icons`' PNG reader and writer); its `--check`, in CI's
-  hygiene job, keeps the sizes, names and counts, and refuses a device or language folder it does
-  not know. Drawn on Linux, not a device: no status bar.
+  and fails on any pixel that is not opaque (both stores refuse alpha), on text shaped like a
+  phone number, CNIC or IBAN, and when a scene's point leaves its first screen (the receipt's
+  Share button, the tax-year figures above the bar). Because they are goldens, CI fails a pull
+  request that changes a screen the stores show until they are re-recorded, and the test fails on
+  a golden no scene records, so every release tag carries its own screens and no others. The
+  stores' copies are not refreshed automatically: when a release changes them, they are uploaded
+  by hand (`docs/operations.md`, Store screenshots, and Releasing step 6).
+  `make store-screenshots` writes the 8-bit RGB files the stores take to
+  `app/build/store-screenshots/` (`tool/design/export_store_screenshots.py`, standard library,
+  through `build_app_icons`' PNG reader and writer); its `--check`, in CI's hygiene job, keeps the
+  sizes, names and counts, and refuses a device or language folder it does not know. Drawn on
+  Linux, not a device: no status bar.
   Chosen over emulator and simulator captures, which this container cannot run and which would
   be a second mechanism beside the goldens. Still open for the owner: captions, the order, names
   in Urdu script, and a second iPhone size if Apple asks. The video is the product tour, below;
@@ -58,10 +60,13 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   release's screens with nothing copied. The words (`website/src/content/screenshots/`) carry no
   figures, names or dates, and the build fails on a golden that has no words in either language
   or no place in `website/src/lib/screenshots.ts`. The live site, built from v1.5.0, predates
-  the goldens, so it shows none until the next release. The Urdu goldens hide two things the
-  English show (the receipt's Share button and the tax-year statement's property card, under its
-  share buttons); the Urdu alt text says only what is visible, and an app change to those two
-  scenes would fix the stores and the site together.
+  the goldens, so it shows none until the next release. The Urdu goldens now show the two
+  things they used to hide: the receipt's Share button, pinned in a bar under it, and the
+  tax-year statement's figures, above its single Share PDF button, with Share CSV after them
+  (D-27). They still show less than the English: the receipt's thank-you line is under the bar,
+  and the statement stops after the tax withheld. At 320 dp in Urdu the tax-year figures are
+  still below the first screen. The next release's store copies need the hand upload
+  (`docs/operations.md`, Releasing step 6).
 
 - **Relative links and anchors between the docs are now checked; nothing checked them before.**
   Pull requests #134, #146 and #148 each renamed this file's dated heading and left the two links
@@ -895,7 +900,7 @@ and goes to https://app.mmakaan.app`, with the App Links file still answered the
 
 ## Active Decisions
 
-- PROJECT.md D-01…D-26 record the decisions, and P-01 and P-02 the open proposals. The ones that
+- PROJECT.md D-01…D-27 record the decisions, and P-01 and P-02 the open proposals. The ones that
   carry most weight:
   - D-04: RLS plus composite foreign keys;
   - D-05: exact money;
@@ -930,7 +935,12 @@ and goes to https://app.mmakaan.app`, with the App Links file still answered the
     and its tag), and the release check is structural, not a reader of shell;
   - D-26 (the owner, 2026-11-23, "Go with the twin gables"): the mark is a filled house whose two
     gables make a capital M and whose two arched doorways make a small m, defined once in
-    `website/src/lib/brand.ts`; the app's icons, the favicons and the Open Graph cards draw it.
+    `website/src/lib/brand.ts`; the app's icons, the favicons and the Open Graph cards draw it;
+  - D-27 (the agent, 2026-12-13, after the Urdu store screenshots hid them): a document's screen
+    pins its first step, alone, in `MmActionBar`: the receipt's "Share receipt" (a voided one's
+    "Open the ledger") and the tax-year statement's "Share PDF", with "Share CSV" after the
+    figures, off the first screen for everyone; the year's field and the not-tax-advice note are
+    shorter in both languages; the tenancy's statement keeps its app-bar icon.
 - Open proposals, waiting for the owner: P-01 automatic WhatsApp reminders (against D-11); P-02
   Raast Request-to-Pay and open banking (against "recorded, not processed"). The website's promise
   of no analytics is withdrawn by D-18; its new text waits for the lawyer's review.

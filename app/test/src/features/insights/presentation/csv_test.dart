@@ -199,6 +199,13 @@ void main() {
     final lines = _text(taxYearTable(en, statement)).trim().split('\r\n');
     expect(lines.first, '"Rental income, tax year 2026"');
     expect(lines[1], startsWith('"Not tax advice: These figures'));
+    // The screen, the PDF and this line say the same: a change to the words
+    // is made here on purpose, not by the way.
+    expect(
+      lines[1],
+      '"Not tax advice: These figures come from your records, for your tax '
+      'adviser. The app never works out the tax you owe."',
+    );
     expect(
       lines[2],
       _fields([

@@ -21,7 +21,7 @@ scenes:
     alt: "The Money screen: the totals owed, overdue and held as credit. Below is who owes what, the longest overdue first, with each tenant's unit and when they last paid, and for a tenant who is overdue, a warning of how much and for how long."
   receipt:
     caption: "A numbered receipt for every payment"
-    alt: "A numbered rent receipt, with the landlord's name at the top: the amount received, who paid it and for which unit, the date, how it was paid, the reference, and the month of rent it pays."
+    alt: "A numbered rent receipt, with the landlord's name at the top: the amount received, who paid it and for which unit, the date, how it was paid, the reference, and the month of rent it pays. Below it is a button to share the receipt."
   tenant_ledger:
     caption: "A tenant's account, with a WhatsApp reminder"
     alt: "One tenant's account: a warning of how much is overdue and for how long, what they owe now, their tenancy and when they last paid, with buttons to record a payment and to remind them on WhatsApp."
@@ -33,4 +33,4 @@ scenes:
     alt: "A tenancy's police registration: its status, then a warning with the deadline the law sets, what the law asks and a link to the registration website. Below it, the tenancy's terms begin."
   tax_year:
     caption: "A tax-year statement for your adviser"
-    alt: "The tax-year statement: a note that it is not tax advice, a choice of July-to-June tax year, a property's rent received and tax withheld, and buttons to share it as a CSV file or a PDF."
+    alt: "The tax-year statement: a note that it is not tax advice, a choice of July-to-June tax year, a property's rent received and tax withheld, and a button to share it as a PDF."

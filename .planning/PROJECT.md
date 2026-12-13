@@ -495,6 +495,30 @@ threads with one trustworthy ledger and adds the Pakistan-specific work global t
   ([app-icon](../docs/roadmap/app-icon.md)). Still to come: the owner's look-alike and trade mark
   check, the iOS Icon Composer file (a Mac) and the store artwork.
 
+- D-27: **A document's screen pins its first step, alone.** (Decided by the agent, 13 December
+  2026, after the Urdu store screenshots hid the receipt's Share button and the tax-year figures.)
+  The receipt pins "Share receipt" in `MmActionBar` under the scrolling raseed; thanking, the ledger
+  and voiding follow the receipt in the body. A voided receipt, which leads back to the ledger
+  first, pins "Open the ledger" instead, with "Share voided receipt" after the receipt. The
+  tax-year statement pins "Share PDF" alone, with "Share CSV" after the figures it holds and its
+  failure shown beside it. The year's field drops the "Tax year" its label already says ("2027
+  (July 2026 to June 2027)"), and the not-tax-advice note is shorter in both languages with its
+  meaning kept (from your records, for your tax adviser, the app never works out the tax you owe),
+  on the screen, in the PDF and in the CSV. Why: Urdu's taller lines pushed the receipt's Share
+  button below the first screen of a 360 dp phone, and a voided receipt's "Open the ledger" under
+  the navigation bar; the tax year's two labels stacked in Urdu, which with the longer note left
+  the year's figures under the bar: a landlord on a small phone in Urdu could not see what the
+  screen is for. One action keeps the bar one button high in every language and at 200% text, and
+  the store screenshots' test of what each scene shows now fails when the receipt's Share button
+  or the year's figures are pushed off again. The cost: "Share CSV" is off the first screen for
+  everyone, English included, and an accountant who wants the spreadsheet scrolls to the end of
+  the statement. An icon in the app bar was tried and measured instead: in English it fitted, but
+  beside it the Urdu title moved under the toolbar on a 360 dp phone, and the tax withheld went
+  under the bar again. The tenancy's statement keeps its app-bar icon: that screen is about the
+  ledger, not the document. Still below the first screen: the Urdu tax-year figures at 320 dp
+  (`.planning/STATE.md`). Recorded in `DESIGN.md` (Sharing a document),
+  `packages/mm_ui/COMPONENTS.md` and the doc comment of `MmActionBar`.
+
 ## Open Proposals
 
 Changes that roadmap items would make to an earlier decision. Each stays a proposal until the

@@ -30,7 +30,12 @@ import 'package:mm_ui/src/tokens/mm_tokens.g.dart';
 /// Give it a `FilledButton` as [primary] and an `OutlinedButton` or
 /// `TextButton` as [secondary]; a null `onPressed` shows a button disabled.
 /// Don't put more than two actions in it (move the rest into the app bar's
-/// menu), and don't use it for navigation (use `MmAdaptiveScaffold`).
+/// menu), and don't use it for navigation (use `MmAdaptiveScaffold`). Two
+/// labels that don't fit side by side stack, a button and a gap taller. A
+/// screen that shows one document, which must stay in view, gives the bar
+/// its first step alone and puts its other actions after the document: an
+/// app-bar action there would take the title's room, and a long title then
+/// moves under the toolbar, a line taller too.
 ///
 /// ```dart
 /// MmActionBar(

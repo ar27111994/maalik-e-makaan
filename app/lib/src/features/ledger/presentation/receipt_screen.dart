@@ -34,8 +34,12 @@ receiptMakerProvider = Provider((ref) => receiptPdf);
 /// which keeps the receipt, marked void. Its documents hold the proof of
 /// payment (LEDGER-03): a photo of the slip, the transfer or the cheque.
 ///
-/// A voided receipt leads back to the ledger first; sharing it stays
-/// possible, named as sharing a voided receipt.
+/// The raseed scrolls, and the bar below holds the screen's first step,
+/// whatever the card's length (Urdu's taller lines, large text, tax
+/// withheld), so it is never pushed off the first screen: sharing the
+/// receipt, or for a voided one, going back to the ledger. The rest
+/// follows the receipt: thanking, the ledger and voiding, or for a voided
+/// receipt, sharing it, named as sharing a voided receipt.
 class ReceiptScreen extends ConsumerWidget {
   const new({required this.leaseId, required this.paymentId, super.key});
 
@@ -46,6 +50,8 @@ class ReceiptScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final provider = paymentProvider(paymentId);
+    final state = ref.watch(provider);
+    final shown = state.value?.value;
     final portfolio = ref.watch(currentPortfolioProvider).value;
     final details = portfolio == null
         ? null
@@ -55,7 +61,7 @@ class ReceiptScreen extends ConsumerWidget {
     return MmPage(
       title: l10n.receiptTitle,
       body: SnapshotView(
-        state: ref.watch(provider),
+        state: state,
         onRetry: () => ref.invalidate(provider),
         loadingLabel: l10n.loadingReceipt,
         failedTitle: l10n.receiptLoadFailedTitle,
@@ -154,93 +160,62 @@ class ReceiptScreen extends ConsumerWidget {
                 footer: l10n.receiptFooter,
               ),
               const SizedBox(height: MmSpace.s6),
-              if (payment.voided) ...[
-                MmButton(
-                  label: l10n.openLedgerAction,
-                  icon: MmIcons.ledger,
-                  onPressed: () => context.go(Routes.ledger(leaseId)),
-                ),
-                const SizedBox(height: MmSpace.s3),
-              ],
-              MmButton(
-                label: payment.voided
-                    ? l10n.shareVoidedReceiptAction
-                    : l10n.shareReceiptAction,
-                icon: MmIcons.share,
-                variant: payment.voided
-                    ? MmButtonVariant.secondary
-                    : MmButtonVariant.primary,
-                onPressed: () {
-                  final setup = documentSetup(context, ref);
-                  final make = ref.read(receiptMakerProvider);
-                  unawaited(
-                    showShareDocument(
-                      context,
-                      title: l10n.shareReceiptAction,
-                      make: (language) async {
-                        final words = lookupAppLocalizations(
-                          Locale(language.code),
-                        );
-                        return (
-                          bytes: await make(detail, setup(language)),
-                          fileName: documentFileName(
-                            'receipt ${payment.receiptNumber}',
-                          ),
-                          title: words.receiptFileTitle(payment.receiptNumber),
-                        );
-                      },
-                    ),
-                  );
-                },
-              ),
-              if ((role?.recordsMoney ?? false) && !payment.voided) ...[
-                const SizedBox(height: MmSpace.s3),
-                MmButton(
-                  label: l10n.sendThanksAction,
-                  icon: MmIcons.reminder,
-                  variant: MmButtonVariant.secondary,
-                  onPressed: () => showReminderComposer(
-                    context,
-                    leaseId: leaseId,
-                    payment: payment,
-                  ),
-                ),
-              ],
-              if (!payment.voided) ...[
-                const SizedBox(height: MmSpace.s3),
-                MmButton(
-                  label: l10n.openLedgerAction,
-                  icon: MmIcons.ledger,
-                  variant: MmButtonVariant.tertiary,
-                  onPressed: () => context.go(Routes.ledger(leaseId)),
-                ),
-              ],
-              if ((role?.correctsMoney ?? false) && !payment.voided) ...[
-                const SizedBox(height: MmSpace.s3),
-                MmButton(
-                  label: l10n.voidPaymentAction,
-                  icon: MmIcons.close,
-                  // It asks first (or opens the flow that does): the filled red
-                  // button is at the point of no return.
-                  variant: MmButtonVariant.destructiveOutlined,
-                  onPressed: () {
-                    final controller = ref.read(provider.notifier);
-                    unawaited(
-                      showMmSheet<void>(
-                        context,
-                        title: l10n.voidPaymentAction,
-                        builder: (_) => ReasonSheet(
-                          explanation: l10n.voidPaymentExplain,
-                          confirmLabel: l10n.voidPaymentAction,
-                          doneMessage: l10n.paymentVoided,
-                          onReason: (reason, _) =>
-                              controller.voidPayment(reason),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: MmSpace.s3,
+                children: [
+                  if (payment.voided)
+                    MmButton(
+                      label: l10n.shareVoidedReceiptAction,
+                      icon: MmIcons.share,
+                      variant: MmButtonVariant.secondary,
+                      onPressed: () => _shareReceipt(context, ref, detail),
+                    )
+                  else ...[
+                    if (role?.recordsMoney ?? false)
+                      MmButton(
+                        label: l10n.sendThanksAction,
+                        icon: MmIcons.reminder,
+                        variant: MmButtonVariant.secondary,
+                        onPressed: () => showReminderComposer(
+                          context,
+                          leaseId: leaseId,
+                          payment: payment,
                         ),
                       ),
-                    );
-                  },
-                ),
-              ],
+                    MmButton(
+                      label: l10n.openLedgerAction,
+                      icon: MmIcons.ledger,
+                      variant: MmButtonVariant.tertiary,
+                      onPressed: () => context.go(Routes.ledger(leaseId)),
+                    ),
+                    if (role?.correctsMoney ?? false)
+                      MmButton(
+                        label: l10n.voidPaymentAction,
+                        icon: MmIcons.close,
+                        // It asks first (or opens the flow that does): the
+                        // filled red button is at the point of no return.
+                        variant: MmButtonVariant.destructiveOutlined,
+                        onPressed: () {
+                          final controller = ref.read(provider.notifier);
+                          unawaited(
+                            showMmSheet<void>(
+                              context,
+                              title: l10n.voidPaymentAction,
+                              builder: (_) => ReasonSheet(
+                                explanation: l10n.voidPaymentExplain,
+                                confirmLabel: l10n.voidPaymentAction,
+                                doneMessage: l10n.paymentVoided,
+                                onReason: (reason, _) =>
+                                    controller.voidPayment(reason),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ],
+              ),
               const SizedBox(height: MmSpace.s6),
               DocumentsSection(
                 owner: (entity: DocumentEntity.payment, id: payment.id),
@@ -250,6 +225,46 @@ class ReceiptScreen extends ConsumerWidget {
           );
         },
       ),
+      // The screen's first step stays in view and within thumb reach
+      // however long the raseed grows: sharing the receipt, or for a voided
+      // one, going back to the ledger.
+      bottomBar: shown == null
+          ? null
+          : MmActionBar(
+              primary: shown.payment.voided
+                  ? MmButton(
+                      label: l10n.openLedgerAction,
+                      icon: MmIcons.ledger,
+                      onPressed: () => context.go(Routes.ledger(leaseId)),
+                    )
+                  : MmButton(
+                      label: l10n.shareReceiptAction,
+                      icon: MmIcons.share,
+                      onPressed: () => _shareReceipt(context, ref, shown),
+                    ),
+            ),
     );
   }
+}
+
+/// Makes [detail]'s receipt in the language chosen and shares it.
+void _shareReceipt(BuildContext context, WidgetRef ref, PaymentDetail detail) {
+  final l10n = AppLocalizations.of(context);
+  final payment = detail.payment;
+  final setup = documentSetup(context, ref);
+  final make = ref.read(receiptMakerProvider);
+  unawaited(
+    showShareDocument(
+      context,
+      title: l10n.shareReceiptAction,
+      make: (language) async {
+        final words = lookupAppLocalizations(Locale(language.code));
+        return (
+          bytes: await make(detail, setup(language)),
+          fileName: documentFileName('receipt ${payment.receiptNumber}'),
+          title: words.receiptFileTitle(payment.receiptNumber),
+        );
+      },
+    ),
+  );
 }

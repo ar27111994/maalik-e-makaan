@@ -10,6 +10,7 @@ import 'package:maalik_e_makaan/l10n/generated/app_localizations.dart';
 import 'package:maalik_e_makaan/src/features/leases/data/lease.dart';
 import 'package:maalik_e_makaan/src/routing/routes.dart';
 import 'package:mm_core/mm_core.dart';
+import 'package:mm_ui/mm_ui.dart';
 
 import '../../support/harness.dart';
 
@@ -29,15 +30,7 @@ void main() {
       for (final (index, scene) in scenes.indexed) {
         final name = screenshotName(index, scene);
         testWidgets('${device.name} $language $name', (tester) async {
-          await pumpApp(
-            tester,
-            variant: variant,
-            app: storyApp(variant),
-            size: device.size,
-            pixelRatio: StoreDevice.pixelRatio,
-            location: scene.location,
-          );
-          await scene.act?.call(tester);
+          await _pumpScene(tester, device, variant, scene);
           await expectAccessible(tester);
           expect(personalNumbers(tester), isEmpty);
           final image = await captureWindow(tester);
@@ -58,6 +51,66 @@ void main() {
       }
     }
   }
+
+  // What a scene is there to show must be on its first screen, on each
+  // device and in each language: a change that pushes it off (a longer
+  // Urdu string, a taller card) fails here by name, not only as a changed
+  // picture someone has to notice.
+  group('what each scene shows', () {
+    for (final device in StoreDevice.values) {
+      for (final variant in const [MmVariant.light, MmVariant.urdu]) {
+        final language = variant.locale.languageCode;
+        final l10n = lookupAppLocalizations(variant.locale);
+        final window = Offset.zero & device.size;
+
+        testWidgets(
+          '${device.name} $language: the receipt and its Share button',
+          (tester) async {
+            await _pumpScene(tester, device, variant, _scene('receipt'));
+            final share = find.descendant(
+              of: find.byType(MmActionBar),
+              matching: find.widgetWithText(MmButton, l10n.shareReceiptAction),
+            );
+            expect(share, findsOneWidget);
+            final rect = tester.getRect(share);
+            expect(window.intersect(rect), rect);
+            expect(
+              rect.bottom,
+              lessThanOrEqualTo(tester.getRect(find.byType(NavigationBar)).top),
+            );
+          },
+          variant: TargetPlatformVariant.only(device.platform),
+        );
+
+        testWidgets('${device.name} $language: the tax year and its figures', (
+          tester,
+        ) async {
+          await _pumpScene(tester, device, variant, _scene('tax_year'));
+          final bar = find.byType(MmActionBar);
+          final inBar = find.descendant(
+            of: bar,
+            matching: find.byType(MmButton),
+          );
+          expect(inBar, findsOneWidget);
+          expect(
+            tester.widget<MmButton>(inBar).label,
+            l10n.shareDocumentAction,
+          );
+          final barTop = tester.getRect(bar).top;
+          for (final label in [l10n.grossRentLabel, l10n.taxWithheldLabel]) {
+            final row = find.byWidgetPredicate(
+              (widget) => widget is MmDetailRow && widget.label == label,
+            );
+            expect(
+              tester.getRect(row.first).bottom,
+              lessThanOrEqualTo(barTop),
+              reason: label,
+            );
+          }
+        }, variant: TargetPlatformVariant.only(device.platform));
+      }
+    }
+  });
 
   test('each store takes the sizes and the number of screenshots', () {
     // Google Play: each side 320 to 3840 pixels, the long side at most
@@ -195,6 +248,28 @@ final scenes = [
   Scene('police_registration', Routes.lease(aliLease.id), _toPolice),
   const Scene('tax_year', Routes.taxYear),
 ];
+
+/// The scene named [name].
+Scene _scene(String name) => scenes.singleWhere((scene) => scene.name == name);
+
+/// Opens [scene] in the whole app, as [device] shows it in [variant], with
+/// [storyApp]'s fakes, and does what a person does there first.
+Future<void> _pumpScene(
+  WidgetTester tester,
+  StoreDevice device,
+  MmVariant variant,
+  Scene scene,
+) async {
+  await pumpApp(
+    tester,
+    variant: variant,
+    app: storyApp(variant),
+    size: device.size,
+    pixelRatio: StoreDevice.pixelRatio,
+    location: scene.location,
+  );
+  await scene.act?.call(tester);
+}
 
 /// Scrolls the tenancy's page until its police registration is at the top.
 Future<void> _toPolice(WidgetTester tester) async {
