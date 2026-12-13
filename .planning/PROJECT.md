@@ -562,17 +562,17 @@ threads with one trustworthy ledger and adds the Pakistan-specific work global t
   receipt began only at its bottom edge, while its number, lines and "paid" chip were not the
   ones the app prints. The cost: the home page's largest paint is an image, 1.80 s in English
   and 2.10 s in Urdu in Lighthouse's simulated phone run (performance 100 and 99), where the
-  site's text-first pages paint in about 1.05 s. The lede no longer says what the app replaces or
-  how to start; those open "What the app does". "See the app" shows two screens, not three, so
-  that a phone's first load stays within the 64 KiB image budget, and a tenant's account is only
-  on the features page; for the same budget the lazy screens stop at 540 px, a little softer on
-  phones of 2.5x and more. On a 320 × 568 phone only the screen's top edge shows. A "Try the
-  demo" button, when the owner decides on one, takes the place of "See the features" rather than
-  joining it: a third button starts a second row on a phone and pushes the screen's first
-  figures out of a 360 × 640 phone's first view in Urdu. Built in
-  `website/src/page-components/HomePage.astro` and `website/src/components/AppScreenshot.astro`;
-  the measurements and the tests that hold the rule are in `website/README.md` (Screenshots),
-  and the pattern in `DESIGN.md` (The app on the website).
+  site's text-first pages paint in about 1.05 s (441 and 424 ms on its desktop preset). The lede
+  no longer says what the app replaces or how to start; those open "What the app does". "See the
+  app" shows two screens, not three, so that a phone's first load stays within the 64 KiB image
+  budget, and a tenant's account is only on the features page; for the same budget the lazy
+  screens stop at 540 px, a little softer on phones of 2.5x and more. On a 320 × 568 phone only
+  the screen's top edge shows. A "Try the demo" button, when the owner decides on one, takes the
+  place of "See the features" rather than joining it: a third button starts a second row on a
+  phone and pushes the screen's first figures out of a 360 × 640 phone's first view in Urdu. Built
+  in `website/src/page-components/HomePage.astro` and `website/src/components/AppScreenshot.astro`;
+  the measurements and the tests that hold the rule are in `website/README.md` (Screenshots), and
+  the pattern in `DESIGN.md` (The app on the website).
 
 ## Open Proposals
 

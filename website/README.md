@@ -335,7 +335,11 @@ date, the not-advice notice and its sources.
   fetch priority (Astro's `priority`), and its `sizes` name the width the page gives it: 16rem on
   a phone, 14rem from 45rem, 18rem from 64rem. It alone has a 720 px file, for phones of 2.5x and
   more. Every other screen is lazy, below the first view on a phone, and stops at 540 px, which
-  covers a 2x screen at its width.
+  covers a 2x screen at its width. Lighthouse found the hero's screen to be the largest paint in
+  every run of 13 December 2026, with fetchpriority=high applied and the request in the first
+  document (medians of three): 1.80 s in English and 2.10 s in Urdu on the phone profile CI judges
+  (performance 100 and 99), where the site's text-first pages paint in about 1.05 s, and 441 and
+  424 ms on the desktop preset (100 in every category).
 
   Lighthouse holds a page's images to 64 KiB (`lighthouserc.cjs`), and the e2e suite holds a
   2.625x and a 3x phone to the same. Where Chromium cannot tell how fast the connection is, as in
@@ -344,7 +348,11 @@ date, the not-advice notice and its sources.
   four do not, so "See the app" shows two, the dashboard and the app's own receipt, and a
   tenant's account is on the features page. At 720 px, those three would have come to 67,071
   bytes in English and 68,704 in Urdu on a 3x phone; the hero's 720 px file and two 540 px files
-  come to 56,729 and 57,602.
+  come to 56,729 and 57,602. A 450 px file was measured and left out: it would take 3.2 KB off the
+  hero's picture (17,627 to 14,394 bytes in English) and about 8 KB off the three, but only a
+  screen of 1.75x or less picks it (16rem at 1.75x is 448 px), which is Lighthouse's phone rather
+  than the 2x and denser phones the app is for, and four of today's screens would then fit the
+  budget that now refuses a fourth.
 
   Until December 2026 every screen sat below the first view and outside the largest paint (#162),
   and the hero drew an example receipt in HTML beside its words. The owner then asked for the
@@ -379,13 +387,15 @@ date, the not-advice notice and its sources.
   once the owner decides on a demo login, takes the place of "See the features", whose page "See
   the app" and the header already link to: a third button starts a second row on a phone, 60 px
   more, and at 360 × 640 in Urdu only 81 px of the screen would show, short of its first figures.
-  "on a 360 px phone the hero's two buttons share one row" and "on a 360 × 640 phone, the hero's
-  screen comes up into the first view" fail if one is added. The narrated tour, served from the
-  site and played only on a tap, belongs after "See the app", below the first view, so that the
-  hero's screen stays the page's one eager image and its largest paint. A video's poster loads with
-  the page wherever it stands (it cannot be lazy), so it counts towards the 64 KiB budget with the
-  three screens: today they leave about 9.5 KB of it on Lighthouse's phone, so the poster fits in
-  that, or takes a screen's place.
+  With a third button added (tried on 13 December 2026), "on a 360 px phone the hero's two buttons
+  share one row" and its 412 px twin fail in both languages, and in Urdu so do "on a 360 × 640
+  phone, the hero's screen comes up into the first view" and its 320 × 640 twin.
+
+  The narrated tour, served from the site and played only on a tap, belongs after "See the app",
+  below the first view, so that the hero's screen stays the page's one eager image and its largest
+  paint. A video's poster loads with the page wherever it stands (it cannot be lazy), so it counts
+  towards the 64 KiB budget with the three screens: today they leave about 9.5 KB of it on
+  Lighthouse's phone, so the poster fits in that, or takes a screen's place.
 
 - **Pricing:** `/pricing/` is copy in `src/content/pricing/`; billing is not switched on in the app.
 
