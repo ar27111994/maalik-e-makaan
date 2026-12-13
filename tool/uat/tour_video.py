@@ -33,6 +33,20 @@ hold still, so the music lands on the card going up, not on a repaint just
 before it. It writes
 maalik-e-makaan-tour.mp4 and a poster (the moment the tour marks: the Urdu
 receipt) beside the frames.
+
+The same picture and music then carry the narration (docs/uat.md, Narration):
+maalik-e-makaan-tour-en.mp4 in English and maalik-e-makaan-tour-ur.mp4 in
+Urdu, from the clips tool/uat/tour_voice.py made (they must be current). Each
+caption's first frame is the first painted after tour.json's mark for it, and
+is checked in the caption's band of the screen: the caption appears on it and
+holds. Each clip's first word is placed the tour's lead after that frame, to
+the sample; the music is ducked under it by an envelope worked out here from
+the clips' places (no compressor, so the same inputs make the same file); the
+mix is brought to -16 LUFS by one gain with its peaks limited, and muxed as
+the music is. Each narrated file is checked as the music-only one is (but at
+-16 LUFS, and the music's band outside the voice), and each clip found in it:
+its first word within 30 ms of its place, the clip inside its caption, the
+voice at least 10 dB over the music under it, and the music ducked 11 dB.
 """
 
 from __future__ import annotations
@@ -53,6 +67,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import tour_music
+import tour_voice
 
 FPS = 30
 # The frame rate each frame is opened at, so its start falls on a millisecond.
@@ -81,6 +96,25 @@ ALIKE = 0.9
 # then hold within HOLD for HOLD_FRAMES frames, about a third of a second.
 THUMBNAIL = (32, 64)
 CHANGE, HOLD, HOLD_FRAMES = 8.0, 1.0, 10
+
+# The narrated videos (docs/uat.md, Narration): the same picture and music, with the voice.
+NARRATED = {"en": "maalik-e-makaan-tour-en.mp4", "ur": "maalik-e-makaan-tour-ur.mp4"}
+LANGUAGE_NAMES = {"en": "English", "ur": "Urdu"}
+# Each clip is brought to VOICE_LOUDNESS (LUFS, as the stereo track plays it, the voice
+# centred), and the music is DUCK_DB down while it speaks: reached over DUCK_RAMP seconds
+# before the first word, held to the clip's end and released over DUCK_RAMP after it.
+VOICE_LOUDNESS, DUCK_DB, DUCK_RAMP = -15.0, 11.0, 0.250
+# The mix is then brought to NARRATED_LOUDNESS (+- LOUDNESS_SLACK) by one gain, and its peaks
+# held at LIMIT_CEILING dBFS by a limiter that looks at LIMIT_RATE (four times the rate, so it
+# sees the peaks between samples), under PEAK_CEILING with room for AAC.
+NARRATED_LOUDNESS = -16.0
+LIMIT_CEILING, LIMIT_RATE = -2.5, 4 * AUDIO_RATE
+# Its checks: each clip's first word within SPEECH_WITHIN s of its caption's first frame plus
+# the lead, where the clip matches the video's sound at least VOICE_ALIKE (aligned at
+# CHECK_RATE, up to SPEECH_REACH s either way); the voice at least VOICE_OVER dB above the
+# music under it, and the music ducked DUCK_DB +- DUCK_SLACK dB.
+SPEECH_WITHIN, SPEECH_REACH, VOICE_ALIKE, CHECK_RATE = 0.030, 0.060, 0.8, 8_000
+VOICE_OVER, DUCK_SLACK = 10.0, 1.0
 
 
 @dataclass(frozen=True)
@@ -242,11 +276,15 @@ def problems(
     order: list[str],
     sound: Sound | None = None,
     pictures: dict[str, Picture] | None = None,
+    captioned: dict[str, Picture] | None = None,
+    narrations: list[Narration] = (),
 ) -> list[str]:
     """What is wrong with the encoded video, from ffprobe's [stream] and length.
 
     With [sound] (listen()'s measure of the muxed video), its audio too, and
-    with [pictures] (scenes()), the picture at the music's marks.
+    with [pictures] (scenes()), the picture at the music's marks. With
+    [captioned] (scenes() in each caption's band), each caption's first frame,
+    and with [narrations], each narrated video (narration_problems()).
     """
     found = []
     if stream.get("codec_name") != "h264":
@@ -270,6 +308,10 @@ def problems(
         found += sound_problems(sound)
     if pictures is not None:
         found += picture_problems(pictures)
+    if captioned is not None:
+        found += caption_problems(captioned)
+    for narration in narrations:
+        found += narration_problems(narration, expected, wanted)
     return found
 
 
@@ -315,8 +357,9 @@ class Sound:
     onsets: dict[str, float | None]
 
 
-def sound_problems(sound: Sound) -> list[str]:
-    """What is wrong with the video's audio, from listen()'s [sound]."""
+def sound_problems(sound: Sound, loudness: float = LOUDNESS) -> list[str]:
+    """What is wrong with the video's audio, from listen()'s [sound], for a master at
+    [loudness] LUFS."""
     if len(sound.streams) != 1:
         return [f"{len(sound.streams)} audio streams, not 1"]
     stream = sound.streams[0]
@@ -330,8 +373,8 @@ def sound_problems(sound: Sound) -> list[str]:
     seconds = float(stream.get("duration", "nan"))
     if not abs(seconds - sound.video_seconds) <= AUDIO_SLACK:
         found.append(f"audio {seconds:.3f} s long, the video {sound.video_seconds:.3f} s")
-    if not abs(sound.loudness - LOUDNESS) <= LOUDNESS_SLACK:
-        found.append(f"loudness {sound.loudness:.1f} LUFS, not {LOUDNESS:.0f} +- {LOUDNESS_SLACK}")
+    if not abs(sound.loudness - loudness) <= LOUDNESS_SLACK:
+        found.append(f"loudness {sound.loudness:.1f} LUFS, not {loudness:.0f} +- {LOUDNESS_SLACK}")
     if not sound.true_peak <= PEAK_CEILING:
         found.append(f"true peak {sound.true_peak:.1f} dBTP, over {PEAK_CEILING}")
     if not sound.highs >= HIGHS_UNDER:
@@ -373,13 +416,251 @@ def music_marks(tour: dict) -> tuple[float, float]:
     closing = tour.get("marks", {}).get("closing")
     if closing is None:
         raise ValueError("tour.json has no marks.closing (tour.spec.ts writes it)")
-    named = [segment for segment in segments if segment["name"] == closing["segment"]]
+    return change, first_painted(tour, closing, "marks.closing") / FPS
+
+
+def first_painted(tour: dict, mark: dict, name: str) -> int:
+    """The video frame that shows the first frame of [mark]'s segment painted at or after its
+    moment (tour.spec.ts sets it just before an overlay goes up, so that frame shows it)."""
+    named = [segment for segment in tour["segments"] if segment["name"] == mark["segment"]]
     if not named:
-        raise ValueError(f"marks.closing names no segment {closing['segment']}")
-    painted = [frame["at"] for frame in named[0]["frames"] if frame["at"] >= closing["at"]]
+        raise ValueError(f"{name} names no segment {mark['segment']}")
+    painted = [frame["at"] for frame in named[0]["frames"] if frame["at"] >= mark["at"]]
     if not painted:
-        raise ValueError(f"no frame of {closing['segment']} was painted after marks.closing")
-    return change, frame_at(video_time(tour, closing["segment"], min(painted))) / FPS
+        raise ValueError(f"no frame of {mark['segment']} was painted after {name}")
+    return frame_at(video_time(tour, mark["segment"], min(painted)))
+
+
+@dataclass(frozen=True)
+class Caption:
+    """A line the tour says (tour.json, marks.spoken): the video frame its caption, or the
+    closing card, first shows on, when it is taken down (in video seconds), and the band of
+    the screen it covers, from its top to its foot as shares of the height."""
+
+    id: str
+    frame: int
+    end: float
+    band: tuple[float, float]
+
+    @property
+    def start(self) -> float:
+        return self.frame / FPS
+
+
+def captions(tour: dict, ids: list[str]) -> list[Caption]:
+    """The captions of tour.json's marks.spoken, which must say the lines [ids] in order."""
+    spoken = tour.get("marks", {}).get("spoken")
+    if spoken is None:
+        raise ValueError("tour.json has no marks.spoken (tour.spec.ts writes it)")
+    said = [mark["id"] for mark in spoken]
+    if said != ids:
+        raise ValueError(
+            f"tour.json says the lines {', '.join(said)}; narration.json has {', '.join(ids)}"
+        )
+    return [
+        Caption(
+            id=mark["id"],
+            frame=first_painted(tour, mark, f"marks.spoken {mark['id']}"),
+            end=video_time(tour, mark["segment"], mark["until"]),
+            band=(float(mark["band"][0]), float(mark["band"][1])),
+        )
+        for mark in spoken
+    ]
+
+
+def lead_ms(tour: dict) -> int:
+    """How long after its caption's first frame each clip's first word comes, in ms
+    (tour.json's voice.leadMs, from tour.ts's LEAD_MS)."""
+    lead = tour.get("voice", {}).get("leadMs")
+    if not isinstance(lead, int) or lead < 0:
+        raise ValueError("tour.json has no voice.leadMs (tour.spec.ts writes it)")
+    return lead
+
+
+@dataclass(frozen=True)
+class Placed:
+    """One clip placed in a narrated video, in samples at AUDIO_RATE: where its file starts
+    (offset), where its first word is (speech) and where it ends; and, in seconds, its
+    caption's end and the next caption's first frame (None for the last line)."""
+
+    id: str
+    language: str
+    path: Path
+    offset: int
+    speech: int
+    end: int
+    caption_end: float
+    following: float | None
+
+    @property
+    def name(self) -> str:
+        return f"the {LANGUAGE_NAMES[self.language]} clip of {self.id}"
+
+
+def place(
+    shown: list[Caption], entries: list[tour_voice.Entry], language: str, lead: int, voices: Path
+) -> list[Placed]:
+    """Each of [shown]'s clip in [language] ([entries], from the manifest in [voices]), its
+    first word [lead] ms after the caption's first frame. Exact: a frame is 1,600 samples."""
+    clips = {entry.id: entry for entry in entries if entry.language == language}
+    result = []
+    for index, caption in enumerate(shown):
+        entry = clips.get(caption.id)
+        if entry is None:
+            raise ValueError(
+                f"no {LANGUAGE_NAMES[language]} clip of {caption.id}: run make tour-voice"
+            )
+        speech = caption.frame * (AUDIO_RATE // FPS) + lead * AUDIO_RATE // 1000
+        offset = speech - entry.speechStartMs * AUDIO_RATE // 1000
+        following = shown[index + 1].start if index + 1 < len(shown) else None
+        result.append(
+            Placed(
+                id=caption.id,
+                language=language,
+                path=voices / entry.file,
+                offset=offset,
+                speech=speech,
+                end=offset + entry.durationMs * AUDIO_RATE // 1000,
+                caption_end=caption.end,
+                following=following,
+            )
+        )
+    return result
+
+
+def placement_problems(placed: list[Placed], seconds: float) -> list[str]:
+    """Clips that start before the video or run past their caption, the next caption's first
+    frame or the video's end ([seconds])."""
+    found = []
+    for clip in placed:
+        end = clip.end / AUDIO_RATE
+        if clip.offset < 0:
+            found.append(
+                f"{clip.name} would start {-clip.offset / AUDIO_RATE:.3f} s before the video"
+            )
+        if end > clip.caption_end:
+            found.append(
+                f"{clip.name} runs to {end:.3f} s, past its caption's end at {clip.caption_end:.3f} s"
+            )
+        if clip.following is not None and end > clip.following:
+            found.append(
+                f"{clip.name} runs to {end:.3f} s, past the next caption's first frame at"
+                f" {clip.following:.3f} s"
+            )
+        if end > seconds:
+            found.append(
+                f"{clip.name} runs to {end:.3f} s, past the video's end at {seconds:.3f} s"
+            )
+    return found
+
+
+def duck_windows(placed: list[Placed]) -> list[tuple[int, int]]:
+    """Where the music is fully down, in samples: from each clip's first word to its end. Where
+    one release would meet the next clip's ramp, the music stays down between them."""
+    ramp = round(DUCK_RAMP * AUDIO_RATE)
+    windows: list[tuple[int, int]] = []
+    for clip in sorted(placed, key=lambda each: each.speech):
+        if windows and clip.speech - ramp <= windows[-1][1] + ramp:
+            windows[-1] = (windows[-1][0], max(windows[-1][1], clip.end))
+        else:
+            windows.append((clip.speech, clip.end))
+    return windows
+
+
+def envelope(windows: list[tuple[int, int]], samples: int) -> array.array:
+    """The music's gain at each of [samples]: 1, and DUCK_DB down over each of [windows], with
+    ramps of DUCK_RAMP into and out of it, straight in dB. The same windows, the same gains."""
+    gain = array.array("f", [1.0]) * samples
+    ramp = round(DUCK_RAMP * AUDIO_RATE)
+    low = 10 ** (-DUCK_DB / 20)
+    for start, end in windows:
+        for step in range(ramp):
+            down = 10 ** (-DUCK_DB * (step + 1) / ramp / 20)
+            up = 10 ** (-DUCK_DB * (ramp - step - 1) / ramp / 20)
+            if 0 <= start - ramp + step < samples:
+                gain[start - ramp + step] = min(gain[start - ramp + step], down)
+            if 0 <= end + step < samples:
+                gain[end + step] = min(gain[end + step], up)
+        first, last = max(0, start), min(samples, end)
+        if last > first:
+            gain[first:last] = array.array("f", [low]) * (last - first)
+    return gain
+
+
+def write_floats(samples: array.array, path: Path) -> None:
+    """[samples] as raw little-endian 32-bit floats, as ffmpeg's f32le reads them."""
+    data = array.array("f", samples)
+    if sys.byteorder == "big":
+        data.byteswap()
+    path.write_bytes(data.tobytes())
+
+
+def clip_loudness(path: Path) -> float:
+    """[path]'s integrated loudness in LUFS, played centred in stereo (as the mix plays it)."""
+    command = [
+        "ffmpeg", "-hide_banner", "-nostats", "-nostdin", "-i", str(path),
+        "-af", f"aresample={AUDIO_RATE},{CENTRED},ebur128=peak=true", "-f", "null", "-",
+    ]  # fmt: skip
+    log = subprocess.run(command, check=True, capture_output=True, text=True).stderr  # noqa: S603
+    loudness, _ = ebur128(log)
+    if not math.isfinite(loudness):
+        raise ValueError(f"{path.name} is silent: it has no loudness to bring to the voice's")
+    return loudness
+
+
+# A mono sound in both channels: the voice centred.
+CENTRED = "pan=stereo|c0=c0|c1=c0"
+
+
+def mix_command(
+    music: Path, gains: Path, placed: list[Placed], levels: list[float], samples: int, out: Path
+) -> list[str]:
+    """The ffmpeg command that mixes [placed] (each at its level in dB) over [music] times the
+    envelope in [gains] (raw floats), [samples] long, into [out] (32-bit float WAV)."""
+    inputs = ["-i", str(music), "-f", "f32le", "-ar", str(AUDIO_RATE), "-ch_layout", "mono"]
+    inputs += ["-i", str(gains)]
+    graph = [f"[1:a]{CENTRED}[duck]", "[0:a][duck]amultiply[music]"]
+    for index, (clip, level) in enumerate(zip(placed, levels, strict=True)):
+        inputs += ["-i", str(clip.path)]
+        graph.append(
+            f"[{index + 2}:a]aresample={AUDIO_RATE},{CENTRED},volume={level:.4f}dB,"
+            f"adelay=delays={clip.offset}S:all=1[v{index}]"
+        )
+    voices = "".join(f"[v{index}]" for index in range(len(placed)))
+    graph.append(
+        f"{voices}amix=inputs={len(placed)}:normalize=0:dropout_transition=0:duration=longest,"
+        f"apad=whole_len={samples},atrim=end_sample={samples}[voice]"
+    )
+    graph.append("[music][voice]amix=inputs=2:normalize=0:dropout_transition=0:duration=first[out]")
+    return [
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", *inputs,
+        "-filter_complex", ";".join(graph), "-map", "[out]", "-c:a", "pcm_f32le",
+        "-ar", str(AUDIO_RATE), str(out),
+    ]  # fmt: skip
+
+
+def finish_command(premaster: Path, gain: float, out: Path) -> list[str]:
+    """The ffmpeg command that brings [premaster] up or down by [gain] dB and holds its peaks
+    at LIMIT_CEILING, into [out] (32-bit float WAV)."""
+    limit = 10 ** (LIMIT_CEILING / 20)
+    chain = (
+        f"volume={gain:.4f}dB,aresample={LIMIT_RATE},"
+        f"alimiter=limit={limit:.6f}:level=0:latency=1,aresample={AUDIO_RATE}"
+    )
+    return [
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", str(premaster),
+        "-af", chain, "-c:a", "pcm_f32le", "-ar", str(AUDIO_RATE), str(out),
+    ]  # fmt: skip
+
+
+def loudness_of(path: Path) -> tuple[float, float]:
+    """[path]'s integrated loudness (LUFS) and true peak (dBTP)."""
+    command = [
+        "ffmpeg", "-hide_banner", "-nostats", "-nostdin", "-i", str(path),
+        "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-",
+    ]  # fmt: skip
+    log = subprocess.run(command, check=True, capture_output=True, text=True).stderr  # noqa: S603
+    return ebur128(log)
 
 
 def mux_command(video: Path, music: Path, out: Path) -> list[str]:
@@ -437,12 +718,12 @@ def lag(
     return best_shift / AUDIO_RATE, best_alike
 
 
-def pcm(video: Path, filters: str, channels: int) -> array.array:
-    """[video]'s audio through [filters] as 32-bit float samples (interleaved)."""
+def pcm(video: Path, filters: str, channels: int, rate: int = AUDIO_RATE) -> array.array:
+    """[video]'s audio through [filters] as 32-bit float samples (interleaved) at [rate]."""
     command = [
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", str(video),
         "-map", "0:a:0", "-af", filters, "-f", "f32le", "-ac", str(channels),
-        "-ar", str(AUDIO_RATE), "-",
+        "-ar", str(rate), "-",
     ]  # fmt: skip
     done = subprocess.run(command, check=True, capture_output=True)  # noqa: S603 - our file
     samples = array.array("f")
@@ -452,13 +733,20 @@ def pcm(video: Path, filters: str, channels: int) -> array.array:
     return samples
 
 
-def listen(video: Path, music: Path, onsets: dict[str, tuple[float, float]]) -> Sound:
+def listen(
+    video: Path,
+    music: Path,
+    onsets: dict[str, tuple[float, float]],
+    voiced: list[tuple[int, int]] = (),
+) -> Sound:
     """Measures [video]'s audio for sound_problems().
 
     [onsets] names each mark with its time and the keys' first onset after
     it in [music] (the master muxed in), both in seconds. The video's sound
     is aligned with [music] at each mark (lag()), so the onset is where the
-    video plays it; it is None where the two do not match.
+    video plays it; it is None where the two do not match. The highs and lows
+    are the music's: measured outside [voiced] (stretches in samples, the voice
+    and its ramps), since speech has more above 6 kHz than the music allows.
     """
     command = [
         "ffprobe", "-v", "error", "-show_streams", "-of", "json", str(video),
@@ -474,11 +762,14 @@ def listen(video: Path, music: Path, onsets: dict[str, tuple[float, float]]) -> 
     log = subprocess.run(command, check=True, capture_output=True, text=True).stderr  # noqa: S603
     loudness, true_peak = ebur128(log)
     both = pcm(video, "anull", 2)
-    mono = "pan=mono|c0=0.5*c0+0.5*c1"
-    full = decibels(pcm(video, mono, 1))
-    highs = full - decibels(pcm(video, f"{','.join(['highpass=f=6000:p=2'] * 3)},{mono}", 1))
-    lows = full - decibels(pcm(video, f"{','.join(['lowpass=f=60:p=2'] * 3)},{mono}", 1))
-    heard, made = pcm(video, mono, 1), pcm(music, mono, 1)
+    heard, made = pcm(video, MONO, 1), pcm(music, MONO, 1)
+    full = decibels(outside(heard, voiced))
+    highs = full - decibels(
+        outside(pcm(video, f"{','.join(['highpass=f=6000:p=2'] * 3)},{MONO}", 1), voiced)
+    )
+    lows = full - decibels(
+        outside(pcm(video, f"{','.join(['lowpass=f=60:p=2'] * 3)},{MONO}", 1), voiced)
+    )
     timings: dict[str, float | None] = {}
     for name, (mark, first) in onsets.items():
         late, alike = lag(heard, made, round(mark * AUDIO_RATE))
@@ -493,6 +784,251 @@ def listen(video: Path, music: Path, onsets: dict[str, tuple[float, float]]) -> 
         balance=decibels(both[0::2]) - decibels(both[1::2]),
         onsets=timings,
     )
+
+
+@dataclass(frozen=True)
+class Voice:
+    """What hear() measures of one clip in a narrated video: how far its first word is from
+    where it was placed (seconds, positive: late; None where the clip and the video's sound
+    do not match), the voice's level over the music under it and how far the music is ducked
+    there, both in dB."""
+
+    shift: float | None
+    over: float
+    duck: float
+
+
+@dataclass(frozen=True)
+class Narration:
+    """A narrated video and what was measured of it: its video stream, length and top-level
+    boxes (as probe() and boxes() read them), its placed clips, the gain (dB) that brought its
+    mix to NARRATED_LOUDNESS, the soundtrack (listen()) and each clip's voice (hear())."""
+
+    language: str
+    stream: dict
+    seconds: float
+    order: list[str]
+    placed: list[Placed]
+    gain: float
+    sound: Sound
+    voices: dict[str, Voice]
+
+    @property
+    def file(self) -> str:
+        return NARRATED[self.language]
+
+
+def align(heard: array.array, piece: array.array, at: int, reach: int) -> tuple[int, float]:
+    """Where [piece] best matches [heard] within [reach] samples of [at] (where it would start
+    if on time): the shift in samples (positive: late) and how alike they are there (1 is the
+    same waveform)."""
+    energy = math.fsum(map(operator.mul, piece, piece))
+    best_alike, best_shift = -math.inf, 0
+    for shift in range(-reach, reach + 1):
+        start = at + shift
+        if start < 0 or start + len(piece) > len(heard):
+            continue
+        window = heard[start : start + len(piece)]
+        power = math.fsum(map(operator.mul, window, window))
+        if energy > 0 and power > 0:
+            alike = math.fsum(map(operator.mul, piece, window)) / math.sqrt(energy * power)
+            if alike > best_alike:
+                best_alike, best_shift = alike, shift
+    return best_shift, best_alike
+
+
+def decompose(heard: array.array, voice: array.array, music: array.array) -> tuple[float, float]:
+    """The least-squares [a, b] for which [heard] is nearest a * [voice] + b * [music] (all one
+    length): how much of each is in what is heard."""
+    vv = math.fsum(map(operator.mul, voice, voice))
+    mm = math.fsum(map(operator.mul, music, music))
+    vm = math.fsum(map(operator.mul, voice, music))
+    hv = math.fsum(map(operator.mul, heard, voice))
+    hm = math.fsum(map(operator.mul, heard, music))
+    determinant = vv * mm - vm * vm
+    if determinant <= 0:
+        raise ValueError("the voice and the music cannot be told apart there")
+    return (hv * mm - hm * vm) / determinant, (hm * vv - hv * vm) / determinant
+
+
+def hear(video: Path, music: Path, placed: list[Placed], gain: float) -> dict[str, Voice]:
+    """Measures each of [placed] in [video] (its sound [gain] dB from the mix of the voice and
+    [music], the music's master), for narration_problems().
+
+    Each clip's first word, from 50 ms before it to 250 ms after, is aligned with the video's
+    sound at CHECK_RATE. Then, from its first word to its end, the video's sound is fitted as
+    a * clip + b * music: the voice's level over the music is how much louder a * clip is than
+    b * music there, and the duck is how far b is under [gain].
+    """
+    step = AUDIO_RATE // CHECK_RATE
+    heard_check = pcm(video, MONO, 1, CHECK_RATE)
+    heard, made = pcm(video, MONO, 1), pcm(music, MONO, 1)
+    result = {}
+    for clip in placed:
+        word = (clip.speech - clip.offset) // step
+        before, after = round(0.050 * CHECK_RATE), round(0.250 * CHECK_RATE)
+        first = max(0, word - before)
+        piece = pcm(clip.path, "anull", 1, CHECK_RATE)[first : word + after]
+        shift, alike = align(
+            heard_check,
+            piece,
+            clip.speech // step - (word - first),
+            round(SPEECH_REACH * CHECK_RATE),
+        )
+        own = pcm(clip.path, "anull", 1)
+        start = clip.speech
+        end = min(clip.end, len(heard), len(made), clip.offset + len(own))
+        voice = own[start - clip.offset : end - clip.offset]
+        a, b = decompose(heard[start:end], voice, made[start:end])
+        voiced = a * a * math.fsum(map(operator.mul, voice, voice))
+        under = b * b * math.fsum(map(operator.mul, made[start:end], made[start:end]))
+        result[clip.id] = Voice(
+            shift=shift / CHECK_RATE if alike >= VOICE_ALIKE else None,
+            over=10 * math.log10(voiced / under) if under > 0 else math.inf,
+            duck=gain - 20 * math.log10(abs(b)) if b else math.inf,
+        )
+    return result
+
+
+def narration_problems(narration: Narration, expected: dict, wanted: float) -> list[str]:
+    """What is wrong with a narrated video, each problem named with its file: the video's own
+    checks (problems(), [expected] and [wanted] as for the music-only file), its soundtrack
+    (sound_problems(), at NARRATED_LOUDNESS), each clip's place, and each clip's voice."""
+    found = problems(narration.stream, narration.seconds, expected, wanted, narration.order)
+    found += sound_problems(narration.sound, NARRATED_LOUDNESS)
+    found += placement_problems(narration.placed, narration.sound.video_seconds)
+    for clip in narration.placed:
+        voice = narration.voices.get(clip.id)
+        if voice is None:
+            found.append(f"{clip.name} was not measured")
+            continue
+        if voice.shift is None:
+            found.append(f"{clip.name} is not where it was placed: it does not match the sound")
+        elif not abs(voice.shift) <= SPEECH_WITHIN:
+            found.append(
+                f"{clip.name} starts {voice.shift * 1000:+.0f} ms from its caption's first frame"
+                f" and lead, not within {SPEECH_WITHIN * 1000:.0f} ms"
+            )
+        if not voice.over >= VOICE_OVER:
+            found.append(
+                f"{clip.name} is {voice.over:.1f} dB over the music under it, not {VOICE_OVER:.0f}"
+            )
+        if not abs(voice.duck - DUCK_DB) <= DUCK_SLACK:
+            found.append(
+                f"the music under {clip.name} is {voice.duck:.1f} dB down, not"
+                f" {DUCK_DB:.0f} +- {DUCK_SLACK:.0f}"
+            )
+    return [f"{narration.file}: {problem}" for problem in found]
+
+
+def add_voices(
+    tour: dict,
+    video: Path,
+    frames: int,
+    music: Path,
+    onsets: dict[str, tuple[float, float]],
+    directory: Path,
+) -> tuple[dict[str, Picture], list[Narration]]:
+    """Writes a narrated copy of [video] ([frames] long, with [music]) in each language.
+
+    The lines are narration.json's and the clips the manifest's, which must be current
+    (tour_voice.stale()). Returns what scenes() sees in each caption's band at its first
+    frame, and each narrated video as narrate() measures it.
+    """
+    lines = tour_voice.load_lines(tour_voice.NARRATION)
+    entries = tour_voice.load_manifest(tour_voice.VOICE_DIR)
+    out_of_date = tour_voice.stale(lines, entries, tour_voice.VOICE_DIR)
+    if out_of_date:
+        raise ValueError(
+            f"the voice clips are out of date ({'; '.join(map(str, out_of_date))}):"
+            " run make tour-voice"
+        )
+    shown = captions(tour, [line.id for line in lines])
+    pictures = scenes(
+        video,
+        {caption.id: caption.frame for caption in shown},
+        {caption.id: caption.band for caption in shown},
+    )
+    lead = lead_ms(tour)
+    narrations = []
+    for language in tour_voice.LANGUAGES:
+        placed = place(shown, entries, language, lead, tour_voice.VOICE_DIR)
+        narrations.append(narrate(placed, video, frames, music, onsets, directory, language))
+    return pictures, narrations
+
+
+def narrate(
+    placed: list[Placed],
+    video: Path,
+    frames: int,
+    music: Path,
+    onsets: dict[str, tuple[float, float]],
+    directory: Path,
+    language: str,
+) -> Narration:
+    """Writes [video] ([frames] long) with [placed], [language]'s clips, over [music] into
+    [directory] (NARRATED), the picture copied, and measures it.
+
+    Each clip is brought to VOICE_LOUDNESS and placed as place() put it; the music is ducked
+    under it (duck_windows(), envelope()); the mix is brought to NARRATED_LOUDNESS by one gain,
+    its peaks limited (finish_command()), and muxed as the music-only video's audio is.
+    """
+    samples = frames * (AUDIO_RATE // FPS)
+    windows = duck_windows(placed)
+    gains = directory / f"duck-{language}.f32"
+    premaster = directory / f"narration-{language}-premaster.wav"
+    mixed = directory / f"narration-{language}.wav"
+    out = directory / NARRATED[language]
+    try:
+        write_floats(envelope(windows, samples), gains)
+        levels = [VOICE_LOUDNESS - clip_loudness(clip.path) for clip in placed]
+        run(mix_command(music, gains, placed, levels, samples, premaster))
+        before, _ = loudness_of(premaster)
+        gain = NARRATED_LOUDNESS - before
+        run(finish_command(premaster, gain, mixed))
+        # The limiter takes a little off the peaks, and so off the loudness: once more, with
+        # the gain that leaves for, so the result lands on the target.
+        after, _ = loudness_of(mixed)
+        gain += NARRATED_LOUDNESS - after
+        run(finish_command(premaster, gain, mixed))
+        run(mux_command(video, mixed, out))
+    finally:
+        for path in (gains, premaster, mixed):
+            path.unlink(missing_ok=True)
+    stream, seconds = probe(out)
+    return Narration(
+        language=language,
+        stream=stream,
+        seconds=seconds,
+        order=boxes(out.read_bytes()),
+        placed=placed,
+        gain=gain,
+        sound=listen(out, music, onsets, windows),
+        voices=hear(out, music, placed, gain),
+    )
+
+
+def run(command: list[str]) -> None:
+    """Runs [command]: ffmpeg, on files this module wrote."""
+    subprocess.run(command, check=True)  # noqa: S603
+
+
+# Both channels as one, at half each.
+MONO = "pan=mono|c0=0.5*c0+0.5*c1"
+
+
+def outside(samples: array.array, stretches: list[tuple[int, int]]) -> array.array:
+    """[samples] less [stretches] (from, to: sample indices) and DUCK_RAMP either side."""
+    if not stretches:
+        return samples
+    ramp = round(DUCK_RAMP * AUDIO_RATE)
+    kept = array.array("f")
+    following = 0
+    for start, end in sorted(stretches):
+        kept.extend(samples[following : max(following, start - ramp)])
+        following = max(following, end + ramp)
+    kept.extend(samples[following:])
+    return kept
 
 
 def thumbnails(video: Path, frames: list[int]) -> dict[int, bytes]:
@@ -521,9 +1057,12 @@ def difference(one: bytes, other: bytes) -> float:
     return sum(abs(a - b) for a, b in zip(one, other, strict=True)) / len(one)
 
 
-def scenes(video: Path, marks: dict[str, int]) -> dict[str, Picture]:
+def scenes(
+    video: Path, marks: dict[str, int], bands: dict[str, tuple[float, float]] | None = None
+) -> dict[str, Picture]:
     """The picture at each of [marks] (a name and its video frame): how much it changes from
-    the frame before, and how still it then holds."""
+    the frame before, and how still it then holds. With [bands], a mark's frames are compared
+    only in its band (its top and foot as shares of the height): where its caption is."""
     around = {
         name: list(range(frame - 1, frame + HOLD_FRAMES + 1)) for name, frame in marks.items()
     }
@@ -532,13 +1071,49 @@ def scenes(video: Path, marks: dict[str, int]) -> dict[str, Picture]:
     images = thumbnails(video, [frame for frames in around.values() for frame in frames])
     result = {}
     for name, frame in marks.items():
+        top, foot = band_rows((bands or {}).get(name, (0.0, 1.0)))
+
+        def rows(image: bytes, top: int = top, foot: int = foot) -> bytes:
+            return image[top * THUMBNAIL[0] : foot * THUMBNAIL[0]]
+
         later = range(frame + 1, frame + HOLD_FRAMES + 1)
         result[name] = Picture(
             frame=frame,
-            change=difference(images[frame - 1], images[frame]),
-            drift=max(difference(images[frame], images[after]) for after in later),
+            change=difference(rows(images[frame - 1]), rows(images[frame])),
+            drift=max(difference(rows(images[frame]), rows(images[after])) for after in later),
         )
     return result
+
+
+def band_rows(band: tuple[float, float]) -> tuple[int, int]:
+    """The rows of a THUMBNAIL that lie wholly inside [band] (its top and foot as shares of the
+    height), or the one row its middle is in when none does."""
+    height = THUMBNAIL[1]
+    top, foot = math.ceil(band[0] * height), math.floor(band[1] * height)
+    if foot > top:
+        return top, foot
+    middle = min(height - 1, max(0, int((band[0] + band[1]) / 2 * height)))
+    return middle, middle + 1
+
+
+def caption_problems(pictures: dict[str, Picture]) -> list[str]:
+    """What is wrong with each caption's first frame, from scenes()' [pictures] of its band:
+    the caption must appear on it, so the voice placed from it starts where the caption does,
+    and hold."""
+    found = []
+    for line, picture in pictures.items():
+        if not picture.change >= CHANGE:
+            found.append(
+                f"the caption of {line} is not on its first frame (frame {picture.frame}): its"
+                f" band changes {picture.change:.1f} from the frame before, not {CHANGE:.0f}"
+            )
+        if not picture.drift <= HOLD:
+            found.append(
+                f"the caption of {line} does not hold after its first frame (frame"
+                f" {picture.frame}): {picture.drift:.1f} within {HOLD_FRAMES} frames, over"
+                f" {HOLD:.0f}"
+            )
+    return found
 
 
 def probe(video: Path) -> tuple[dict, float]:
@@ -582,15 +1157,19 @@ def main(argv: list[str] | None = None) -> int:
     if found:
         return report(found)
 
+    frames = int(stream["nb_frames"])
     try:
-        sound, pictures = add_music(tour, video, int(stream["nb_frames"]), args.tour)
-    # ValueError: the marks are missing, or no form fits them; RuntimeError: loudnorm could
-    # not stay linear.
+        sound, pictures, music, onsets = add_music(tour, video, frames, args.tour)
+        captioned, narrations = add_voices(tour, video, frames, music, onsets, args.tour)
+    # ValueError: the marks are missing, no form fits them, or the clips are out of date;
+    # RuntimeError: loudnorm could not stay linear.
     except (ValueError, RuntimeError) as error:
         return report([str(error)])
     stream, seconds = probe(video)
     order = boxes(video.read_bytes())
-    found = problems(stream, seconds, tour["size"], wanted, order, sound, pictures)
+    found = problems(
+        stream, seconds, tour["size"], wanted, order, sound, pictures, captioned, narrations
+    )
     if found:
         return report(found)
     poster = tour["poster"]
@@ -602,17 +1181,27 @@ def main(argv: list[str] | None = None) -> int:
         f" · {sound.loudness:.1f} LUFS, {sound.true_peak:.1f} dBTP"
         f" · cadence {sound.onsets['the closing card'] * 1000:.0f} ms after the closing card"
     )
+    for narration in narrations:
+        voices = narration.voices.values()
+        print(
+            f"✓ {args.tour / narration.file} · {LANGUAGE_NAMES[narration.language]} voice"
+            f" · {narration.sound.loudness:.1f} LUFS, {narration.sound.true_peak:.1f} dBTP"
+            f" · first words within {max(abs(voice.shift) for voice in voices) * 1000:.0f} ms"
+            f" of their marks · at least {min(voice.over for voice in voices):.1f} dB over the"
+            " music"
+        )
     return 0
 
 
 def add_music(
     tour: dict, video: Path, frames: int, directory: Path
-) -> tuple[Sound, dict[str, Picture]]:
+) -> tuple[Sound, dict[str, Picture], Path, dict[str, tuple[float, float]]]:
     """Makes the music for [video] ([frames] long), muxes it in, and checks the result.
 
     The music is made (in [directory]) to fit the frames the video has, the
     change of phone and the closing card; the video stream is copied. Returns
-    what listen() hears and what scenes() sees at the two marks.
+    what listen() hears and what scenes() sees at the two marks, the music's
+    master, and its first onset after each mark (for the narrated videos).
     """
     change, closing = music_marks(tour)
     music, piece = tour_music.make(frames / FPS, change, closing, directory)
@@ -622,7 +1211,7 @@ def add_music(
     marks = (("the change of phone", piece.change), ("the closing card", piece.closing))
     onsets = {name: (mark, tour_music.first_onset(piece, mark)) for name, mark in marks}
     pictures = scenes(video, {name: frame_at(mark) for name, mark in marks})
-    return listen(video, music, onsets), pictures
+    return listen(video, music, onsets), pictures, music, onsets
 
 
 def report(found: list[str]) -> int:
