@@ -43,10 +43,13 @@ holds. Each clip's first word is placed the tour's lead after that frame, to
 the sample; the music is ducked under it by an envelope worked out here from
 the clips' places (no compressor, so the same inputs make the same file); the
 mix is brought to -16 LUFS by one gain with its peaks limited, and muxed as
-the music is. Each narrated file is checked as the music-only one is (but at
--16 LUFS, and the music's band outside the voice), and each clip found in it:
-its first word within 30 ms of its place, the clip inside its caption, the
-voice at least 10 dB over the music under it, and the music ducked 11 dB.
+the music is. Before the mix, each clip's place is checked: inside the video,
+ending before the next caption's first frame, and leaving its caption up for
+the tour's tail after it (less a frame, for the rounding to frames). Each
+narrated file is checked as the music-only one is (but at -16 LUFS, and the
+music's band outside the voice), and each clip found in it: its first word
+within 30 ms of its place, the voice at least 10 dB over the music under it,
+and the music ducked 11 dB.
 """
 
 from __future__ import annotations
@@ -115,6 +118,9 @@ LIMIT_CEILING, LIMIT_RATE = -2.5, 4 * AUDIO_RATE
 # music under it, and the music ducked DUCK_DB +- DUCK_SLACK dB.
 SPEECH_WITHIN, SPEECH_REACH, VOICE_ALIKE, CHECK_RATE = 0.030, 0.060, 0.8, 8_000
 VOICE_OVER, DUCK_SLACK = 10.0, 1.0
+# ebur128 reports the absolute gate of EBU R 128, -70 LUFS, for a clip with nothing above it: a
+# clip measured there, or below, has no loudness to bring to VOICE_LOUDNESS.
+SILENT = -70.0
 
 
 @dataclass(frozen=True)
@@ -471,10 +477,21 @@ def captions(tour: dict, ids: list[str]) -> list[Caption]:
 def lead_ms(tour: dict) -> int:
     """How long after its caption's first frame each clip's first word comes, in ms
     (tour.json's voice.leadMs, from tour.ts's LEAD_MS)."""
-    lead = tour.get("voice", {}).get("leadMs")
-    if not isinstance(lead, int) or lead < 0:
-        raise ValueError("tour.json has no voice.leadMs (tour.spec.ts writes it)")
-    return lead
+    return voice_ms(tour, "leadMs")
+
+
+def tail_ms(tour: dict) -> int:
+    """How long each caption stays up after its clip ends, in ms (tour.json's voice.tailMs,
+    from tour.ts's TAIL_MS)."""
+    return voice_ms(tour, "tailMs")
+
+
+def voice_ms(tour: dict, key: str) -> int:
+    """tour.json's voice.[key]: a whole number of ms, 0 or more."""
+    value = tour.get("voice", {}).get(key)
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise ValueError(f"tour.json has no voice.{key} (tour.spec.ts writes it)")
+    return value
 
 
 @dataclass(frozen=True)
@@ -528,10 +545,13 @@ def place(
     return result
 
 
-def placement_problems(placed: list[Placed], seconds: float) -> list[str]:
-    """Clips that start before the video or run past their caption, the next caption's first
-    frame or the video's end ([seconds])."""
+def placement_problems(placed: list[Placed], seconds: float, tail: int) -> list[str]:
+    """Clips that start before the video, run past their caption, the next caption's first
+    frame or the video's end ([seconds]), or leave their caption up for less than [tail] ms
+    after them, less a frame (tour.ts holds the caption from its first frame on the frames'
+    clock, and the video rounds that frame and the caption's end to its frames)."""
     found = []
+    least = tail / 1000 - 1 / FPS
     for clip in placed:
         end = clip.end / AUDIO_RATE
         if clip.offset < 0:
@@ -541,6 +561,11 @@ def placement_problems(placed: list[Placed], seconds: float) -> list[str]:
         if end > clip.caption_end:
             found.append(
                 f"{clip.name} runs to {end:.3f} s, past its caption's end at {clip.caption_end:.3f} s"
+            )
+        elif clip.caption_end - end < least:
+            found.append(
+                f"{clip.name} ends {(clip.caption_end - end) * 1000:.0f} ms before its caption's"
+                f" end, not at least {least * 1000:.0f} ms (the tail, {tail} ms, less a frame)"
             )
         if clip.following is not None and end > clip.following:
             found.append(
@@ -552,6 +577,14 @@ def placement_problems(placed: list[Placed], seconds: float) -> list[str]:
                 f"{clip.name} runs to {end:.3f} s, past the video's end at {seconds:.3f} s"
             )
     return found
+
+
+class PlacementError(ValueError):
+    """Clips that do not fit their places (placement_problems()), each named with its file."""
+
+    def __init__(self, problems: list[str]) -> None:
+        super().__init__("; ".join(problems))
+        self.problems = problems
 
 
 def duck_windows(placed: list[Placed]) -> list[tuple[int, int]]:
@@ -603,7 +636,7 @@ def clip_loudness(path: Path) -> float:
     ]  # fmt: skip
     log = subprocess.run(command, check=True, capture_output=True, text=True).stderr  # noqa: S603
     loudness, _ = ebur128(log)
-    if not math.isfinite(loudness):
+    if not loudness > SILENT:
         raise ValueError(f"{path.name} is silent: it has no loudness to bring to the voice's")
     return loudness
 
@@ -893,10 +926,10 @@ def hear(video: Path, music: Path, placed: list[Placed], gain: float) -> dict[st
 def narration_problems(narration: Narration, expected: dict, wanted: float) -> list[str]:
     """What is wrong with a narrated video, each problem named with its file: the video's own
     checks (problems(), [expected] and [wanted] as for the music-only file), its soundtrack
-    (sound_problems(), at NARRATED_LOUDNESS), each clip's place, and each clip's voice."""
+    (sound_problems(), at NARRATED_LOUDNESS), and each clip's voice. Each clip's place was
+    checked before the mix (add_voices())."""
     found = problems(narration.stream, narration.seconds, expected, wanted, narration.order)
     found += sound_problems(narration.sound, NARRATED_LOUDNESS)
-    found += placement_problems(narration.placed, narration.sound.video_seconds)
     for clip in narration.placed:
         voice = narration.voices.get(clip.id)
         if voice is None:
@@ -932,8 +965,10 @@ def add_voices(
     """Writes a narrated copy of [video] ([frames] long, with [music]) in each language.
 
     The lines are narration.json's and the clips the manifest's, which must be current
-    (tour_voice.stale()). Returns what scenes() sees in each caption's band at its first
-    frame, and each narrated video as narrate() measures it.
+    (tour_voice.stale()), and every clip must fit its place (placement_problems()): a
+    PlacementError names each that does not, before anything is mixed. Returns what scenes()
+    sees in each caption's band at its first frame, and each narrated video as narrate()
+    measures it.
     """
     lines = tour_voice.load_lines(tour_voice.NARRATION)
     entries = tour_voice.load_manifest(tour_voice.VOICE_DIR)
@@ -949,11 +984,22 @@ def add_voices(
         {caption.id: caption.frame for caption in shown},
         {caption.id: caption.band for caption in shown},
     )
-    lead = lead_ms(tour)
-    narrations = []
-    for language in tour_voice.LANGUAGES:
-        placed = place(shown, entries, language, lead, tour_voice.VOICE_DIR)
-        narrations.append(narrate(placed, video, frames, music, onsets, directory, language))
+    lead, tail = lead_ms(tour), tail_ms(tour)
+    placements = {
+        language: place(shown, entries, language, lead, tour_voice.VOICE_DIR)
+        for language in tour_voice.LANGUAGES
+    }
+    misplaced = [
+        f"{NARRATED[language]}: {problem}"
+        for language, placed in placements.items()
+        for problem in placement_problems(placed, frames / FPS, tail)
+    ]
+    if misplaced:
+        raise PlacementError(misplaced)
+    narrations = [
+        narrate(placed, video, frames, music, onsets, directory, language)
+        for language, placed in placements.items()
+    ]
     return pictures, narrations
 
 
@@ -1161,8 +1207,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sound, pictures, music, onsets = add_music(tour, video, frames, args.tour)
         captioned, narrations = add_voices(tour, video, frames, music, onsets, args.tour)
-    # ValueError: the marks are missing, no form fits them, or the clips are out of date;
-    # RuntimeError: loudnorm could not stay linear.
+    # PlacementError: a clip does not fit its place; ValueError: the marks are missing, no form
+    # fits them, or the clips are out of date; RuntimeError: loudnorm could not stay linear.
+    except PlacementError as error:
+        return report(error.problems)
     except (ValueError, RuntimeError) as error:
         return report([str(error)])
     stream, seconds = probe(video)

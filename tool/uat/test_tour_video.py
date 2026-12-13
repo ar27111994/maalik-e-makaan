@@ -11,6 +11,7 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 import struct
 import subprocess
@@ -733,9 +734,10 @@ def voice_clip(path: Path, seed: int, silence: float = 0.3, sound: float = 1.2) 
 
 
 @contextlib.contextmanager
-def fake_voices(directory: Path, lines: list[dict] = VOICE_LINES):
-    """narration.json and clips for [lines] in [directory], made as make tour-voice makes
-    them (by tour_voice.make(), from a fake service), standing in for the tour's own."""
+def fake_voices(directory: Path, lines: list[dict] = VOICE_LINES, silence: float = 0.3):
+    """narration.json and clips for [lines] in [directory], each opening on [silence] s, made
+    as make tour-voice makes them (by tour_voice.make(), from a fake service), standing in for
+    the tour's own."""
     directory.mkdir(parents=True, exist_ok=True)
     narration = directory / "narration.json"
     narration.write_text(json.dumps({"lines": lines}, ensure_ascii=False), encoding="utf-8")
@@ -743,7 +745,7 @@ def fake_voices(directory: Path, lines: list[dict] = VOICE_LINES):
     for index, line in enumerate(tour_voice.load_lines(narration)):
         for language in tour_voice.LANGUAGES:
             clip = directory / "made" / f"{language}-{line.id}.ogg"
-            voice_clip(clip, seed=10 + 2 * index + (language == "ur"), sound=1.2 + 0.3 * index)
+            voice_clip(clip, 10 + 2 * index + (language == "ur"), silence, sound=1.2 + 0.3 * index)
             sounds[line.spoken(language)] = clip.read_bytes()
 
     def service(url: str, body: bytes, fields: dict[str, str]) -> tuple[int, bytes]:
@@ -818,10 +820,19 @@ class CaptionsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no frame of b was painted after marks.spoken 03"):
             tour_video.captions(tour, ["01-a", "02-b", "03-card"])
 
-    def test_the_lead_comes_from_the_tour(self) -> None:
-        for voice in ({}, {"leadMs": -1}, {"leadMs": 0.25}, {"leadMs": "250"}):
-            with self.subTest(voice=voice), self.assertRaisesRegex(ValueError, "voice.leadMs"):
-                tour_video.lead_ms({**spoken_tour(), "voice": voice})
+    def test_the_lead_and_the_tail_come_from_the_tour(self) -> None:
+        self.assertEqual(tour_video.tail_ms(spoken_tour()), 450)
+        for read, key in ((tour_video.lead_ms, "leadMs"), (tour_video.tail_ms, "tailMs")):
+            for value in (None, -1, 0.25, "250", True):
+                voice = {**spoken_tour()["voice"], key: value}
+                if value is None:
+                    del voice[key]
+                with (
+                    self.subTest(key=key, value=value),
+                    self.assertRaisesRegex(ValueError, f"tour.json has no voice.{key} "),
+                ):
+                    read({**spoken_tour(), "voice": voice})
+        self.assertEqual(tour_video.lead_ms({**spoken_tour(), "voice": {"leadMs": 0}}), 0)
 
 
 class PlaceTest(unittest.TestCase):
@@ -856,15 +867,37 @@ class PlaceTest(unittest.TestCase):
                                      round(offset * 48_000) + 4_800, round(end * 48_000),
                                      caption_end, following)  # fmt: skip
 
-        self.assertEqual(tour_video.placement_problems([clip(1.0, 4.0, 4.0, 4.0)], 4.0), [])
+        self.assertEqual(tour_video.placement_problems([clip(1.0, 4.0, 4.0, 4.0)], 4.0, 0), [])
         self.assertEqual(
-            tour_video.placement_problems([clip(-0.5, 4.5, 4.4, 4.2)], 4.3),
+            tour_video.placement_problems([clip(-0.5, 4.5, 4.4, 4.2)], 4.3, 450),
             [
                 "the Urdu clip of 01-a would start 0.500 s before the video",
                 "the Urdu clip of 01-a runs to 4.500 s, past its caption's end at 4.400 s",
                 "the Urdu clip of 01-a runs to 4.500 s, past the next caption's first frame at"
                 " 4.200 s",
                 "the Urdu clip of 01-a runs to 4.500 s, past the video's end at 4.300 s",
+            ],
+        )
+
+    def test_a_caption_up_for_less_than_the_tail_after_its_clip(self) -> None:
+        def clip(end: float) -> tour_video.Placed:
+            return tour_video.Placed("01-a", "en", Path(), 0, 4_800, round(end * 48_000), 5.0,
+                                     None)  # fmt: skip
+
+        # The tail, less a frame: 450 ms less 1/30 s leaves 416.7 ms.
+        self.assertEqual(tour_video.placement_problems([clip(4.5833)], 9.0, 450), [])
+        self.assertEqual(
+            tour_video.placement_problems([clip(4.5834)], 9.0, 450),
+            [
+                "the English clip of 01-a ends 417 ms before its caption's end, not at least"
+                " 417 ms (the tail, 450 ms, less a frame)"
+            ],
+        )
+        self.assertEqual(
+            tour_video.placement_problems([clip(4.7)], 9.0, 450),
+            [
+                "the English clip of 01-a ends 300 ms before its caption's end, not at least"
+                " 417 ms (the tail, 450 ms, less a frame)"
             ],
         )
 
@@ -1065,8 +1098,6 @@ class NarrationProblemsTest(unittest.TestCase):
             ({"voices": {"01-a": voice(0.0, 12.0, 9.9)}},
              "the music under the Urdu clip of 01-a is 9.9 dB down, not 11 +- 1"),
             ({"voices": {"01-a": voice(0.0, 12.0, 12.1)}}, "is 12.1 dB down, not 11 +- 1"),
-            ({"placed": [tour_video.Placed("01-a", "ur", Path(), 0, 4_800, 144_000, 2.5, None)]},
-             "the Urdu clip of 01-a runs to 3.000 s, past its caption's end at 2.500 s"),
         ]  # fmt: skip
         for changes, problem in cases:
             with self.subTest(problem):
@@ -1080,6 +1111,10 @@ class NarrationProblemsTest(unittest.TestCase):
         for edge in (voice(0.030, 10.0, 10.0), voice(-0.030, 10.0, 12.0)):
             with self.subTest(edge):
                 self.assertEqual(self.found(voices={"01-a": edge}), [])
+
+    def test_a_clips_place_is_checked_before_the_mix_not_here(self) -> None:
+        late = tour_video.Placed("01-a", "ur", Path(), -4_800, 0, 144_000, 2.5, None)
+        self.assertEqual(self.found(placed=[late]), [])
 
     def test_the_music_only_files_own_checks_are_unchanged(self) -> None:
         found = tour_video.problems(
@@ -1178,6 +1213,30 @@ class NarrateTest(unittest.TestCase):
         written = "\n".join(found)
         self.assertRegex(written, r"the music under the English clip of 01-a is -?0\.\d dB down,")
         self.assertTrue(any("dB over the music under it, not 10" in each for each in found), found)
+
+
+class ClipLoudnessTest(unittest.TestCase):
+    def test_a_clip_is_measured_as_the_mix_plays_it_and_a_silent_one_is_refused(self) -> None:
+        need_ffmpeg(self)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            voice_clip(root / "voice.ogg", seed=3)
+            self.assertTrue(-40 < tour_video.clip_loudness(root / "voice.ogg") < -5)
+            # ebur128 reads silence, and sound too faint to pass its gate, as -70.0 LUFS.
+            for name, source in (
+                ("silent.ogg", "anullsrc=r=48000:cl=mono:d=2"),
+                ("faint.ogg", "anoisesrc=d=2:c=pink:r=48000:a=0.00003:seed=3"),
+            ):
+                command = [
+                    "ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-ac", "1",
+                    "-c:a", "libopus", "-b:a", "32k", str(root / name),
+                ]  # fmt: skip
+                subprocess.run(command, check=True)  # noqa: S603 - a test fixture
+                with (
+                    self.subTest(name),
+                    self.assertRaisesRegex(ValueError, f"^{name} is silent: it has no loudness"),
+                ):
+                    tour_video.clip_loudness(root / name)
 
 
 class ListenTest(unittest.TestCase):
@@ -1377,6 +1436,47 @@ class MainTest(unittest.TestCase):
             written = "".join(c.args[0] for c in stderr.write.call_args_list)
             self.assertIn("✗ the voice clips are out of date (ur/02-end.ogg: the file", written)
             self.assertIn("run make tour-voice", written)
+            self.assertFalse(any((root / name).exists() for name in tour_video.NARRATED.values()))
+            self.assertFalse((root / tour_video.POSTER).exists())
+
+    def test_clips_that_do_not_fit_their_places_stop_it_before_the_mix(self) -> None:
+        """A caption three frames in, whose clips open on a second of silence, so they would
+        start before the video, and a closing card that goes 250 ms after its clips end."""
+        self.need_ffmpeg()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            tour = self.two_phones(root)
+            still(root / "a" / "000002.jpg", "green")
+            tour["segments"][0] = segment("a", [10_000, 10_100, 30_000], 40_000,
+                                          [(35_000, 37_000)])  # fmt: skip
+            tour["marks"]["spoken"][0]["at"] = 10_050
+            # The clips' first words come 59.25 s in (the card's frame and the lead) and they
+            # end 1.5 s later: the card goes at 61 s, 28 s of a and 33 s of b.
+            tour["marks"]["spoken"][1]["until"] = 133_000
+            (root / "tour.json").write_text(json.dumps(tour), encoding="utf-8")
+            with (
+                fake_voices(root / "voices", silence=1.0),
+                mock.patch.object(tour_music, "make", side_effect=fake_music()),
+                mock.patch.object(tour_video, "narrate") as narrate,
+                mock.patch("sys.stderr") as stderr,
+            ):
+                self.assertEqual(tour_video.main([str(root)]), 1)
+            narrate.assert_not_called()
+            written = "".join(c.args[0] for c in stderr.write.call_args_list)
+            for language, file in tour_video.NARRATED.items():
+                name = re.escape(file)
+                clip = f"the {tour_video.LANGUAGE_NAMES[language]} clip of"
+                with self.subTest(language):
+                    self.assertRegex(
+                        written,
+                        rf"✗ {name}: {clip} 01-one would start 0\.6\d\d s before the video\n",
+                    )
+                    self.assertRegex(
+                        written,
+                        rf"✗ {name}: {clip} 02-end ends 2\d\d ms before its caption's end, not at"
+                        r" least 417 ms \(the tail, 450 ms, less a frame\)\n",
+                    )
+            self.assertEqual(written.count("✗"), 4, written)
             self.assertFalse(any((root / name).exists() for name in tour_video.NARRATED.values()))
             self.assertFalse((root / tour_video.POSTER).exists())
 
