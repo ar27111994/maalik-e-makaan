@@ -7,17 +7,19 @@
 // Every step is a real tap or keystroke on the app, so the tour is also a
 // test: it fails when a step can no longer be done, and when the
 // accessibility tree of a screen the tour stops on holds something shaped
-// like a phone number, CNIC or IBAN. The captions' words are read from
-// narration.json beside this file, their one source, and each is held while
-// its voice says it. tool/uat/tour.sh resets the database first (the story
-// needs the seed as it is) and turns the frames written here into the videos,
-// with the music fitted to the marks in tour.json and the voice placed by them.
+// like a phone number, CNIC or IBAN. The captions' and the closing card's words
+// are read from narration.json beside this file, their one source, and each is
+// held, from its first frame, while its voice says it. tool/uat/tour.sh resets
+// the database first (the story needs the seed as it is) and turns the frames
+// written here into the videos, with the music fitted to the marks in tour.json
+// and the voice placed by them.
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { button, fill, loose, open, see, tap } from "../support/app";
 import {
   card,
+  cardWords,
   expectNothingPersonal,
   holdTime,
   LEAD_MS,
@@ -276,25 +278,20 @@ test("the product tour", async ({ browser, baseURL }) => {
   });
 
   // The closing card goes up now: the music's cadence lands on it
-  // (tool/uat/tour_music.py), at the first frame painted from here on. The
-  // caption clears on the page's own timer, which can paint a moment after
-  // say() returns, so the screen settles first: that frame comes before the mark.
+  // (tool/uat/tour_music.py), at its first frame, the first painted after the
+  // mark it notes as it goes up. The caption clears on the page's own timer,
+  // which can paint a moment after say() returns, so the screen settles first:
+  // that frame comes before the mark. The card shows the words its line says
+  // (narration.json), and stays while they are said, never less than four seconds.
   await ahmed.waitForTimeout(250);
-  const closing = { segment: "2-ahmed", at: Date.now() };
-  // It stays while its line is said, and never less than four seconds.
   const shown = await card(
     ahmed,
-    {
-      urdu: "مالکِ مکان",
-      wordmark: true,
-      english: "Maalik-e-Makaan",
-      smallUrdu: "کرایہ، کرایہ دار اور رسیدیں، اردو اور انگریزی میں",
-      smallEnglish: "Rent, tenants and receipts, in Urdu and English",
-      addresses: `${site} · ${app}`,
-    },
+    { ...cardWords("11-closing"), wordmark: true, addresses: `${site} · ${app}` },
     holdTime("11-closing", 4_000),
+    ahmedFilm,
   );
-  ahmedFilm.said("11-closing", { at: closing.at, until: shown.until }, [0, 1]);
+  const closing = { segment: "2-ahmed", at: shown.at };
+  ahmedFilm.said("11-closing", shown, [0, 1]);
   segments.push(await ahmedFilm.stop());
   // Every line in narration.json was said, once each and in its order.
   const spoken = [...imranFilm.spoken, ...ahmedFilm.spoken];

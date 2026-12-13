@@ -1,5 +1,5 @@
 {
-  "$comment": "The product tour's words, in the order the tour says them (docs/uat.md, Narration): the one source for the captions tour.spec.ts shows and the clips tool/uat/tour_voice.py makes (make tour-voice). Each line's english and urdu are its caption, word for word; spokenEnglish and spokenUrdu, where given, are what the voice says instead (a figure in rupees, a respelling). The line with card: true is said over the closing card, which shows its own text, so its english and urdu are only spoken. An id names the line's clips, so keep it when the words change.",
+  "$comment": "The product tour's words, in the order the tour says them (docs/uat.md, Narration): the one source for the captions tour.spec.ts shows and the clips tool/uat/tour_voice.py makes (make tour-voice). Each line's english and urdu are its caption, word for word; spokenEnglish and spokenUrdu, where given, are what the voice says instead (a figure in rupees, a respelling). The line with card: true is said over the closing card, which shows it in each language as a title, up to its first full stop, and the rest under it (cardWords() in app/uat/support/tour.ts). An id names the line's clips, so keep it when the words change.",
   "lines": [
     {
       "id": "01-imran",

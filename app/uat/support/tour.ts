@@ -150,8 +150,11 @@ export function readingTime(english: string, urdu: string): number {
  * The voice (docs/uat.md, Narration): each line's clip, in each language, has its first word
  * LEAD_MS after its caption's first frame, and the caption stays TAIL_MS after the clip ends.
  * One picture serves the English and the Urdu videos, so a caption is held for the longer of
- * its two clips. tour.json carries both (voice), and tool/uat/tour_video.py places the clips
- * by them, so they have this one source.
+ * its two clips, counted from its first frame as Chrome painted it (overlay()). The video
+ * puts that frame and the caption's end on its own frames, which can take up to a frame
+ * (1/30 s) off the tail. tour.json carries both (voice): tool/uat/tour_video.py places each
+ * clip LEAD_MS after its caption's first frame, and fails when a caption leaves less than
+ * TAIL_MS, less a frame, after its clip, so they have this one source.
  */
 export const LEAD_MS = 250;
 export const TAIL_MS = 450;
@@ -192,9 +195,9 @@ export function voiceTime(id: string): number {
 }
 
 /**
- * How long line [id] stays on screen, in ms: long enough to read ([least] for a card, which
- * is not read as a caption is), and for its voice to start LEAD_MS in, finish, and leave
- * TAIL_MS before it goes.
+ * How long line [id] stays on screen from its first frame, in ms: long enough to read ([least]
+ * for a card, which is not read as a caption is), and for its voice to start LEAD_MS in,
+ * finish, and leave TAIL_MS before it goes.
  */
 export function holdTime(id: string, least?: number): number {
   const { english, urdu } = line(id);
@@ -222,11 +225,21 @@ export interface Shown {
   until: number;
 }
 
-/** Shows [html] over the page for [duration] ms and returns when it is gone. */
-async function overlay(page: Page, html: string, duration: number): Promise<Shown> {
+/**
+ * Shows [html] over the page for [duration] ms and returns when it was up. While [film]
+ * records, the time runs from the overlay's first frame as Chrome painted it, so the time
+ * Chrome takes to paint it is not taken from its end; otherwise from when it was put up.
+ */
+async function overlay(
+  page: Page,
+  html: string,
+  duration: number,
+  film?: Recording,
+): Promise<Shown> {
   const at = Date.now();
   const shown = await page.screencast.showOverlay(html);
-  const left = duration - (Date.now() - at);
+  const from = film ? await film.firstFrameFrom(at) : at;
+  const left = duration - (Date.now() - from);
   if (left > 0) await page.waitForTimeout(left);
   const until = Date.now();
   await shown.dispose();
@@ -300,9 +313,9 @@ function overlaps(one: Box, other: Box): boolean {
 
 /**
  * Shows line [id]'s caption, in English and Urdu, each language in its script's `title` role,
- * for as long as holdTime() says: while it is read, and while its voice says it. [film] notes
- * when it went up and came down, for the voice. It fails, before it shows, if what [scene] is
- * about is off screen or would be under the caption.
+ * for as long as holdTime() says from its first frame: while it is read, and while its voice
+ * says it. [film] notes when it went up and came down, for the voice. It fails, before it
+ * shows, if what [scene] is about is off screen or would be under the caption.
  */
 export async function say(page: Page, film: Recording, id: string, scene: Scene): Promise<void> {
   const { english, urdu, card } = line(id);
@@ -331,7 +344,7 @@ export async function say(page: Page, film: Recording, id: string, scene: Scene)
   // The caption's first frame is the first painted after it goes up, so the screen must not
   // be painting something else then.
   await film.still();
-  const shown = await overlay(page, html, hold);
+  const shown = await overlay(page, html, hold, film);
   film.said(id, shown, [
     caption.y / viewport.height,
     (caption.y + caption.height) / viewport.height,
@@ -395,9 +408,39 @@ function cardHtml(lines: CardLines): string {
      </div>`;
 }
 
-/** A full-screen card for [duration] ms: the title, a change of phone, the closing addresses. */
-export async function card(page: Page, lines: CardLines, duration = 3_500): Promise<Shown> {
-  return overlay(page, cardHtml(lines), duration);
+/**
+ * A full-screen card for [duration] ms, from its first frame while [film] records it: the
+ * closing card.
+ */
+export async function card(
+  page: Page,
+  lines: CardLines,
+  duration = 3_500,
+  film?: Recording,
+): Promise<Shown> {
+  return overlay(page, cardHtml(lines), duration, film);
+}
+
+/**
+ * What the card that says line [id] (narration.json, the line with `card: true`) shows of it,
+ * in each language: its title, the line up to its first full stop, and under it the rest,
+ * without its last. So the card shows the words its voice says, from their one source.
+ */
+export function cardWords(
+  id: string,
+): Pick<CardLines, "english" | "urdu" | "smallEnglish" | "smallUrdu"> {
+  const said = line(id);
+  if (!said.card) throw new Error(`${id} is said as a caption, not over a card`);
+  const split = (text: string, stop: string): [string, string] => {
+    const end = text.indexOf(`${stop} `);
+    if (end < 1 || !text.endsWith(stop) || text.length <= end + 3) {
+      throw new Error(`${id}: "${text}" is not a title and a line, each ending in ${stop}`);
+    }
+    return [text.slice(0, end), text.slice(end + 2, -stop.length)];
+  };
+  const [english, smallEnglish] = split(said.english, ".");
+  const [urdu, smallUrdu] = split(said.urdu, "۔");
+  return { english, urdu, smallEnglish, smallUrdu };
 }
 
 /**
@@ -578,6 +621,9 @@ export interface Spoken extends Shown {
   band: [number, number];
 }
 
+/** The longest firstFrameFrom() waits for a frame, in ms: an overlay is painted well within it. */
+const FIRST_FRAME_LONGEST_MS = 2_000;
+
 /** How long the screen must have sent no frame for still() to count it still, in ms. */
 const STILL_MS = 150;
 /** The longest still() waits for that, in ms: a screen that keeps moving is left to the checks. */
@@ -639,6 +685,23 @@ export class Recording {
    */
   said(id: string, shown: Shown, band: [number, number]): void {
     this.spoken.push({ id, segment: this.name, at: shown.at, until: shown.until, band });
+  }
+
+  /**
+   * When the first frame painted at or after [at] was painted, in ms on the frames' clock: the
+   * frame tool/uat/tour_video.py takes as an overlay's first (first_painted()). It waits for
+   * that frame to arrive, FIRST_FRAME_LONGEST_MS at most.
+   */
+  async firstFrameFrom(at: number): Promise<number> {
+    const from = Date.now();
+    for (;;) {
+      const painted = this.frames.filter((frame) => frame.at >= at).map((frame) => frame.at);
+      if (painted.length) return Math.min(...painted);
+      if (Date.now() - from > FIRST_FRAME_LONGEST_MS) {
+        throw new Error(`Chrome painted no frame within ${FIRST_FRAME_LONGEST_MS} ms of ${at}`);
+      }
+      await this.page.waitForTimeout(5);
+    }
   }
 
   /** Waits until Chrome has sent no frame for STILL_MS (STILL_LONGEST_MS at most). */
