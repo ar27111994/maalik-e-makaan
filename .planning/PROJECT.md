@@ -546,6 +546,40 @@ threads with one trustworthy ledger and adds the Pakistan-specific work global t
   tour's voice), `README.md` (Licence), `llms.txt`, `docs/uat.md` (Narration),
   `docs/owner-actions.md` (Listen to the product tour) and `docs/roadmap/legal-review.md` (Design).
 
+- D-29: **The home page's first view shows the app.** (Asked for by the owner, 13 December 2026:
+  show the product in the home page's first screen; the design picked from three that two
+  judges scored.) The hero pairs its heading, a lede of two sentences at most and two
+  buttons with the app's own Money screen, who owes what and since when, from the Google Play
+  goldens in the page's language. It sits in a phone's frame drawn in CSS, with no shadow, and a
+  note of its version and its made-up data. A first view here is a viewport, what the browser
+  shows under the status bar, its own bars and the taskbar, not a screen's size. On a phone the
+  screen stands under the buttons, with the heading a step smaller and the gaps a step tighter
+  than on a wider screen, and shows its first figures in both languages from a 360 × 640
+  Android phone's 360 × 560 viewport and the iPhone SE's 375 × 548; from 45rem it stands beside
+  the words, and it and its note are wholly in a laptop's window from 1366 × 657. It is the
+  page's one eager image, fetched with a high priority, and the largest paint on Lighthouse's
+  phone, from a 360 × 600 viewport up and on every wider screen; below that, in Urdu, the
+  heading is. The two screens of "See the app" stay lazy, below a phone's first view, and stop
+  at 540 px; every other screen keeps its 720 px file. The example receipt the hero drew in HTML
+  is gone. This reverses, for the home page, the rule of #162 (13 December 2026), which kept
+  every screen below the first view so that the heading stayed the largest paint; the features
+  page keeps it. Why: on a phone the first screen was all text, and in Urdu the drawn receipt
+  began only at its bottom edge, while its number, lines and "paid" chip were not the ones the
+  app prints. The cost: the home page's largest paint is an image, 1.80 s in English and 2.10 s
+  in Urdu in Lighthouse's simulated phone run (performance 100 and 99), where the site's
+  text-first pages paint in about 1.05 s (442 and 462 ms on its desktop preset). The lede no
+  longer says what the app replaces, which opens "What the app does", and the Urdu lede was
+  reworded to the English's order so that on a phone it takes three lines, not four. "See the app"
+  shows two screens, not three, and stops at 540 px, so that a phone's first load stays within
+  the 64 KiB image budget on 2.625x and 3x phones too, a little softer there; a tenant's account
+  is only on the features page. On the first iPhone SE (a 320 × 460 viewport) only the screen's
+  top edge shows. A "Try the demo" button, when the owner decides on one, takes the place of
+  "See the features" rather than joining it: a third button starts a second row on a phone and
+  pushes the screen's first figures out of a 360 × 560 viewport in both languages. Built in
+  `website/src/page-components/HomePage.astro` and `website/src/components/AppScreenshot.astro`;
+  the measurements and the tests that hold the rule are in `website/README.md` (Screenshots), and
+  the pattern in `DESIGN.md` (The app on the website).
+
 ## Open Proposals
 
 Changes that roadmap items would make to an earlier decision. Each stays a proposal until the

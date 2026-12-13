@@ -70,6 +70,16 @@ const link = z.strictObject({
 });
 
 /**
+ * Text of at most `count` sentences that ends in a full stop (Latin or Urdu). A sentence ends at a
+ * full stop, question mark or exclamation mark of either script before a space or the text's end.
+ */
+const sentences = (min: number, max: number, count: number) =>
+  text(min, max).refine(
+    (value) => /[.۔]$/.test(value) && (value.match(/[.!?۔؟](?=\s|$)/g) ?? []).length <= count,
+    { error: `at most ${String(count)} sentences, ending in a full stop` },
+  );
+
+/**
  * The home page's copy, one file per language (src/content/home/en.yaml and
  * ur.yaml). The same data renders the HTML page, its FAQPage JSON-LD and its
  * section of llms-full.txt.
@@ -79,15 +89,23 @@ export const homeSchema = z.strictObject({
   description: text(70, 165),
   hero: z.strictObject({
     heading: text(10, 90),
-    lede: text(40, 320),
+    /**
+     * Two short sentences at most, so that on a phone the heading, the lede and the buttons leave
+     * room for the app's screen in the first view; tests/e2e/screenshots.spec.ts measures it, and
+     * features.intro says the rest.
+     */
+    lede: sentences(40, 160, 2),
     /** The main button until version 1.0 ships: something the reader can do today. */
     primaryCta: link,
     /** The main button once SITE.appStatus is "available": the web app itself. */
     appCta: link,
     secondaryCta: link,
   }),
+  /**
+   * The example receipt on the link-preview cards (public/og/, drawn by `npm run og`). The page
+   * itself shows the app's own receipt screen instead (src/lib/screenshots.ts).
+   */
   receipt: z.strictObject({
-    caption: text(10, 120),
     title: text(3, 40),
     numberLabel: text(2, 30),
     number: z.string().regex(/^\d{4}-\d{4}$/),
@@ -95,12 +113,17 @@ export const homeSchema = z.strictObject({
     payer: text(2, 40),
     lineLabel: text(2, 60),
     amountRupees: z.int().positive(),
-    methodLabel: text(2, 40),
-    method: text(2, 40),
     status: text(2, 20),
-    balanceLabel: text(2, 30),
   }),
-  features: z.strictObject({ heading: text(3, 60), items: z.array(item).min(3).max(9) }),
+  features: z.strictObject({
+    heading: text(3, 60),
+    /**
+     * The section's opening, under its heading: what the app replaces, which the hero's lede
+     * leaves out. It names no step to take, since it has no button (the hero and the closing do).
+     */
+    intro: text(40, 320),
+    items: z.array(item).min(3).max(9),
+  }),
   steps: z.strictObject({ heading: text(3, 60), items: z.array(item).min(2).max(6) }),
   trust: z.strictObject({ heading: text(3, 60), items: z.array(item).min(2).max(6) }),
   faq: z.strictObject({
@@ -388,6 +411,13 @@ export const screenshotsSchema = z.strictObject({
   /** Under the heading: the app's version, filled in at build time, and that the data are made up. */
   note: text(20, 200).refine((value) => value.includes("{version}"), {
     error: "the note says which version the screens are from, through {version}",
+  }),
+  /**
+   * Under the screen in the home page's first view, which comes before the note: the same two
+   * facts, for the one screen.
+   */
+  heroNote: text(20, 160).refine((value) => value.includes("{version}"), {
+    error: "the hero's note says which version its screen is from, through {version}",
   }),
   /** The home page's link to the features page, which shows the other screens. */
   more: link,

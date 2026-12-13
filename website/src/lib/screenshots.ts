@@ -8,7 +8,7 @@
  * build reads. The order and the names come from the goldens' file names ("01_dashboard.png"),
  * never from a list kept here, so a scene added to the Dart test reaches the site by itself, and
  * the build fails until the site has words for it (src/content/screenshots/) and a place for it
- * (HOME_SCENES or FEATURE_SCENES).
+ * (HERO_SCENE, HOME_SCENES or FEATURE_SCENES).
  */
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "../i18n/locales.ts";
 
@@ -19,15 +19,30 @@ export const GOLDENS_DIR = "app/test/src/store/goldens/play";
 export const GOLDEN_SIZE = { width: 1080, height: 1920 } as const;
 
 /**
- * The home page's three screens, in order: this month's totals, who owes what, and acting on
- * one tenant. The receipt is left to the features page: the home page's hero already draws one.
+ * The screen in the home page's first view, in a phone's frame beside the heading: who owes what,
+ * and since when, which DESIGN.md asks the app to show before anything else and the lede promises.
+ * It is the only screenshot that loads eagerly, with a high fetch priority, and it is the page's
+ * largest paint on Lighthouse's phone, on most phones' viewports and on every wider screen
+ * (tests/e2e/screenshots.spec.ts measures where, and where the heading is instead).
  */
-export const HOME_SCENES = ["dashboard", "money", "tenant_ledger"] as const;
+export const HERO_SCENE = "money";
+
+/**
+ * The home page's "See the app" section, below the first view, in order: this month's totals and a
+ * numbered receipt. The receipt is the app's own, now that the hero no longer draws one. Two, not
+ * three: Lighthouse's phone loads the section's screens with the hero's (they are lazy but near),
+ * and its 64 KiB image budget (lighthouserc.cjs) holds three of today's screens, not four. A
+ * tenant's account, the third screen here before the hero showed one, is on the features page.
+ */
+export const HOME_SCENES = ["dashboard", "receipt"] as const;
+
+/** Every screen of the home page, in the page's order: the hero's, then the section's. */
+export const HOME_PAGE_SCENES: readonly string[] = [HERO_SCENE, ...HOME_SCENES];
 
 /**
  * The screen each card of the features page shows, by the section's id in
- * src/content/features/. Sections not named here show none. Together with HOME_SCENES this
- * places every golden, and tests/unit/screenshots.test.ts keeps it so.
+ * src/content/features/. Sections not named here show none. Together with the home page's
+ * scenes this places every golden, and tests/unit/screenshots.test.ts keeps it so.
  */
 export const FEATURE_SCENES: Readonly<Record<string, string>> = {
   ledger: "receipt",
@@ -119,9 +134,9 @@ export function collectScreenshots<T>(
   return result;
 }
 
-/** Every scene HOME_SCENES and FEATURE_SCENES give a page, once each. */
+/** Every scene HERO_SCENE, HOME_SCENES and FEATURE_SCENES give a page, once each. */
 export const PLACED_SCENES: readonly string[] = [
-  ...new Set([...HOME_SCENES, ...Object.values(FEATURE_SCENES)]),
+  ...new Set([...HOME_PAGE_SCENES, ...Object.values(FEATURE_SCENES)]),
 ];
 
 /**
@@ -140,7 +155,7 @@ export function checkPlaced(
     ...(drop.length > 0 ? [`drop ${drop.join(", ")}, which ${GOLDENS_DIR} does not hold`] : []),
   ];
   throw new Error(
-    `HOME_SCENES and FEATURE_SCENES in src/lib/screenshots.ts must give every store screenshot a place: ${parts.join("; ")}`,
+    `HERO_SCENE, HOME_SCENES and FEATURE_SCENES in src/lib/screenshots.ts must give every store screenshot a place: ${parts.join("; ")}`,
   );
 }
 

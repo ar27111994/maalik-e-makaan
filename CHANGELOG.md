@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.0](https://github.com/ar27111994/maalik-e-makaan/compare/v1.6.0...v1.7.0) (2026-12-13)
+
+
+### Features
+
+* **app:** draw the product tour from the design system, and narrate it over original music ([#164](https://github.com/ar27111994/maalik-e-makaan/issues/164)) ([854e362](https://github.com/ar27111994/maalik-e-makaan/commit/854e36266876bf9d43336ecc006cab21abaa6129))
+* **web:** show the app's own screen in the home page's first view ([#166](https://github.com/ar27111994/maalik-e-makaan/issues/166)) ([7afb678](https://github.com/ar27111994/maalik-e-makaan/commit/7afb6782a7a124a2db4510f6b14463327c42f2a7))
+
 ## [1.6.0](https://github.com/ar27111994/maalik-e-makaan/compare/v1.5.0...v1.6.0) (2026-12-13)
 
 

@@ -144,12 +144,21 @@ describe("content facts", () => {
   });
 
   test("now that the app is out, the pages and the guides speak of it in the present tense", () => {
-    const en = read("home/en.yaml") as { description: string; hero: { lede: string } };
+    interface Home {
+      description: string;
+      hero: { lede: string };
+      features: { intro: string };
+    }
+    const en = read("home/en.yaml") as Home;
     expect(en.description).not.toMatch(/in development/i);
-    expect(en.hero.lede).not.toMatch(/\bwill (replace|show)\b/);
-    const ur = read("home/ur.yaml") as { hero: { lede: string } };
-    // The product's name is also the word for "landlord": as a subject it is "مالکِ مکان ایپ".
+    for (const opening of [en.hero.lede, en.features.intro]) {
+      expect(opening).not.toMatch(/\bwill (replace|show)\b/);
+    }
+    const ur = read("home/ur.yaml") as Home;
+    // The product's name is also the word for "landlord": as a subject it is "مالکِ مکان ایپ",
+    // and the features' opening, which follows it, says "یہ ایپ".
     expect(ur.hero.lede).toMatch(/^مالکِ مکان ایپ /);
+    expect(ur.features.intro).toMatch(/^یہ ایپ /);
     // No page says the app is still being made, in English or in Urdu. The Urdu words are
     // those of the "in development" notice (src/i18n/ui.ts): "تیار ہو رہی ہے", "جاری نہیں ہوا".
     const unreleased = {
@@ -282,10 +291,45 @@ describe("content facts", () => {
   });
 });
 
+describe("the home page's hero", () => {
+  /** The refusal of home/<locale>.yaml with its hero's lede replaced by `lede`, or "". */
+  const refusal = (locale: "en" | "ur", lede: string): string => {
+    const home = read(`home/${locale}.yaml`) as { hero: Record<string, unknown> };
+    return (
+      homeSchema
+        .safeParse({ ...home, hero: { ...home.hero, lede } })
+        .error?.issues.map((issue) => issue.message)
+        .join("; ") ?? ""
+    );
+  };
+
+  test("says two sentences at most under the heading, so that a phone's first view has room for the app's screen", () => {
+    for (const locale of LOCALES) {
+      const { hero } = read(`home/${locale}.yaml`) as { hero: { lede: string } };
+      expect(refusal(locale, hero.lede)).toBe("");
+    }
+    expect(refusal("en", "One ledger for every tenant, in English or Urdu. It is free.")).toBe("");
+    expect(refusal("ur", "ہر کرایہ دار کا حساب ایک جگہ۔ ایپ ابھی مفت ہے۔")).toBe("");
+    for (const [locale, lede] of [
+      ["en", "One ledger for every tenant. In English or Urdu. It is free during early access."],
+      ["en", "Who owes what? The ledger shows it. It is free during early access."],
+      ["en", "One ledger for every tenant, in English or Urdu"],
+      ["ur", "ہر کرایہ دار کا حساب ایک جگہ۔ اردو یا انگریزی میں۔ ایپ ابھی مفت ہے۔"],
+      ["ur", "کس کے ذمے کتنا باقی ہے؟ ایپ میں صاف نظر آتا ہے۔ ایپ ابھی مفت ہے۔"],
+    ] as const) {
+      expect(refusal(locale, lede), lede).toMatch(/at most 2 sentences, ending in a full stop/);
+    }
+    expect(
+      refusal("en", `${"A ledger for every tenant and every unit, ".repeat(4)}in English or Urdu.`),
+    ).toMatch(/<=160 characters/);
+  });
+});
+
 describe("the words for the app's screenshots", () => {
   const valid = {
     heading: "See the app",
     note: "Screens from version {version} of the app. The data in them are made up.",
+    heroNote: "A screen from version {version} of the app. Its data are made up.",
     more: { label: "More screens", href: "/features/" },
     scenes: {
       dashboard: {
@@ -340,6 +384,9 @@ describe("the words for the app's screenshots", () => {
     expect(
       refusal({ ...valid, note: "Screens from the app. The data in them are made up." }),
     ).toMatch(/through \{version\}/);
+    expect(refusal({ ...valid, heroNote: "A screen from the app. Its data are made up." })).toMatch(
+      /hero's note says which version its screen is from, through \{version\}/,
+    );
   });
 
   test("a scene's key is a golden's scene name", () => {

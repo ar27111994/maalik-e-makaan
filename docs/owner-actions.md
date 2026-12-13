@@ -272,7 +272,10 @@ it decides and turns its changes into a pull request.
 
 1. Ask the agent for the review sheet: each screen's English and Urdu side by side, with
    screenshots, then the website's pages, the e-mails and the list of amount words, starting with
-   the part it marks to check first.
+   the part it marks to check first. Of the website's, that is the home page's opening, rewritten
+   on 13 December 2026 to make room for the app's screen: the two sentences under the heading, the
+   note under the screen and the opening of "What the app does" (`website/src/content/home/`,
+   `website/src/content/screenshots/`).
 2. Read it and send corrections. On the amount words: do "million" and "m" stay accepted (they are
    until you answer), and should Punjabi or Saraiki number words be added later, or left to
    tap-to-confirm?

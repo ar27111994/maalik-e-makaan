@@ -2,7 +2,6 @@
 import { getEntry } from "astro:content";
 import AppScreenshot from "../components/AppScreenshot.astro";
 import AppStatus from "../components/AppStatus.astro";
-import Receipt from "../components/Receipt.astro";
 import { APP_URL } from "../config/app-url.ts";
 import type { Locale } from "../i18n/locales.ts";
 import BaseLayout from "../layouts/BaseLayout.astro";
@@ -10,7 +9,7 @@ import { contentHref } from "../lib/content/links.ts";
 import { ids, softwareApplicationNode } from "../lib/seo/json-ld.ts";
 import { documentTitle } from "../lib/seo/meta.ts";
 import { APP_STATUS, CURRENT_VERSION } from "../lib/release.ts";
-import { HOME_SCENES } from "../lib/screenshots.ts";
+import { HERO_SCENE, HOME_SCENES } from "../lib/screenshots.ts";
 
 interface Props {
   locale: Locale;
@@ -36,6 +35,7 @@ const primaryCta = released ? home.hero.appCta : home.hero.primaryCta;
 const closingBody = released ? home.closing.appBody : home.closing.body;
 const closingCta = released ? home.closing.appCta : home.closing.cta;
 const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
+const heroNote = shots.heroNote.replace("{version}", CURRENT_VERSION);
 ---
 
 <BaseLayout
@@ -62,17 +62,29 @@ const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
           </a>
         </div>
       </div>
-      <div class="hero__receipt">
-        <Receipt locale={locale} receipt={home.receipt} />
+      {/* The app itself, in the page's language, in a phone's frame: who owes what, and since
+           when. It is the page's largest paint on Lighthouse's phone, on real phones' viewports
+           from 360 × 560 and on wider screens, so it alone loads eagerly, with a high fetch
+           priority. Its `sizes` follow its widths below. */}
+      <div class="hero__screen">
+        <AppScreenshot
+          locale={locale}
+          scene={HERO_SCENE}
+          sizes="(width >= 64rem) 16rem, (width >= 45rem) 14rem, 16rem"
+          priority
+          frame="phone"
+          caption={heroNote}
+        />
       </div>
     </div>
   </section>
 
   <section id="features" class="section" aria-labelledby="features-heading">
     <div class="container">
-      <h2 id="features-heading" class="section-heading">
+      <h2 id="features-heading" class="section-heading features__heading">
         {home.features.heading}
       </h2>
+      <p class="features__intro">{home.features.intro}</p>
       {/* WebKit drops the list role when list-style is none; the explicit role keeps it. */}
       {/* eslint-disable-next-line astro/jsx-a11y/no-redundant-roles */}
       <ul class="card-grid" role="list">
@@ -86,20 +98,20 @@ const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
     </div>
   </section>
 
-  {/* The app's own screens, below the first screen on every phone and desktop size the e2e
-       suite measures. The section has no aria-labelledby: the heading names the scrolling
-       region below, as a heading names a wide table's on the calculator pages, and naming both
-       would give two landmarks one name. */}
+  {/* More of the app's own screens, below the first view on every phone and desktop size the
+       e2e suite measures, and lazy. The section has no aria-labelledby: the heading names the
+       scrolling region below, as a heading names a wide table's on the calculator pages, and
+       naming both would give two landmarks one name. */}
   <section id="screenshots" class="section">
-    <div class="container">
+    <div class="container screenshots-section">
       <h2 id="screenshots-heading" class="section-heading screenshots__heading">
         {shots.heading}
       </h2>
       <p class="screenshots__note">{screenshotsNote}</p>
       {/* On a phone the screens scroll sideways in a box of their own, which keyboard users reach
-           too. From the tablet breakpoint all three fit and nothing scrolls, yet the box keeps its
-           tab stop, which then only says the section's name: the site runs no script that could
-           take it away, and the wide tables' boxes (src/lib/markdown/tables.ts) do the same. */}
+           too. Where both fit nothing scrolls, yet the box keeps its tab stop, which then only
+           says the section's name: the site runs no script that could take it away, and the wide
+           tables' boxes (src/lib/markdown/tables.ts) do the same. */}
       <div
         class="screenshots scroll-cue"
         role="region"
@@ -114,7 +126,8 @@ const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
               <AppScreenshot
                 locale={locale}
                 scene={scene}
-                sizes="(width >= 65rem) 20rem, (width >= 52.5rem) calc((100vw - 5rem) / 3), 16rem"
+                sizes="(width >= 52.5rem) 15rem, 16rem"
+                widest={540}
               />
             </li>
           ))}
@@ -195,31 +208,75 @@ const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
 <style>
   /* The next section's own top padding makes the gap below the hero. */
   .hero {
-    padding-block: var(--mm-space-s10) 0;
+    padding-block: var(--mm-space-s3) 0;
   }
 
+  /*
+   * A phone: the words, then the app's screen under them, which starts inside the first view.
+   * The heading is a step smaller and the gaps a step tighter than on a wider screen, so that a
+   * 360 × 640 phone, whose browser shows a 360 × 560 viewport under its status and address bars,
+   * has the screen's app bar and first figures in its first view in Urdu too
+   * (tests/e2e/screenshots.spec.ts measures it on real phones' viewports).
+   *
+   * From 45rem the screen stands at the end of the words: the narrowest of the site's measures
+   * (the reading column, --reading-max) at which the grid's 2fr column holds the 14rem screen and
+   * its band, which needs 43rem; at 37.5rem the column would squeeze the screen to 12.2rem. It
+   * does not wait for 52.5rem, where "See the app" puts its two screens side by side: in a tablet
+   * held upright (768 × 950) the stacked hero would start the screen 406 px down, its note at the
+   * window's bottom edge in English and past it in Urdu, where beside the words both are in view
+   * from 157 px down (measured). From 64rem the screen is 16rem, as on a phone, and no more, so
+   * that it and its note fit a laptop's window (1366 × 657, under the browser's bars and the
+   * taskbar). The screen's widths (16rem, 14rem, 16rem, without the band) are the image's
+   * `sizes`; at 200% text they shrink to the column, never past it.
+   */
   .hero__inner {
     display: grid;
-    gap: var(--mm-space-s10);
-    align-items: start;
+    gap: var(--mm-space-s3);
+    align-items: center;
   }
 
   .hero__text {
     display: grid;
-    gap: var(--mm-space-s5);
+    gap: var(--mm-space-s3);
     max-inline-size: var(--reading-max);
   }
 
-  .hero__lede {
-    color: var(--mm-color-ink-muted);
-    font-size: 1.125rem;
-    line-height: 1.6;
+  /*
+   * On a phone the title is 1.75rem in both languages (the Urdu title keeps the Latin size,
+   * global.css), a step under the site's 2rem: in Urdu it is then 18 px shorter on a 360 px phone,
+   * three lines where a 320 px phone had four, and two lines on a 412 px phone. From 40rem it is
+   * the site's page title.
+   */
+  @media (width < 40rem) {
+    .hero__text h1 {
+      font-size: 1.75rem;
+    }
   }
 
-  /* A step larger than the Latin, as in the type scale. */
-  :global(html[lang="ur"]) .hero__lede {
-    font-size: 1.1875rem;
-    line-height: var(--mm-type-urdu-body-line);
+  /*
+   * On a phone the lede is body text, so that the app's screen comes up into the first view; from
+   * 40rem it is a step larger. In Urdu a step larger than the Latin, as in the type scale. Its
+   * last line never holds a lone word, as on a 360 px phone it would.
+   */
+  .hero__lede {
+    color: var(--mm-color-ink-muted);
+    text-wrap: pretty;
+  }
+
+  @media (width >= 40rem) {
+    .hero__text {
+      gap: var(--mm-space-s5);
+    }
+
+    .hero__lede {
+      font-size: 1.125rem;
+      line-height: 1.6;
+    }
+
+    :global(html[lang="ur"]) .hero__lede {
+      font-size: 1.1875rem;
+      line-height: var(--mm-type-urdu-body-line);
+    }
   }
 
   .hero__actions {
@@ -228,23 +285,66 @@ const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
     gap: var(--mm-space-s3);
   }
 
-  .hero__receipt {
-    max-inline-size: 26rem;
+  .hero__screen {
+    --hero-screen: 16rem;
+    --phone-bezel: var(--mm-space-s2);
+
+    justify-self: center;
+    inline-size: min(var(--hero-screen) + 2 * var(--phone-bezel), 100%);
   }
 
-  @media (width >= 52.5rem) {
+  /* The note under the screen: its last line never holds a lone word either. */
+  .hero__screen :global(.app-screenshot__caption) {
+    font-size: var(--mm-type-body-small-size);
+    line-height: var(--mm-type-body-small-line);
+    text-wrap: pretty;
+  }
+
+  :global(html[lang="ur"]) .hero__screen :global(.app-screenshot__caption) {
+    font-size: var(--mm-type-urdu-body-small-size);
+    line-height: var(--mm-type-urdu-body-small-line);
+  }
+
+  @media (width >= 45rem) {
     .hero {
-      padding-block-start: var(--mm-space-s16);
+      padding-block-start: var(--mm-space-s8);
     }
 
     .hero__inner {
       grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      gap: var(--mm-space-s10);
     }
 
-    .hero__receipt {
+    .hero__screen {
+      --hero-screen: 14rem;
+
       justify-self: end;
-      inline-size: 100%;
     }
+  }
+
+  @media (width >= 64rem) {
+    .hero__inner {
+      gap: var(--mm-space-s16);
+    }
+
+    .hero__screen {
+      --hero-screen: 16rem;
+    }
+  }
+
+  /*
+   * What the app replaces, which the hero's two sentences leave to this section; how to start is
+   * the hero's button and the closing section's. Its last line never holds a lone word.
+   */
+  .features__heading {
+    margin-block-end: var(--mm-space-s3);
+  }
+
+  .features__intro {
+    max-inline-size: var(--reading-max);
+    margin-block-end: var(--mm-space-s6);
+    color: var(--mm-color-ink-muted);
+    text-wrap: pretty;
   }
 
   .card-grid {
@@ -279,14 +379,14 @@ const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
 
   /*
    * The screens: a row that scrolls sideways on a phone, a screen and a part of the next in view
-   * so it is clear there are more, and three side by side from the tablet breakpoint. The grid's
-   * flow and the snapping follow the page's direction, so in Urdu the first screen is on the right.
-   * A column is 16rem but never more than 85% of the box, so with the reader's text at 200% a
-   * screen and its caption still fit in the box and the next screen still shows at its edge.
+   * so it is clear there is more, and side by side wherever both fit. The grid's flow and the
+   * snapping follow the page's direction, so in Urdu the first screen is on the right. A column
+   * is 16rem but never more than 85% of the box, so with the reader's text at 200% a screen and
+   * its caption still fit in the box and the next screen still shows at its edge.
    *
-   * The images' `sizes` follow these widths: 16rem on a phone; from 52.5rem, a third of what
-   * the container (the page less two 1.5rem gutters) leaves after the two 1rem gaps, which
-   * reaches the columns' 20rem at 65rem.
+   * From 52.5rem the heading, the note and the link stand at the start and the two screens at the
+   * end, as the hero's words and screen do: 15rem each, or less where the column is narrower (at
+   * 200% text). The images' `sizes` follow these widths: 16rem on a phone, 15rem from 52.5rem.
    */
   .screenshots__heading {
     margin-block-end: var(--mm-space-s3);
@@ -325,15 +425,39 @@ const screenshotsNote = shots.note.replace("{version}", CURRENT_VERSION);
   }
 
   @media (width >= 52.5rem) {
+    .screenshots-section {
+      display: grid;
+      grid-template:
+        "heading strip" auto
+        "note strip" auto
+        "more strip" 1fr
+        / minmax(0, 2fr) minmax(0, 3fr);
+      column-gap: var(--mm-space-s10);
+    }
+
+    .screenshots__heading {
+      grid-area: heading;
+    }
+
+    .screenshots__note {
+      grid-area: note;
+    }
+
+    .screenshots__more {
+      grid-area: more;
+      margin-block-start: 0;
+    }
+
     .screenshots {
+      grid-area: strip;
       overflow-x: visible;
       scroll-snap-type: none;
     }
 
     .screenshots__list {
       grid-auto-flow: row;
-      grid-template-columns: repeat(3, minmax(0, 20rem));
-      justify-content: space-between;
+      grid-template-columns: repeat(2, minmax(0, 15rem));
+      justify-content: end;
     }
   }
 

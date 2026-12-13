@@ -7,6 +7,8 @@
 # English ones, the Urdu alt text leaves it out.
 heading: "ایپ کی ایک جھلک"
 note: "یہ ایپ کے ورژن {version} کی اسکرینیں ہیں۔ ان میں نام، جائیدادیں اور رقمیں فرضی ہیں۔"
+# Under the screen beside the home page's heading, which comes before the note above.
+heroNote: "یہ ایپ کے ورژن {version} کی ایک اسکرین ہے۔ اس میں نام، جائیدادیں اور رقمیں فرضی ہیں۔"
 more:
   label: "فیچرز کے صفحے پر مزید اسکرینیں"
   href: "/features/"
