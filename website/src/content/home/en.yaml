@@ -33,7 +33,7 @@ receipt:
   status: "Paid"
 features:
   heading: "What the app does"
-  intro: "It replaces the register, the spreadsheet and the WhatsApp thread with one ledger you can trust. Open the web app and create your account."
+  intro: "It replaces the register, the spreadsheet and the WhatsApp thread with one ledger you can trust."
   items:
     - title: "Dues that create themselves"
       body: "Rent falls due automatically each month for every active tenancy, with late fees, deposits and an optional part-month charge for the first month. The overdue list shows who owes what, and since when."

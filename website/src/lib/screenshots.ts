@@ -22,7 +22,8 @@ export const GOLDEN_SIZE = { width: 1080, height: 1920 } as const;
  * The screen in the home page's first view, in a phone's frame beside the heading: who owes what,
  * and since when, which DESIGN.md asks the app to show before anything else and the lede promises.
  * It is the only screenshot that loads eagerly, with a high fetch priority, and it is the page's
- * largest paint on a phone and on a desktop (tests/e2e/screenshots.spec.ts measures both).
+ * largest paint on Lighthouse's phone, on most phones' viewports and on every wider screen
+ * (tests/e2e/screenshots.spec.ts measures where, and where the heading is instead).
  */
 export const HERO_SCENE = "money";
 

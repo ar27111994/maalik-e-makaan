@@ -86,16 +86,20 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 - **The website shows the app's own screens, from the next release.** The home page (three: who
   owes what, in a phone's frame in the first view, then the dashboard and the receipt) and the
   features page (one inside each of five cards) show the Google Play goldens above, read when the
-  site is built: Astro's image service turns each into AVIF and WebP at 360 and 540 pixels, and
-  the home page's first screen at 720 too. Since 13 December 2026, at the owner's request, the
-  home page's first view shows the app (D-29): its hero's screen comes up into a phone's first
-  view down to its first figures from 360 × 640 (141 px of it in Urdu, 212 in English), alone
-  loads at once and is the largest paint from 360 × 780 and on every larger screen, where its note
-  (version, made-up data) is in the first view too. Every other screen is lazy, below the first
-  view on a phone and at most 540 px wide, so a 3x phone's first load stays within the 64 KiB
-  image budget; the lede is two sentences, what it no longer says opens "What the app does", and
-  the example receipt the hero drew in HTML is gone (`website/README.md`, Screenshots, says why
-  and what the e2e suite checks). The features page keeps the rule of #162: no screen in a
+  site is built: Astro's image service turns each into AVIF and WebP at 360, 540 and 720 pixels,
+  but for the two of the home page's "See the app", which stop at 540. Since 13 December 2026, at
+  the owner's request, the home page's first view shows the app (D-29): its hero's screen comes
+  up into a phone's first view down to its first figures, measured in real viewports (what the
+  browser shows under its bars, not the screen's size), from a 360 × 640 Android phone's
+  360 × 560 (127 px of it in Urdu, 166 in English) and the iPhone SE's 375 × 548 (115 and 154).
+  It alone loads at once and is the largest paint on Lighthouse's phone, from a 360 × 600
+  viewport up and on every larger screen; below that, in Urdu, the heading is. In a laptop's
+  window from 1366 × 657 its note (version, made-up data) is in the first view too. Every other
+  screen is lazy and below the first view on a phone, and the section's two stop at 540 px, so a
+  3x phone's first load of the home page stays within the 64 KiB image budget; the lede is two
+  sentences, what it no longer says opens "What the app does", and the example receipt the hero
+  drew in HTML is gone (`website/README.md`, Screenshots, says why and what the e2e suite
+  checks). The features page keeps the rule of #162: no screen in a
   phone's first view. The Deploy workflow builds a release's tag, so every deploy shows that
   release's screens with nothing copied. The words (`website/src/content/screenshots/`) carry no
   figures, names or dates, and the build fails on a golden that has no words in either language
@@ -988,9 +992,9 @@ and goes to https://app.mmakaan.app`, with the App Links file still answered the
     Text-to-Speech audio is on the lawyer's list;
   - D-29 (asked for by the owner, 2026-12-13, "show the product in the home page's first
     screen"): the home page's hero shows the app's Money screen in a phone's frame, the one eager
-    screen and the largest paint, with a lede of two sentences and two buttons; every other screen
-    stays lazy and below a phone's first view, and a demo button would take the second button's
-    place.
+    screen and the largest paint from a 360 × 600 viewport up, with a lede of two sentences and
+    two buttons; every other screen stays lazy and below a phone's first view, and a demo button
+    would take the second button's place.
 - Open proposals, waiting for the owner: P-01 automatic WhatsApp reminders (against D-11); P-02
   Raast Request-to-Pay and open banking (against "recorded, not processed"). The website's promise
   of no analytics is withdrawn by D-18; its new text waits for the lawyer's review.

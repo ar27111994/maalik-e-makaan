@@ -40,10 +40,14 @@ design system, calculators, content, adding a page or a guide, security headers.
   live in `src/content/screenshots/{en,ur}.yaml`, with no figures, names or dates, and a scene
   that changes what it shows has its alt text re-read in the same pull request.
 - The home page's hero holds the one screen in a first view (`HERO_SCENE`, D-29): eager, with a
-  high fetch priority, the page's largest paint and the only screen with a 720 px file. Every
-  other screen is lazy and below the first view on a phone. The hero keeps two buttons and a lede
-  of two sentences at most, so that a 360 × 640 phone shows the screen's first figures;
-  `tests/e2e/screenshots.spec.ts` measures it (README, Screenshots).
+  high fetch priority, and the page's largest paint on Lighthouse's phone, from a 360 × 600
+  viewport up and on every wider screen (below that, in Urdu, the heading is). Every other
+  screen is lazy and below the first view on a phone; the two of "See the app" stop at 540 px so
+  that a dense phone's first load stays within the image budget. The hero keeps two buttons and a
+  lede of two sentences at most, so that a 360 × 640 phone's 360 × 560 viewport, and the iPhone
+  SE's 375 × 548, show the screen's first figures in both languages, and a 1366 × 657 laptop
+  window its note. `tests/e2e/screenshots.spec.ts` measures real phones' and laptops' viewports,
+  not their screens' sizes (README, Screenshots).
 - `dist/llms.txt` and `dist/llms-full.txt` are built from the content (`src/lib/llms.ts`); the
   repository's own [`llms.txt`](../llms.txt) indexes the code documentation instead.
 

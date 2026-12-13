@@ -63,13 +63,14 @@ const heroNote = shots.heroNote.replace("{version}", CURRENT_VERSION);
         </div>
       </div>
       {/* The app itself, in the page's language, in a phone's frame: who owes what, and since
-           when. It is the page's largest paint on Lighthouse's phone and on wider screens, so it
-           alone loads eagerly, with a high fetch priority. Its `sizes` follow its widths below. */}
+           when. It is the page's largest paint on Lighthouse's phone, on real phones' viewports
+           from 360 × 560 and on wider screens, so it alone loads eagerly, with a high fetch
+           priority. Its `sizes` follow its widths below. */}
       <div class="hero__screen">
         <AppScreenshot
           locale={locale}
           scene={HERO_SCENE}
-          sizes="(width >= 64rem) 18rem, (width >= 45rem) 14rem, 16rem"
+          sizes="(width >= 64rem) 16rem, (width >= 45rem) 14rem, 16rem"
           priority
           frame="phone"
           caption={heroNote}
@@ -126,6 +127,7 @@ const heroNote = shots.heroNote.replace("{version}", CURRENT_VERSION);
                 locale={locale}
                 scene={scene}
                 sizes="(width >= 52.5rem) 15rem, 16rem"
+                widest={540}
               />
             </li>
           ))}
@@ -206,27 +208,49 @@ const heroNote = shots.heroNote.replace("{version}", CURRENT_VERSION);
 <style>
   /* The next section's own top padding makes the gap below the hero. */
   .hero {
-    padding-block: var(--mm-space-s5) 0;
+    padding-block: var(--mm-space-s3) 0;
   }
 
   /*
    * A phone: the words, then the app's screen under them, which starts inside the first view.
-   * The gaps are a step tighter than on a wider screen, so that on a 360 × 640 phone the screen's
-   * app bar and first figures come into it in Urdu too (tests/e2e/screenshots.spec.ts measures).
-   * From 45rem the screen stands at the end of the words, and from 64rem it grows. The screen's
-   * widths (16rem, 14rem, 18rem, without the bezel) are the image's `sizes`; at 200% text they
-   * shrink to the column, never past it.
+   * The heading is a step smaller and the gaps a step tighter than on a wider screen, so that a
+   * 360 × 640 phone, whose browser shows a 360 × 560 viewport under its status and address bars,
+   * has the screen's app bar and first figures in its first view in Urdu too
+   * (tests/e2e/screenshots.spec.ts measures it on real phones' viewports).
+   *
+   * From 45rem the screen stands at the end of the words: the narrowest of the site's measures
+   * (the reading column, --reading-max) at which the grid's 2fr column holds the 14rem screen and
+   * its band, which needs 43rem; at 37.5rem the column would squeeze the screen to 12.2rem. It
+   * does not wait for 52.5rem, where "See the app" puts its two screens side by side: in a tablet
+   * held upright (768 × 950) the stacked hero would start the screen 406 px down, its note at the
+   * window's bottom edge in English and past it in Urdu, where beside the words both are in view
+   * from 157 px down (measured). From 64rem the screen is 16rem, as on a phone, and no more, so
+   * that it and its note fit a laptop's window (1366 × 657, under the browser's bars and the
+   * taskbar). The screen's widths (16rem, 14rem, 16rem, without the band) are the image's
+   * `sizes`; at 200% text they shrink to the column, never past it.
    */
   .hero__inner {
     display: grid;
-    gap: var(--mm-space-s4);
+    gap: var(--mm-space-s3);
     align-items: center;
   }
 
   .hero__text {
     display: grid;
-    gap: var(--mm-space-s4);
+    gap: var(--mm-space-s3);
     max-inline-size: var(--reading-max);
+  }
+
+  /*
+   * On a phone the title is 1.75rem in both languages (the Urdu title keeps the Latin size,
+   * global.css), a step under the site's 2rem: in Urdu it is then 18 px shorter on a 360 px phone,
+   * three lines where a 320 px phone had four, and two lines on a 412 px phone. From 40rem it is
+   * the site's page title.
+   */
+  @media (width < 40rem) {
+    .hero__text h1 {
+      font-size: 1.75rem;
+    }
   }
 
   /*
@@ -269,9 +293,11 @@ const heroNote = shots.heroNote.replace("{version}", CURRENT_VERSION);
     inline-size: min(var(--hero-screen) + 2 * var(--phone-bezel), 100%);
   }
 
+  /* The note under the screen: its last line never holds a lone word either. */
   .hero__screen :global(.app-screenshot__caption) {
     font-size: var(--mm-type-body-small-size);
     line-height: var(--mm-type-body-small-line);
+    text-wrap: pretty;
   }
 
   :global(html[lang="ur"]) .hero__screen :global(.app-screenshot__caption) {
@@ -281,7 +307,7 @@ const heroNote = shots.heroNote.replace("{version}", CURRENT_VERSION);
 
   @media (width >= 45rem) {
     .hero {
-      padding-block-start: var(--mm-space-s12);
+      padding-block-start: var(--mm-space-s8);
     }
 
     .hero__inner {
@@ -297,22 +323,18 @@ const heroNote = shots.heroNote.replace("{version}", CURRENT_VERSION);
   }
 
   @media (width >= 64rem) {
-    .hero {
-      padding-block-start: var(--mm-space-s16);
-    }
-
     .hero__inner {
       gap: var(--mm-space-s16);
     }
 
     .hero__screen {
-      --hero-screen: 18rem;
+      --hero-screen: 16rem;
     }
   }
 
   /*
-   * What the app replaces and how to start, which the hero's two sentences leave to this section.
-   * Its last line never holds a lone word.
+   * What the app replaces, which the hero's two sentences leave to this section; how to start is
+   * the hero's button and the closing section's. Its last line never holds a lone word.
    */
   .features__heading {
     margin-block-end: var(--mm-space-s3);

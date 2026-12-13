@@ -319,40 +319,49 @@ date, the not-advice notice and its sources.
   five sections) show the Google Play store screenshots of the checkout being built
   (`../app/test/src/store/goldens/play/`, recorded by `make goldens`), so each Deploy shows the
   screens of the tag it builds, under that tag's version number. Astro turns each into AVIF, with
-  WebP for older browsers, at 360 and 540 pixels wide, and the home page's first screen at 720 as
-  well. The captions and alt text in `src/content/screenshots/` are keyed by scene and carry no
-  figures, names or dates, so a new release does not make them wrong. A new or renamed scene
-  fails the build until it has words in both languages and a place in `src/lib/screenshots.ts`;
-  a scene that changes what it shows has its alt text re-read in the same pull request.
+  WebP for older browsers, at 360, 540 and 720 pixels wide, but for the two screens of the home
+  page's "See the app", which stop at 540 (below). The captions and alt text in
+  `src/content/screenshots/` are keyed by scene and carry no figures, names or dates, so a new
+  release does not make them wrong. A new or renamed scene fails the build until it has words in
+  both languages and a place in `src/lib/screenshots.ts`; a scene that changes what it shows has
+  its alt text re-read in the same pull request.
 
   The home page's first view shows the app itself (D-29 in
   [`.planning/PROJECT.md`](../.planning/PROJECT.md)): who owes what, and since when
   (`HERO_SCENE`, the Money screen), in a phone's frame, in the page's language, with a note of its
   version and that its names and amounts are made up. On a phone it stands under the heading, a
-  lede of two sentences at most (the schema refuses more) and the two buttons, with gaps a step
-  tighter than on a wider screen; from 45rem it stands beside them, its note in the first view
-  too. It is the page's largest paint, so it alone loads eagerly, decoded at once, with a high
-  fetch priority (Astro's `priority`), and its `sizes` name the width the page gives it: 16rem on
-  a phone, 14rem from 45rem, 18rem from 64rem. It alone has a 720 px file, for phones of 2.5x and
-  more. Every other screen is lazy, below the first view on a phone, and stops at 540 px, which
-  covers a 2x screen at its width. Lighthouse found the hero's screen to be the largest paint in
-  every run of 13 December 2026, with fetchpriority=high applied and the request in the first
-  document (medians of three): 1.80 s in English and 2.10 s in Urdu on the phone profile CI judges
-  (performance 100 and 99), where the site's text-first pages paint in about 1.05 s, and 441 and
-  424 ms on the desktop preset (100 in every category).
+  lede of two sentences at most (the schema refuses more) and the two buttons; there the heading
+  is 1.75rem, a step under the site's page title, and the gaps are a step tighter than on a wider
+  screen. From 45rem it stands beside them, its note in the first view too: 45rem is the
+  narrowest of the site's measures (the reading column) at which the grid's column holds the
+  14rem screen and its band, and waiting for 52.5rem, where "See the app" puts its screens side
+  by side, would stack the hero in an upright tablet (768 × 950) and push the note to the bottom
+  edge of its first view, past it in Urdu. It is the page's largest paint on Lighthouse's phone,
+  on most phones and on every wider screen (below), so it alone loads eagerly, decoded at once,
+  with a high fetch priority (Astro's `priority`), and its `sizes` name the width the page gives
+  it: 16rem on a phone, 14rem from 45rem, and 16rem again from 64rem, so that it and its note fit
+  a laptop's window. It has a 720 px file, for phones of 2.5x and more. The two screens of "See the app" are lazy, below the first view on a phone, and
+  stop at 540 px, which covers a 2x screen at their width. Lighthouse found the hero's screen to
+  be the largest paint in every run of 13 December 2026, with fetchpriority=high applied and the
+  request in the first document (medians of three): 1.80 s in English and 2.10 s in Urdu on the
+  phone profile CI judges (performance 100 and 99), where the site's text-first pages paint in
+  about 1.05 s, and 442 and 462 ms on the desktop preset (100 in every category).
 
-  Lighthouse holds a page's images to 64 KiB (`lighthouserc.cjs`), and the e2e suite holds a
-  2.625x and a 3x phone to the same. Where Chromium cannot tell how fast the connection is, as in
-  Lighthouse's runs, it starts loading a lazy picture about 3000 px before it comes into view, so a
-  phone loads the section's screens with the hero's: three of today's 540 px screens fit where
-  four do not, so "See the app" shows two, the dashboard and the app's own receipt, and a
-  tenant's account is on the features page. At 720 px, those three would have come to 67,071
-  bytes in English and 68,704 in Urdu on a 3x phone; the hero's 720 px file and two 540 px files
-  come to 56,729 and 57,602. A 450 px file was measured and left out: it would take 3.2 KB off the
-  hero's picture (17,627 to 14,394 bytes in English) and about 8 KB off the three, but only a
-  screen of 1.75x or less picks it (16rem at 1.75x is 448 px), which is Lighthouse's phone rather
-  than the 2x and denser phones the app is for, and four of today's screens would then fit the
-  budget that now refuses a fourth.
+  Lighthouse holds a page's images to 64 KiB (`lighthouserc.cjs`), and the e2e suite holds the
+  home page to the same on 2.625x and 3x phones. Where Chromium cannot tell how fast the
+  connection is, as in Lighthouse's runs, it starts loading a lazy picture about 3000 px before it
+  comes into view, so a phone loads the section's screens with the hero's: three of today's 540
+  px screens fit where four do not, so "See the app" shows two, the dashboard and the app's own
+  receipt, and a tenant's account is on the features page. At 720 px, those three files would
+  have come to 67,071 bytes in English and 68,704 in Urdu on a 3x phone; the hero's 720 px file
+  and two 540 px files come to 56,729 and 57,602, or 59,594 and 60,467 with their responses'
+  headers, as measured. The features page keeps the 720 px files it had before D-29, which keep
+  its screens sharp on a 2.625x or 3x phone, and is held to the budget on Lighthouse's phone
+  only: on those phones its first load comes to 69,077 bytes. A 450 px file was measured and left
+  out: it would take 3.2 KB off the hero's picture (17,627 to 14,394 bytes in English) and about
+  8 KB off the three, but only a screen of 1.75x or less picks it (16rem at 1.75x is 448 px),
+  which is Lighthouse's phone rather than the 2x and denser phones the app is for, and four of
+  today's screens would then fit the budget that now refuses a fourth.
 
   Until December 2026 every screen sat below the first view and outside the largest paint (#162),
   and the hero drew an example receipt in HTML beside its words. The owner then asked for the
@@ -361,22 +370,40 @@ date, the not-advice notice and its sources.
   number, its lines and its "paid" chip were not the ones the app prints, and the app's real
   receipt is now in "See the app" and on the features page. The lede keeps to who owes what and
   since when, in English or Urdu, and that the app is free during early access; what it replaces
-  and how to start open "What the app does" (`features.intro`), and `llms.txt` joins the two.
-  `tests/e2e/screenshots.spec.ts` checks the rule that replaced #162's:
-  - on Lighthouse's phone and on phones from 360 × 640, the first view shows the hero's screen
-    down to its first figures (`PHONE_FIGURES_SHOWN`, 112 px of it), and at 320 × 640 its band and
-    app bar (48 px). The least measured is 141 px, on a 360 × 640 phone in Urdu (212 in English):
-    one more line of the Urdu lede (28 px) to spare, not two. Grown to the schema's 160
-    characters, the Urdu lede still takes four lines there, as today's 145 do. On a 320 × 568
-    phone only the screen's top edge shows (41 px in English, 20 in Urdu);
-  - from 360 × 780 the hero's screen is the largest paint, and from 768 px it and its note are
-    wholly in the first view;
+  opens "What the app does" (`features.intro`), and `llms.txt` joins the two. How to start is the
+  hero's button and the closing section's, so the section's opening names no step to take.
+
+  A phone's first view is its viewport, which its status bar and the browser's bars take a part
+  of: on Android 80 px of the screen (a 24 px status bar and Chrome's 56 px address bar), so a
+  360 × 640 phone shows 360 × 560, and the second and third iPhone SE show about 375 × 548 in
+  Safari. A laptop's is its window, under the taskbar and the browser's tabs and address bar: a
+  1366 × 768 laptop shows about 1366 × 657, a 1280 × 800 one 1280 × 690.
+  `tests/e2e/screenshots.spec.ts` measures those viewports, and checks the rule that replaced
+  #162's:
+  - on Lighthouse's phone and on every phone's viewport it measures, from 360 × 560, 320 × 578
+    (a Galaxy S9+) and 375 × 548 up to a Galaxy S8's, an iPhone 13's, an iPhone 15's and a Pixel
+    7's, the first view shows the hero's screen down to its first row of figures. The row is read
+    from the golden (`firstFiguresEnd`), not written in the test, so a release whose figures sit
+    lower asks for more: for 1.6.0's goldens, 107 px of the screen in English and 111 in Urdu.
+    The least measured is 115 px, in Urdu at 375 × 548, and 127 at 360 × 560 (166 in English),
+    so the Urdu lede, three lines there, has no room for a fourth (28 px), which it takes at 360
+    px from about 135 characters (today's has 114). On the first iPhone SE (320 × 568, a 320 × 460
+    viewport in Safari) the words and the buttons fill the first view, and only the screen's top
+    edge shows under them (6 px in English, 27 in Urdu);
+  - the hero's screen is the largest paint on Lighthouse's phone, on the Galaxy S8's, iPhones'
+    and Pixel's viewports in both languages, and on the three smaller ones in English. In Urdu
+    the heading, which is text and needs no download, is the largest paint there (measured, below
+    a 360 × 600 viewport); the test checks that too, so a change that moves the largest paint is
+    measured again;
+  - in a tablet's and a laptop's first view, from 1366 × 657 and 1280 × 690 to 1920 × 960, the
+    hero's screen and its note are wholly in view and the screen is the largest paint: at
+    1366 × 657 the note ends 9 px above the window's bottom in English and 21 in Urdu;
   - it is a 9:16 screen in an even band, with no shadow in the hero, at every width from 320 px,
     and stays a 9:16 screen inside the page at 200% text from 320 to 1440 px;
   - it is the page's one eager image and loads the file its `sizes` names at each width, a 3x
-    phone's 720 px included; the others stay lazy, at 540 px at most, and below it;
-  - the first load's images stay within 64 KiB on 1.75x, 2.625x and 3x phones, in a browser that
-    cannot tell the connection's speed;
+    phone's 720 px included; the others stay lazy and below it, the section's at 540 px at most;
+  - the home page's first load keeps its images within 64 KiB on 1.75x, 2.625x and 3x phones, in
+    a browser that cannot tell the connection's speed;
   - the hero's two buttons share one row on a 360 px and a 412 px phone.
 
   The features page keeps #162's rule: on a phone every screen is below the first view and none
@@ -386,10 +413,10 @@ date, the not-advice notice and its sources.
   The hero leaves room for what is to come, with no placeholder for it. A "Try the demo" button,
   once the owner decides on a demo login, takes the place of "See the features", whose page "See
   the app" and the header already link to: a third button starts a second row on a phone, 60 px
-  more, and at 360 × 640 in Urdu only 81 px of the screen would show, short of its first figures.
-  With a third button added (tried on 13 December 2026), "on a 360 px phone the hero's two buttons
-  share one row" and its 412 px twin fail in both languages, and in Urdu so do "on a 360 × 640
-  phone, the hero's screen comes up into the first view" and its 320 × 640 twin.
+  more, and at 360 × 560 only 106 px of the screen would show in English and 67 in Urdu, short of
+  their first figures. With a third button added (tried on 13 December 2026), "on a 360 px phone
+  the hero's two buttons share one row" and its 412 px twin fail in both languages, and so do the
+  first-figures tests at 360 × 560, 320 × 578 and 375 × 548.
 
   The narrated tour, served from the site and played only on a tap, belongs after "See the app",
   below the first view, so that the hero's screen stays the page's one eager image and its largest

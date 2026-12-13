@@ -12,16 +12,17 @@ import { checkDescribed, GOLDEN_SIZE, GOLDENS_DIR } from "../lib/screenshots.ts"
  *
  * The image is lazy and decoded off the main thread (Astro's defaults), and its width and height
  * reserve its place, so it never shifts the page. The one exception is the screen in the home
- * page's first view (`priority`), which is that page's largest paint and so loads at once.
+ * page's first view (`priority`), which is that page's largest paint on most phones and every wider
+ * screen, and so loads at once.
  *
- * The files are 360 and 540 px wide, and a `priority` screen has a 720 px file as well. 540 px
- * covers a 2x screen at the 15rem or 16rem the pages give a screen, as sharp as a screen below the
- * first view need be; only the screen a phone sees first is worth 720 px on a denser phone. Where
- * Chromium cannot tell how fast the connection is, as in Lighthouse's runs, it starts loading a
- * lazy picture about 3000 px before it comes into view (1250 px on 4G), so a phone's first load
- * holds the home page's section screens, or the features page's first three. At 720 px each,
- * that load would pass the 64 KiB image budget (lighthouserc.cjs) on a 2.625x or 3x phone;
- * tests/e2e/screenshots.spec.ts measures it.
+ * The files are 360, 540 and 720 px wide, so that a 2.625x or 3x phone draws the 16rem the pages
+ * give a screen (672 to 768 of its pixels) from the 720 px file, unless a page asks for none
+ * (`widest`). The home page does, for the two screens of "See the app": where Chromium cannot tell
+ * how fast the connection is, as in Lighthouse's runs, it starts loading a lazy picture about
+ * 3000 px before it comes into view (1250 px on 4G), so a phone's first load of the home page
+ * holds them with the hero's. Their 720 px files and the hero's would pass the 64 KiB image budget
+ * (lighthouserc.cjs) on a 2.625x or 3x phone; with the hero's alone at 720 px, the load stays
+ * within it (tests/e2e/screenshots.spec.ts measures it). 540 px covers a 2x screen at 16rem.
  */
 interface Props {
   locale: Locale;
@@ -38,11 +39,18 @@ interface Props {
   caption?: string;
   /** "phone": a phone's body round the screen, so that it reads as a phone at any size. */
   frame?: "phone";
+  /**
+   * The widest file made: 720 px, or 540 px for a lazy screen that a phone's first load holds
+   * all the same, so that the load stays within the image budget on a denser phone.
+   */
+  widest?: 540 | 720;
 }
 
-const { locale, scene, sizes, priority = false, caption, frame } = Astro.props;
-const widths = priority ? [360, 540, 720] : [360, 540];
-const widest = widths.at(-1) ?? 540;
+const { locale, scene, sizes, priority = false, caption, frame, widest = 720 } = Astro.props;
+if (priority && widest !== 720) {
+  throw new Error(`${scene}: a screen in a first view has its 720 px file`);
+}
+const widths = widest === 720 ? [360, 540, 720] : [360, 540];
 const where = `src/content/screenshots/${locale}.yaml`;
 const entry = await getEntry("screenshots", locale);
 if (entry === undefined) throw new Error(`${where} is missing`);

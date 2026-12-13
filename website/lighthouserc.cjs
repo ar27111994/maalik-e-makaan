@@ -70,10 +70,14 @@ const pages = walk(dist)
  * bytes. The heaviest three 540 px AVIF files of a language come to 59,145 bytes (English) and
  * the lightest four to 65,811, so any three of today's screens pass and any four fail. It also
  * fails the 540 px WebP that a lost AVIF source would send (72,536 bytes for the lightest three)
- * and the PNG originals (about 320 KB). Only the hero's screen has a 720 px file. A denser phone
- * fetches it, and so would this profile if the hero's `sizes` were wrong, within the budget all
- * the same: tests/e2e/screenshots.spec.ts checks the file each width picks, and holds the same
- * budget on 2.625x and 3x phones.
+ * and the PNG originals (about 320 KB). Each screen has a 720 px file as well but the two of "See
+ * the app", which stop at 540 px. A wrong `sizes` would make this profile fetch the 720 px files:
+ * on the features page, three of them fail the budget (69,077 bytes on /features/); on the home
+ * page, the hero's 720 px file and the section's two 540 px files pass it, as on a 2.625x or 3x
+ * phone, which fetches them (59,594 bytes on /, 60,467 on /ur/). So tests/e2e/screenshots.spec.ts
+ * checks the file each width picks, and holds the home page to this budget on 2.625x and 3x phones
+ * too; the features page is held to it on this profile only, as before D-29, since its 720 px
+ * files are what keep its screens sharp on those phones.
  * Raise the budget on purpose when a page should show more, never to make a run pass.
  */
 const IMAGE_BYTES = 64 * 1024;

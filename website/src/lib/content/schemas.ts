@@ -117,7 +117,10 @@ export const homeSchema = z.strictObject({
   }),
   features: z.strictObject({
     heading: text(3, 60),
-    /** The section's opening, under its heading: what the app replaces, and how to start. */
+    /**
+     * The section's opening, under its heading: what the app replaces, which the hero's lede
+     * leaves out. It names no step to take, since it has no button (the hero and the closing do).
+     */
     intro: text(40, 320),
     items: z.array(item).min(3).max(9),
   }),
