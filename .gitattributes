@@ -19,6 +19,7 @@
 *.woff2 binary
 *.pdf binary
 *.jar binary
+*.ogg binary
 
 # Generated code: collapse in diffs and exclude from language statistics.
 *.g.dart linguist-generated=true -diff

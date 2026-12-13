@@ -23,7 +23,7 @@ import sharp from "sharp";
 import { parse } from "yaml";
 import { SITE } from "../src/config/site.ts";
 import { LOCALE_INFO, LOCALES, type Locale } from "../src/i18n/locales.ts";
-import { MARK_VIEWBOX, markSvg } from "../src/lib/brand.ts";
+import { BRAND_LOCKUP, MARK_VIEWBOX, markSvg } from "../src/lib/brand.ts";
 import { formatMoney, Money } from "../src/lib/money/index.ts";
 
 const root = new URL("../", import.meta.url);
@@ -99,7 +99,11 @@ function cardHtml(locale: Locale): string {
   // The Urdu name is the wordmark, in Nastaliq, wherever it stands as the brand.
   const primaryClass = locale === "ur" ? "brand-name wordmark" : "brand-name";
   const secondaryClass = locale === "en" ? "brand-secondary wordmark" : "brand-secondary";
-  const mark = markSvg({ tile: light("primary"), glyph: light("onPrimary"), size: 72 });
+  const mark = markSvg({
+    tile: light("primary"),
+    glyph: light("onPrimary"),
+    size: BRAND_LOCKUP.mark,
+  });
   const r = home.receipt;
   return `<!doctype html>
 <html lang="${info.htmlLang}" dir="${info.dir}" data-theme="light">
@@ -115,9 +119,9 @@ body { background: var(--mm-color-bg); color: var(--mm-color-ink); font-family: 
 html[lang="ur"] body, [lang="ur"] { font-family: var(--mm-font-urdu); }
 [lang|="en"] { font-family: var(--mm-font-latin); }
 .brand { display: flex; align-items: center; gap: 20px; margin-block-end: 40px; }
-.brand-name { font-size: 40px; font-weight: 700; }
-.brand-secondary { font-size: 30px; color: var(--mm-color-ink-muted); }
-html[lang="ur"] .brand-name { font-size: 44px; }
+.brand-name { font-size: ${BRAND_LOCKUP.englishName}px; font-weight: 700; }
+.brand-secondary { font-size: ${BRAND_LOCKUP.secondaryName}px; color: var(--mm-color-ink-muted); }
+html[lang="ur"] .brand-name { font-size: ${BRAND_LOCKUP.urduName}px; }
 /* After the brand's own rules: the wordmark's weight is the one weight its subset holds. */
 .wordmark { font-family: var(--mm-font-urdu-wordmark); font-weight: ${urduType("wordmark").fontWeight}; line-height: ${urduLine("wordmark")}; }
 h1 { font-size: 60px; line-height: 1.12; font-weight: 700; }

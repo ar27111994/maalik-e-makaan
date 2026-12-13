@@ -1,4 +1,4 @@
-// The product tour (docs/uat.md, Product tour): a minute and a quarter of the app as the
+// The product tour (docs/uat.md, Product tour): a minute and a half of the app as the
 // demo portfolio's two people use it, recorded from the release web build.
 // Imran, the caretaker in Lahore, records a cash payment in Urdu and opens
 // the receipt's sharing (a PDF in Urdu or English); Ahmed, the owner in the United Kingdom, sees it in English,
@@ -7,22 +7,30 @@
 // Every step is a real tap or keystroke on the app, so the tour is also a
 // test: it fails when a step can no longer be done, and when the
 // accessibility tree of a screen the tour stops on holds something shaped
-// like a phone number, CNIC or IBAN. tool/uat/tour.sh resets the database
-// first (the story needs the seed as it is) and turns the frames written
-// here into the video.
+// like a phone number, CNIC or IBAN. The captions' and the closing card's words
+// are read from narration.json beside this file, their one source, and each is
+// held, from its first frame, while its voice says it. tool/uat/tour.sh resets
+// the database first (the story needs the seed as it is) and turns the frames
+// written here into the videos, with the music fitted to the marks in tour.json
+// and the voice placed by them.
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { button, fill, loose, open, see, tap } from "../support/app";
 import {
   card,
+  cardWords,
   expectNothingPersonal,
+  holdTime,
+  LEAD_MS,
+  lines,
   loadCaptionFonts,
   press,
   Recording,
   say,
   scrollIntoView,
   showCard,
+  TAIL_MS,
   typeSlowly,
   type Segment,
 } from "../support/tour";
@@ -140,19 +148,13 @@ test("the product tour", async ({ browser, baseURL }) => {
   await imran.waitForTimeout(1_800);
   await imranPhone.dispose();
   await imranFilm.offscreen(() => expectNothingPersonal(imran, "Imran's dashboard"));
-  await say(
-    imran,
-    "Imran looks after the family’s properties. He uses the app in Urdu.",
-    "عمران خاندان کی جائیدادوں کی دیکھ بھال کرتے ہیں۔ وہ ایپ اردو میں چلاتے ہیں۔",
-  );
+  await say(imran, imranFilm, "01-imran", {
+    about: [imran.getByRole("heading", { name: "ڈیش بورڈ" })],
+  });
 
   const recordZafar = imran.getByRole("button", { name: "ادائیگی درج کریں" }).first();
   await scrollIntoView(imran, recordZafar);
-  await say(
-    imran,
-    "The first screen shows who owes what.",
-    "پہلی اسکرین پر ہی نظر آتا ہے کہ کس کے ذمے کتنا باقی ہے۔",
-  );
+  await say(imran, imranFilm, "02-who-owes", { about: [recordZafar] });
   // The payment form dates the payment today when it opens: the day before
   // the tap, or the day after the receipt if midnight passes between them.
   const formOpened = lahoreToday();
@@ -163,7 +165,9 @@ test("the product tour", async ({ browser, baseURL }) => {
     await expect(amount).toBeAttached();
     await expectNothingPersonal(imran, "the payment form");
   });
-  await say(imran, "Zafar Mobiles pays Rs 90,000 in cash.", "ظفر موبائلز نے 90,000 روپے نقد دیے۔");
+  await say(imran, imranFilm, "03-zafar-pays", {
+    about: [amount],
+  });
   await typeSlowly(imran, amount, "90000");
   await press(imran, imran.getByRole("button", { name: "ادائیگی درج کریں" }).last());
 
@@ -176,21 +180,25 @@ test("the product tour", async ({ browser, baseURL }) => {
   // The receipt shows a moment before its caption: the poster is taken there.
   const poster = { segment: "1-imran", at: Date.now() + 350 };
   await imran.waitForTimeout(700);
-  await say(
-    imran,
-    "A numbered receipt, at once. The oldest rent is paid first.",
-    "فوراً نمبر والی رسید۔ سب سے پرانا کرایہ پہلے ادا ہوتا ہے۔",
-  );
+  const receiptNumber = /RFP-\d{4}-\d+/;
+  await say(imran, imranFilm, "04-receipt", {
+    about: [imran.getByText(receiptNumber).or(imran.getByLabel(receiptNumber)).first()],
+  });
   await press(imran, button(imran, "رسید بھیجیں"));
   await imranFilm.offscreen(async () => {
     await expect(imran.getByRole("radio", { name: "اردو" })).toBeAttached();
     await expectNothingPersonal(imran, "the receipt's sharing");
   });
-  await say(
-    imran,
-    "He can send it to Zafar as a PDF, in Urdu or English.",
-    "وہ اسے پی ڈی ایف میں ظفر کو بھیج سکتے ہیں، اردو یا انگریزی میں۔",
-  );
+  // The sharing sheet rises from the foot of the screen: above it is only the
+  // receipt, dimmed behind the sheet.
+  await say(imran, imranFilm, "05-share", {
+    about: [
+      imran.getByRole("radio", { name: "اردو" }),
+      imran.getByRole("radio", { name: "English" }),
+      button(imran, "پی ڈی ایف بھیجیں"),
+    ],
+    at: "top",
+  });
   await press(imran, button(imran, "بند کریں"));
   await imran.waitForTimeout(600);
   segments.push(await imranFilm.stop());
@@ -208,11 +216,9 @@ test("the product tour", async ({ browser, baseURL }) => {
   await ahmed.waitForTimeout(1_800);
   await ahmedPhone.dispose();
   await ahmedFilm.offscreen(() => expectNothingPersonal(ahmed, "Ahmed's dashboard"));
-  await say(
-    ahmed,
-    "Ahmed owns the properties and lives abroad. He reads the same records in English.",
-    "احمد جائیدادوں کے مالک ہیں اور ملک سے باہر رہتے ہیں۔ وہ یہی حساب انگریزی میں دیکھتے ہیں۔",
-  );
+  await say(ahmed, ahmedFilm, "06-ahmed", {
+    about: [ahmed.getByRole("heading", { name: "Dashboard" })],
+  });
 
   await press(ahmed, control(ahmed, "Money"));
   // Imran's payment is Zafar's last.
@@ -222,11 +228,7 @@ test("the product tour", async ({ browser, baseURL }) => {
     await expect(zafar).toHaveAccessibleName(lastPaid);
     await expectNothingPersonal(ahmed, "Money");
   });
-  await say(
-    ahmed,
-    "Imran’s payment is already here.",
-    "عمران کی درج کی ہوئی ادائیگی یہاں پہنچ چکی ہے۔",
-  );
+  await say(ahmed, ahmedFilm, "07-payment-arrives", { about: [zafar] });
 
   await press(ahmed, button(ahmed, "Cash in hand"));
   const handover = ahmed.getByRole("button", { name: /120,000[\s\S]*To confirm/ });
@@ -234,21 +236,17 @@ test("the product tour", async ({ browser, baseURL }) => {
     await expect(handover).toBeAttached();
     await expectNothingPersonal(ahmed, "Cash in hand");
   });
-  await say(
-    ahmed,
-    "Cash in hand shows who holds the cash.",
-    "ہاتھ میں نقدی سے پتا چلتا ہے کہ نقد رقم کس کے پاس ہے۔",
-  );
+  await say(ahmed, ahmedFilm, "08-cash-in-hand", { about: [handover] });
   await press(ahmed, handover);
   await ahmedFilm.offscreen(async () => {
     await expect(button(ahmed, "Confirm I received it")).toBeAttached();
     await expectNothingPersonal(ahmed, "the handover");
   });
-  await say(
-    ahmed,
-    "Imran sent Rs 120,000 by Raast. Ahmed confirms it arrived.",
-    "عمران نے راست سے 120,000 روپے بھیجے۔ احمد تصدیق کرتے ہیں کہ رقم مل گئی۔",
-  );
+  // The handover's sheet, too, rises from the foot of the screen.
+  await say(ahmed, ahmedFilm, "09-handover", {
+    about: [button(ahmed, "Confirm I received it"), button(ahmed, "Void handover")],
+    at: "top",
+  });
   await press(ahmed, button(ahmed, "Confirm I received it"));
   await ahmedFilm.offscreen(async () => {
     await expect(ahmed.getByRole("button", { name: /120,000[\s\S]*Confirmed/ })).toBeAttached();
@@ -275,25 +273,45 @@ test("the product tour", async ({ browser, baseURL }) => {
     await expect(button(ahmed, "Share PDF")).toBeAttached();
     await expectNothingPersonal(ahmed, "the tax-year statement");
   });
-  await say(
-    ahmed,
-    "At tax time, a statement for his tax adviser, property by property.",
-    "ٹیکس کے وقت، ہر جائیداد کی اسٹیٹمنٹ ٹیکس مشیر کے لیے تیار۔",
-  );
+  await say(ahmed, ahmedFilm, "10-tax-year", {
+    about: [ahmed.getByRole("heading", { name: "Tax-year statement" })],
+  });
 
-  await card(
+  // The closing card goes up now: the music's cadence lands on it
+  // (tool/uat/tour_music.py), at its first frame, the first painted after the
+  // mark it notes as it goes up. The caption clears on the page's own timer,
+  // which can paint a moment after say() returns, so the screen settles first:
+  // that frame comes before the mark. The card shows the words its line says
+  // (narration.json), and stays while they are said, never less than four seconds.
+  await ahmed.waitForTimeout(250);
+  const shown = await card(
     ahmed,
-    {
-      urdu: "مالکِ مکان",
-      wordmark: true,
-      english: "Maalik-e-Makaan",
-      smallUrdu: "کرایہ، کرایہ دار اور رسیدیں، اردو اور انگریزی میں",
-      smallEnglish: "Rent, tenants and receipts, in Urdu and English",
-      addresses: `${site} · ${app}`,
-    },
-    4_000,
+    { ...cardWords("11-closing"), wordmark: true, addresses: `${site} · ${app}` },
+    holdTime("11-closing", 4_000),
+    ahmedFilm,
   );
+  const closing = { segment: "2-ahmed", at: shown.at };
+  ahmedFilm.said("11-closing", shown, [0, 1]);
   segments.push(await ahmedFilm.stop());
+  // Every line in narration.json was said, once each and in its order.
+  const spoken = [...imranFilm.spoken, ...ahmedFilm.spoken];
+  expect(
+    spoken.map((each) => each.id),
+    "the lines said",
+  ).toEqual(lines.map((each) => each.id));
 
-  writeFileSync(join(out, "tour.json"), JSON.stringify({ size, poster, segments }, null, 1));
+  writeFileSync(
+    join(out, "tour.json"),
+    JSON.stringify(
+      {
+        size,
+        poster,
+        marks: { closing, spoken },
+        voice: { leadMs: LEAD_MS, tailMs: TAIL_MS },
+        segments,
+      },
+      null,
+      1,
+    ),
+  );
 });

@@ -139,6 +139,10 @@ class RenderTest(FixtureCase):
         self.assertEqual(self.render("golden-variants"), "`light`, `dark` and `largeText`")
         self.assertEqual(self.render("site-origin"), "<https://example.pk>")
         self.assertEqual(self.render("app-origin"), "<https://app.example.pk>")
+        self.assertEqual(self.render("tour-ffmpeg-min"), "`ffmpeg` 7.0 or later")
+        self.assertEqual(
+            self.render("tour-voices"), "`en-GB-Test-A` in English and `ur-IN-Test-B` in Urdu"
+        )
 
     def test_every_commitlint_case_has_a_word(self) -> None:
         self.assertEqual(set(reg._CASE_WORDS), set(fact_sources.COMMIT_CASES))

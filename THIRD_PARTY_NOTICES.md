@@ -1,7 +1,8 @@
 # Third-party notices
 
-Maalik-e-Makaan is MIT-licensed ([LICENSE](LICENSE)). This page lists the
-third-party software and fonts it uses directly, with the version this
+Maalik-e-Makaan is MIT-licensed ([LICENSE](LICENSE)), except the product tour's voice clips,
+which it does not license ([below](#the-product-tours-voice)).
+This page lists the third-party software and fonts it uses directly, with the version this
 repository pins and its licence, and what each licence asks of us when we
 ship. It was compiled on 2026-11-08 from the lockfiles and from each package's
 own licence file:
@@ -240,6 +241,25 @@ Locked transitive Python packages: click 8.5.0 (BSD-3-Clause), mypy-extensions
 1.2.0 (MIT), packaging 26.3 (Apache-2.0 OR BSD-2-Clause), pathspec 1.1.1
 (MPL-2.0), platformdirs 4.14.5 (MIT), pytokens 0.4.1 (MIT).
 
+## The product tour's voice
+
+The product tour's voice clips (`app/uat/tour/voice/`, Ogg Opus, made by `make tour-voice`) are
+audio made by Google Cloud Text-to-Speech, with the voices `tool/uat/tour_voice.py` names, under
+the owner's Google Cloud account ([`docs/uat.md`](docs/uat.md#narration)). They are not code, and they are not
+under this repository's MIT licence (D-28 in [`.planning/PROJECT.md`](.planning/PROJECT.md),
+decided by the owner on 13 December 2026): this repository gives no licence for them, and they may
+not be used to train or improve speech models
+([`app/uat/tour/voice/README.md`](app/uat/tour/voice/README.md)). Google Cloud's [service
+terms](https://cloud.google.com/terms/service-terms), as far as they were read on 13 December 2026,
+say that the output of its generative AI services ("Generated Output") is Customer Data, in which
+Google asserts no ownership of new intellectual property (section 20(a)), and that the customer
+will not use output from an AI/ML Service, or allow its End Users to, to create or improve models
+similar to a Google Model (section 17(b)). Whether Text-to-Speech is a generative AI service or an
+AI/ML service under those terms was not confirmed, no section on Text-to-Speech itself was found,
+and its FAQ did not load; the question is on the lawyer's list
+([legal review](docs/roadmap/legal-review.md#design)). The tour's music is made by code in this
+repository and needs no entry here.
+
 ## Copyleft
 
 | Package                                          | Licence           | Where                                                                                                              | What it asks of us                      |
@@ -293,6 +313,8 @@ Found while compiling this page. Closed since (checked on 2026-11-08):
 
 Still open:
 
+- Google Cloud's terms for the product tour's voice clips, read only in part
+  ([above](#the-product-tours-voice)).
 - `MmIcons.ttf` has no copyright, licence or licence-URL entries in its name
   table; the icon build (`tool/design/build_icons.py`) could write the Lucide
   copyright there. The notice ships as text through the licence page meanwhile.

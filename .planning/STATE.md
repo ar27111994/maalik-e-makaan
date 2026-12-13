@@ -9,6 +9,56 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 
 ## Current Position (2026-12-12)
 
+- **The product tour is narrated in English and Urdu (13 December 2026).** The owner chose Charon, a
+  Chirp 3 HD voice of Google Cloud Text-to-Speech, for both languages, from eight voices on a
+  listening page. The tour's words have one source, `app/uat/tour/narration.json`, which the spec's
+  captions and closing card read (the two amounts are said in rupees). `make tour-voice`
+  (`tool/uat/tour_voice.py`, standard library) makes an Ogg Opus clip for each line in each
+  language, about 400 kB in all, committed with a manifest of their words, voice, hashes, lengths
+  and speech starts, because CI holds no key (on the owner's cloud environment the network adds it
+  to each request, as a network secret). It makes a clip again only when it is missing or out of
+  date, since the service does not always say a line the same way. Each caption is held for its
+  reading time or, if longer, for the longer of its two clips with a 250 ms lead and a 450 ms tail,
+  which took the tour from about 75 to about 88 seconds. `tour_video.py` writes
+  `maalik-e-makaan-tour-en.mp4` and `-ur.mp4` beside the music-only file from the same picture: each
+  first word placed to the sample, the music ducked 11 dB by an envelope worked out from the clips'
+  places, the mix at -16 LUFS, AAC-LC; it checks each clip's place, its end inside its caption and
+  its level over the music. Two runs of 13 December (88.0 and 87.2 seconds), measured apart from the
+  tool, found each caption on the frame `tour.json` marks (by its colour), every first word within
+  0.1 ms of 250 ms after it, -16.0 and -16.1 LUFS with true peaks of -2.3 and -2.4 dBTP, the voice
+  11.4 to 16.6 dB over the music and the music 11.0 to 11.3 dB down; encoding the same frames again
+  made byte-identical files. After review, each caption is held from its first frame as Chrome
+  painted it (the paint had taken 11 to 34 ms off the tail), `tour_video.py` checks every clip's
+  place before the mix, with the tail less a frame, and the closing card shows its line from
+  `narration.json`. A third run (88.0 seconds), measured apart from the tool, found every caption up
+  443 to 473 ms after its longer clip (405 to 448 ms in the run before), every first word within 0.1
+  ms of its place, -16.1 LUFS and -2.3 dBTP in both languages, and the closing card pixel for pixel
+  the one before. CI's `product-tour` artifact carries the three videos and the poster
+  (`docs/uat.md`, Narration). The owner listened to all three videos on 13 December, the Urdu
+  accent, the brand name, Raast, rupees, Zafar Mobiles and the two amounts included, and passed
+  them ("Done. Good to go"). The clips are committed to this public
+  repository outside its MIT licence (D-28, `app/uat/tour/voice/README.md`); what Google Cloud's
+  terms allow for Text-to-Speech audio is still open, on the lawyer's list.
+
+- **The product tour is on-brand and has an original music bed (13 December 2026).** `make tour`
+  (#158) records the release web build through the demo portfolio as its two people use it, Imran
+  in Urdu and Ahmed in English, into a video of about 75 seconds (886 × 1920, 30 frames a second,
+  H.264) and a poster; CI's `uat` job uploads both as the `product-tour` artifact on every run
+  (`docs/uat.md`, Product tour). The owner asked on 13 December for the overlays to use only the
+  design system, and whether to add a background track. The captions, cards and touch dot now
+  take every colour, size, radius and type value from a token, from `BRAND_LOCKUP` in
+  `website/src/lib/brand.ts` (the link-preview card's lockup, which `generate-og.ts` now reads;
+  its six images stayed byte-identical) or from the theme's focus overlay. Each caption is given
+  the controls its scene is about and fails rather than cover one: the two bottom-sheet scenes
+  now caption at the top. `tool/uat/tour_music.py` (standard library, rendered by `ffmpeg` from
+  its own tone and noise sources, no samples) composes a D-major music bed fitted to the video:
+  its phrases end at the phone change and its cadence on the closing card, both put on the frame
+  where the card goes up. It is mastered to -18 LUFS and -1.5 dBTP and muxed as AAC-LC at
+  256 kb/s and 48 kHz; `tour_video.py` checks the stream, its loudness, its timing and the
+  picture at both marks. The owner listened and passed it on 13 December (with the narration).
+  Still open: a 15 to 30-second cut for the App Store's app preview.
+  The narration (above) followed the same day.
+
 - **The store screenshots are goldens, so they follow the app.** The owner asked on 12 December
   2026 for the screenshots, a product video and a demo account, without moving to the .tech
   domain, and whether the screenshots would refresh each release.
@@ -30,7 +80,8 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   Linux, not a device: no status bar.
   Chosen over emulator and simulator captures, which this container cannot run and which would
   be a second mechanism beside the goldens. Still open for the owner: captions, the order, names
-  in Urdu script, and a second iPhone size if Apple asks. The video and the demo account follow.
+  in Urdu script, and a second iPhone size if Apple asks. The video is the product tour, below;
+  the demo account follows.
 
 - **The website shows the app's own screens, from the next release.** The home page (three: the
   dashboard, who owes what and one tenant's account) and the features page (one inside each of
@@ -880,7 +931,7 @@ and goes to https://app.mmakaan.app`, with the App Links file still answered the
 
 ## Active Decisions
 
-- PROJECT.md D-01…D-27 record the decisions, and P-01 and P-02 the open proposals. The ones that
+- PROJECT.md D-01…D-28 record the decisions, and P-01 and P-02 the open proposals. The ones that
   carry most weight:
   - D-04: RLS plus composite foreign keys;
   - D-05: exact money;
@@ -920,7 +971,11 @@ and goes to https://app.mmakaan.app`, with the App Links file still answered the
     pins its first step, alone, in `MmActionBar`: the receipt's "Share receipt" (a voided one's
     "Open the ledger") and the tax-year statement's "Share PDF", with "Share CSV" after the
     figures, off the first screen for everyone; the year's field and the not-tax-advice note are
-    shorter in both languages; the tenancy's statement keeps its app-bar icon.
+    shorter in both languages; the tenancy's statement keeps its app-bar icon;
+  - D-28 (the owner, 2026-12-13, "Ok"): the product tour's 22 voice clips in `app/uat/tour/voice/`
+    are committed outside the MIT licence, with a note that they may not be used to train or
+    improve speech models; `LICENSE` is unchanged, and what Google Cloud's terms allow for
+    Text-to-Speech audio is on the lawyer's list.
 - Open proposals, waiting for the owner: P-01 automatic WhatsApp reminders (against D-11); P-02
   Raast Request-to-Pay and open banking (against "recorded, not processed"). The website's promise
   of no analytics is withdrawn by D-18; its new text waits for the lawyer's review.

@@ -18,6 +18,24 @@ export const MARK_TILE_RADIUS = 8;
 export const MARK_GLYPH_PATH =
   "M6 24V18H4L12 6L16 12L20 6L28 18H26V24H22V16.5A2 2 0 0 0 18 16.5V24H14V16.5A2 2 0 0 0 10 16.5V24Z";
 
+/**
+ * The brand's lockup, the mark beside the name in both scripts, in CSS px: the
+ * sizes the link-preview cards (scripts/generate-og.ts) set it in, and the
+ * product tour's title and closing cards (app/uat/support/tour.ts, which reads
+ * this object as plain number literals) take. The Urdu name is the Nastaliq
+ * wordmark (D-19) wherever it stands as the brand.
+ */
+export const BRAND_LOCKUP = {
+  /** The mark's tile. */
+  mark: 72,
+  /** مالکِ مکان leading, in the wordmark. */
+  urduName: 44,
+  /** The other script's name, after the one that leads. */
+  secondaryName: 30,
+  /** Maalik-e-Makaan leading. */
+  englishName: 40,
+} as const;
+
 /** A standalone SVG of the mark, for favicons and app icons. */
 export function markSvg({
   tile,

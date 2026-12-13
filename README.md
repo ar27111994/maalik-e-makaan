@@ -180,5 +180,6 @@ for bugs and ideas.
 
 [MIT](LICENSE) © 2026 AR LABS (SMC-PRIVATE) LIMITED ([AR Labs](https://ar27111994.dev/),
 [LinkedIn](https://www.linkedin.com/company/ar27111994)), registered with the SECP (CUIN
-0361950). The third-party packages and fonts the project uses, and
-what their licences ask, are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+0361950). The MIT licence does not cover the product tour's voice clips in `app/uat/tour/voice/`
+([their note](app/uat/tour/voice/README.md)). The third-party packages and fonts the project uses, and what their licences ask, are listed in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
