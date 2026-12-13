@@ -599,6 +599,29 @@ class FfmpegTest(unittest.TestCase):
         self.assertEqual(command[command.index("-c:a") + 1], "pcm_f32le")
         self.assertEqual(command[-1], "o.wav")
 
+    def test_the_tests_read_a_graph_with_the_option_the_installed_ffmpeg_takes(self) -> None:
+        # samples() renders the room's graph as render_command() does: -filter_complex_script
+        # is deprecated from 7.0 and gone in 9.0.
+        for banner in (
+            "ffmpeg version 6.1.1-3ubuntu5",
+            "ffmpeg version 7.1",
+            "ffmpeg version 9.0.3",
+        ):
+            option = tour_music.script_option(tour_music.ffmpeg_version(banner))
+            with (
+                self.subTest(banner=banner),
+                tempfile.TemporaryDirectory() as temp,
+                mock.patch.object(tour_music, "run_version", return_value=banner),
+                mock.patch.object(
+                    subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"", b"")
+                ) as run,
+            ):
+                graph = Path(temp) / "g.graph"
+                samples(graph, "anullsrc[out]\n")
+                command = run.call_args.args[0]
+                self.assertIn(option, command)
+                self.assertEqual(command[command.index(option) + 1], str(graph))
+
     def test_loudnorm_measures_then_goes_linear(self) -> None:
         self.assertEqual(tour_music.loudnorm(), "loudnorm=I=-18:TP=-2.0:LRA=11:print_format=json")
         measured = {
@@ -678,7 +701,8 @@ def samples(path: Path, graph: str | None = None) -> list[float]:
         command += ["-i", str(path)]
     else:
         path.write_text(graph, encoding="utf-8")
-        command += ["-filter_complex_script", str(path), "-map", "[out]"]
+        version = tour_music.ffmpeg_version(tour_music.run_version())
+        command += [tour_music.script_option(version), str(path), "-map", "[out]"]
     done = subprocess.run(  # noqa: S603 - ffmpeg from PATH, on a test's own file
         [*command, "-f", "f32le", "-"], check=True, capture_output=True
     )
