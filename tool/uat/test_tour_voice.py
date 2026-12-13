@@ -13,6 +13,7 @@ import io
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -89,12 +90,23 @@ class CommittedClipsTest(unittest.TestCase):
         self.assertLess(total, CLIPS_BUDGET, "the clips have grown past their budget")
 
     def test_no_voice_says_rs_for_rupees(self) -> None:
-        # A voice reads "Rs" as letters; the spoken words say "rupees" (روپے in Urdu).
+        # A voice may read "Rs" as letters, so the spoken words say "rupees" (روپے in Urdu).
         for line in self.lines:
             with self.subTest(line.id):
                 self.assertNotRegex(line.spoken("en"), r"\bRs\b")
                 if "Rs" in line.english.split():
                     self.assertIn("rupees", line.spoken("en"))
+
+    def test_each_voice_says_its_captions_figures(self) -> None:
+        # The clips follow the spoken words, so a caption's amount changed without its spoken
+        # words passes every other check while the voice says the old one.
+        figures = re.compile(r"\d[\d,]*\d|\d")
+        for line in self.lines:
+            for language, caption in (("en", line.english), ("ur", line.urdu)):
+                with self.subTest(line.id, language=language):
+                    self.assertEqual(
+                        figures.findall(line.spoken(language)), figures.findall(caption)
+                    )
 
     def test_each_clip_starts_its_speech_before_it_ends(self) -> None:
         for entry in self.entries:
@@ -427,6 +439,17 @@ class StaleTest(ToolCase):
             reason, r"^en/02-two\.ogg: measures \d+ ms with speech from \d+ ms, not 1 ms from 0 ms$"
         )
 
+    def test_a_clip_that_cannot_be_measured(self) -> None:
+        def measure(path: Path) -> tuple[int, int]:
+            if path.name == "02-two.ogg" and path.parent.name == "ur":
+                raise ValueError("there is no speech in the clip")
+            return fake_measure(path)
+
+        self.assertEqual(
+            self.reasons(measure=measure),
+            ["ur/02-two.ogg: cannot be measured: there is no speech in the clip"],
+        )
+
     def test_a_clip_no_line_has_and_a_stray_file(self) -> None:
         lines = self.lines([LINES[0], LINES[2]])
         (self.voice / "ur" / "09-old.ogg").write_bytes(b"OggS")
@@ -524,6 +547,47 @@ class MakeTest(ToolCase):
         self.assertEqual(self.make(self.lines(), resumed), 3)
         self.assertEqual(resumed.said(), ["دو", "The end.", "ختم"])
 
+    def test_a_new_clip_with_no_speech_is_named_and_leaves_the_old_one(self) -> None:
+        self.make(self.lines(), FakeService())
+        old = (self.voice / "en" / "02-two.ogg").read_bytes()
+        before = self.entries()
+        changed = self.lines([LINES[0], {**LINES[1], "spokenEnglish": "Two, said."}, LINES[2]])
+
+        def measure(path: Path) -> tuple[int, int]:
+            if b"Two, said." in path.read_bytes():
+                raise ValueError("there is no speech in the clip")
+            return fake_measure(path)
+
+        with self.assertRaisesRegex(
+            ValueError, r"^en/02-two\.ogg: there is no speech in the clip$"
+        ):
+            self.make(changed, FakeService(), measurer=measure)
+        self.assertEqual((self.voice / "en" / "02-two.ogg").read_bytes(), old)
+        self.assertEqual(self.entries(), before)
+        self.assertEqual(sorted(path.name for path in (self.voice / "en").iterdir()),
+                         ["01-one.ogg", "02-two.ogg", "03-end.ogg"])  # fmt: skip
+
+    def test_a_current_clip_that_cannot_be_measured_is_named(self) -> None:
+        self.make(self.lines(), FakeService())
+
+        def measure(path: Path) -> tuple[int, int]:
+            raise subprocess.CalledProcessError(1, ["ffmpeg"])
+
+        with self.assertRaisesRegex(
+            ValueError, r"^en/01-one\.ogg: ffmpeg cannot decode it \(exit 1\)$"
+        ):
+            self.make(self.lines(), FakeService(), measurer=measure)
+
+    def test_a_new_file_left_behind_is_a_stray_and_removed(self) -> None:
+        self.make(self.lines(), FakeService())
+        (self.voice / "en" / ".02-two.new.ogg").write_bytes(b"OggS half")
+        self.assertIn(
+            "en/.02-two.new.ogg: no line in narration.json has this file",
+            [str(item) for item in tour_voice.stale(self.lines(), self.entries(), self.voice)],
+        )
+        self.make(self.lines(), FakeService())
+        self.assertFalse((self.voice / "en" / ".02-two.new.ogg").exists())
+
     def test_sends_the_key_it_is_given_and_none_otherwise(self) -> None:
         keyed = FakeService()
         self.make(self.lines(), keyed, key="from-elsewhere")
@@ -593,6 +657,28 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual(duration, len(samples) * 1000 // tour_voice.RATE)
         self.assertAlmostEqual(duration, 1000, delta=30)
         self.assertAlmostEqual(speech, 400, delta=20)
+
+    def test_a_clip_with_no_speech_is_named(self) -> None:
+        need_ffmpeg(self)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "silent.ogg"
+            subprocess.run(  # noqa: S603 - ffmpeg making a fixture
+                [  # noqa: S607 - ffmpeg from the path, as tour_voice.decode() runs it
+                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin",
+                    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=1", "-c:a", "libopus",
+                    "-b:a", "32k", str(path),
+                ],
+                check=True,
+            )  # fmt: skip
+            with self.assertRaisesRegex(
+                ValueError, r"^ur/09-silent\.ogg: there is no speech in the clip$"
+            ):
+                tour_voice.measured(tour_voice.measure, path, "ur/09-silent.ogg")
+            (Path(directory) / "broken.ogg").write_bytes(b"OggS not a clip")
+            with self.assertRaisesRegex(ValueError, r"^en/09-broken\.ogg: ffmpeg cannot decode"):
+                tour_voice.measured(
+                    tour_voice.measure, Path(directory) / "broken.ogg", "en/09-broken.ogg"
+                )
 
 
 class MainTest(ToolCase):

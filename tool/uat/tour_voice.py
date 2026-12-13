@@ -117,6 +117,10 @@ class Entry:
     speechStartMs: int  # noqa: N815
 
 
+# What measures a clip: its length and where its speech starts, in ms (measure()).
+Measurer = Callable[[Path], tuple[int, int]]
+
+
 @dataclass(frozen=True)
 class Stale:
     """A clip that is missing or out of date, and why."""
@@ -227,7 +231,7 @@ def stale(
     lines: list[Line],
     entries: list[Entry],
     directory: Path,
-    measure: Callable[[Path], tuple[int, int]] | None = None,
+    measure: Measurer | None = None,
 ) -> list[Stale]:
     """Every clip of [lines] that is missing or out of date, and every clip no line has.
 
@@ -268,7 +272,11 @@ def stale(
             elif sha256((directory / name).read_bytes()) != entry.fileSha256:
                 found.append(Stale(name, "the file is not the one the manifest records"))
             elif measure is not None:
-                duration, speech = measure(directory / name)
+                try:
+                    duration, speech = measure(directory / name)
+                except (ValueError, subprocess.CalledProcessError) as error:
+                    found.append(Stale(name, f"cannot be measured: {unmeasurable(error)}"))
+                    continue
                 if (duration, speech) != (entry.durationMs, entry.speechStartMs):
                     found.append(
                         Stale(
@@ -392,6 +400,22 @@ def measure(path: Path) -> tuple[int, int]:
     return len(samples) * 1000 // RATE, speech_start(samples)
 
 
+def measured(measurer: Measurer, path: Path, name: str) -> tuple[int, int]:
+    """[measurer]'s length and speech start of [path]; a ValueError names the clip, [name], when
+    it has no speech or ffmpeg cannot decode it."""
+    try:
+        return measurer(path)
+    except (ValueError, subprocess.CalledProcessError) as error:
+        raise ValueError(f"{name}: {unmeasurable(error)}") from error
+
+
+def unmeasurable(error: ValueError | subprocess.CalledProcessError) -> str:
+    """Why a clip could not be measured: it has no speech, or ffmpeg cannot decode it."""
+    if isinstance(error, subprocess.CalledProcessError):
+        return f"ffmpeg cannot decode it (exit {error.returncode})"
+    return str(error)
+
+
 def make(
     lines: list[Line],
     directory: Path,
@@ -399,7 +423,7 @@ def make(
     everything: bool = False,
     transport: Transport = post,
     key: str | None = None,
-    measurer: Callable[[Path], tuple[int, int]] = measure,
+    measurer: Measurer = measure,
     log: Callable[[str], None] = print,
 ) -> int:
     """Makes every clip of [lines] that is missing or out of date (all of them with
@@ -417,7 +441,7 @@ def make(
             name = clip_path(line.id, language)
             if not everything and name not in out_of_date:
                 entry = entries[(line.id, language)]
-                duration, speech = measurer(directory / name)
+                duration, speech = measured(measurer, directory / name, name)
                 if (duration, speech) != (entry.durationMs, entry.speechStartMs):
                     entries[(line.id, language)] = replace(
                         entry, durationMs=duration, speechStartMs=speech
@@ -430,8 +454,17 @@ def make(
             clip = synthesise(body, transport, key)
             path = directory / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(clip)
-            duration, speech = measurer(path)
+            # Measured before it takes its place: a clip with no speech leaves the one it would
+            # replace, and its entry, as they were. (Left behind by a crash, the new file is a
+            # stray, and the next run removes it.)
+            new = path.with_name(f".{path.stem}.new{EXTENSION}")
+            new.write_bytes(clip)
+            try:
+                duration, speech = measured(measurer, new, name)
+            except Exception:
+                new.unlink(missing_ok=True)
+                raise
+            new.replace(path)
             entries[(line.id, language)] = Entry(
                 line.id, language, VOICES[language]["languageCode"], VOICES[language]["name"],
                 text, sha256(body), name, sha256(clip), duration, speech,
