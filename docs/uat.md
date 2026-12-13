@@ -529,9 +529,11 @@ needs 13.04 to 30 seconds before the closing card (five bars at 92 beats a minut
 64), and fails, naming the nearest fit, outside them.
 
 It is mastered to -18 LUFS integrated with true peaks at or under -1.5 dBTP, and muxed as
-stereo AAC-LC at 256 kb/s and 48 kHz, the audio the App Store takes for an app preview. After the
-mux, `tour_video.py` checks the audio stream (codec, rate, two channels laid out as stereo, its
-track enabled, length within 0.05 s of the video), its loudness and true peak (`ebur128`), that it is balanced and free of hiss and rumble,
+stereo AAC-LC at 48 kHz, the audio the App Store takes for an app preview, with Apple's 256 kb/s
+as the encoder's target: the stream averages a little less, and no check reads its bit rate
+([Its bit rates](#app-store-preview)). After the mux, `tour_video.py` checks the audio stream
+(codec, rate, two channels laid out as stereo, its track enabled, length within 0.05 s of the
+video), its loudness and true peak (`ebur128`), that it is balanced and free of hiss and rumble,
 and that the music lines up with the phone change and the closing card to within 15 ms. It also
 checks the picture at those two frames: it must change there and then hold still, or the mark is
 not where the card goes up.
@@ -615,7 +617,7 @@ envelope worked out from the clips' places: down over 250 ms ending at the first
 clip's end and back up over 250 ms, and held down between two clips whose ramps would meet. There
 is no compressor, so the same inputs make the same file. The mix is brought to -16 LUFS by one
 gain, its peaks held at -2.5 dBFS by a limiter working at four times the sample rate, and muxed as
-the music-only file is: stereo AAC-LC at 256 kb/s and 48 kHz.
+the music-only file is: stereo AAC-LC at 48 kHz, with 256 kb/s the encoder's target.
 
 **The checks.** `tour_video.py` stops before the mix, naming `make tour-voice`, when a clip is out
 of date, and naming each clip and its file when a clip does not fit its place: it would start
@@ -687,15 +689,25 @@ prints it on the preview's line as a time code with its frame and second, for ex
 `poster frame 00:00:14:21 (frame 441, 14.700 s)`. Apple's own example of a time code,
 `00:00:05:00`, does not say what the last field counts, so pick the frame by its second.
 
-**Its bit rate.** Apple gives 10 to 12 Mb/s as the target for H.264. The app's flat screens need
+**Its bit rates.** Apple gives 10 to 12 Mb/s as the target for H.264. The app's flat screens need
 far less (about a quarter of a megabit a second at the tour's quality), and x264 does not pad an
 average rate up to a target. If App Store Connect ever refuses the file for it, a constant rate
 reaches the target: `-b:v 10M -minrate 10M -maxrate 10M -bufsize 20M -x264-params nal-hrd=cbr`
-in place of `-crf 20` gave 9.93 Mb/s and 34.3 MB for a cut of this length, still at Level 4.0.
+in place of `-crf 20` gave 9.93 Mb/s and 34.2 MB for this cut, still at Level 4.0.
 `CommandsTest` refuses `-x264-params` in the encode today, because a reference-frame setting there
 could break Level 4.0's limits while the stream still claimed 4.0, so that change would update
 the test; `AppStoreTest` reads the limits that matter from the stream's own headers
 (`trace_headers`).
+
+For the sound Apple gives "256kbps AAC". The mux asks `ffmpeg`'s AAC encoder for 256 kb/s
+(`-b:a 256k`), and the stream averages less, and less for the music alone than with a voice: in
+the run of 13 December 2026, 235,756 b/s for the music-only preview and 249,847 and 253,329 b/s
+for the narrated ones (239,507 to 255,693 b/s for the tour's three files), each file's `esds` box
+giving 256,000 as the most. A higher target hardly moves it: 320k gave 242,869 b/s for the
+music-only preview. No check reads the sound's bit rate, so this and the video's target are the
+figures of Apple's the files do not meet. If App Store Connect ever refuses a file for its sound,
+it needs an AAC encoder that holds 256 kb/s throughout; `ffmpeg`'s own has not done so here, and
+no other has been tried.
 
 ### In CI
 

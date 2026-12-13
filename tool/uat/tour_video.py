@@ -31,8 +31,10 @@ while it downloads.
 Then the music (tool/uat/tour_music.py) is made to fit it: the video's
 length, the change of phone (the second segment's start) and the closing
 card (the first frame painted after the tour's closing mark), on the
-video's frames. It is muxed in as AAC-LC at 256 kb/s, 48 kHz stereo (what the App
-Store takes for an app preview's sound), with the video stream copied, and
+video's frames. It is muxed in as AAC-LC, 48 kHz stereo (what the App Store
+takes for an app preview's sound), with the App Store's 256 kb/s as the
+encoder's target (the stream averages a little less, and no check reads its
+rate: docs/uat.md, App Store preview), with the video stream copied, and
 the result is checked again, the file and its tracks too: one audio stream
 of that kind (stereo), as long as the video, at -18 LUFS (+- 0.5) with a true
 peak under -1.5 dBTP (ebur128), little above 6 kHz or below 60 Hz, left and
@@ -122,7 +124,8 @@ KINDS = ("video", "audio")
 # other turns or flips the picture as it is shown, so a viewer would not see what the checks
 # read: turned 90 degrees, an 886 x 1920 picture shows as 1920 x 886.
 AS_CODED = (65536, 0, 0, 0, 65536, 0, 0, 0, 1 << 30)
-# The soundtrack in the MP4: AAC-LC, 48 kHz stereo, at the App Store's rate.
+# The soundtrack in the MP4: AAC-LC, 48 kHz stereo, with the App Store's 256 kb/s as the
+# encoder's target. ffmpeg's AAC encoder averages under it (docs/uat.md, App Store preview).
 AUDIO_RATE = 48_000
 AUDIO_BITRATE = "256k"
 # Its checks: the audio as long as the video, the master's loudness after
