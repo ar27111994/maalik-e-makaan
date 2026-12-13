@@ -38,10 +38,11 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   release's screens with nothing copied. The words (`website/src/content/screenshots/`) carry no
   figures, names or dates, and the build fails on a golden that has no words in either language
   or no place in `website/src/lib/screenshots.ts`. The live site, built from v1.5.0, predates
-  the goldens, so it shows none until the next release. The Urdu goldens hide two things the
-  English show (the receipt's Share button and the tax-year statement's property card, under its
-  share buttons); the Urdu alt text says only what is visible, and an app change to those two
-  scenes would fix the stores and the site together.
+  the goldens, so it shows none until the next release. The Urdu goldens now show what the
+  English do: the receipt's Share button is pinned in a bar under it, and the tax-year
+  statement's figures sit above its single Share PDF button, with Share CSV after them (D-27).
+  At 320 dp in Urdu the tax-year figures are still below the first screen. The next release's
+  store copies need the hand upload (`docs/operations.md`, Releasing step 6).
 
 - **Relative links and anchors between the docs are now checked; nothing checked them before.**
   Pull requests #134, #146 and #148 each renamed this file's dated heading and left the two links
@@ -875,7 +876,7 @@ and goes to https://app.mmakaan.app`, with the App Links file still answered the
 
 ## Active Decisions
 
-- PROJECT.md D-01…D-26 record the decisions, and P-01 and P-02 the open proposals. The ones that
+- PROJECT.md D-01…D-27 record the decisions, and P-01 and P-02 the open proposals. The ones that
   carry most weight:
   - D-04: RLS plus composite foreign keys;
   - D-05: exact money;
@@ -910,7 +911,12 @@ and goes to https://app.mmakaan.app`, with the App Links file still answered the
     and its tag), and the release check is structural, not a reader of shell;
   - D-26 (the owner, 2026-11-23, "Go with the twin gables"): the mark is a filled house whose two
     gables make a capital M and whose two arched doorways make a small m, defined once in
-    `website/src/lib/brand.ts`; the app's icons, the favicons and the Open Graph cards draw it.
+    `website/src/lib/brand.ts`; the app's icons, the favicons and the Open Graph cards draw it;
+  - D-27 (the agent, 2026-12-13, after the Urdu store screenshots hid them): a document's screen
+    pins sharing it, alone, in `MmActionBar`: the receipt's "Share receipt" and the tax-year
+    statement's "Share PDF", with "Share CSV" after the figures; the year's field and the
+    not-tax-advice note are shorter in both languages; the tenancy's statement keeps its app-bar
+    icon.
 - Open proposals, waiting for the owner: P-01 automatic WhatsApp reminders (against D-11); P-02
   Raast Request-to-Pay and open banking (against "recorded, not processed"). The website's promise
   of no analytics is withdrawn by D-18; its new text waits for the lawyer's review.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maalik_e_makaan/l10n/generated/app_localizations.dart';
 import 'package:maalik_e_makaan/src/core/failure.dart';
 import 'package:maalik_e_makaan/src/features/documents/data/document.dart';
 import 'package:maalik_e_makaan/src/features/documents/presentation/documents_section.dart';
@@ -12,6 +13,7 @@ import 'package:maalik_e_makaan/src/features/ledger/presentation/pdf/ledger_pdfs
 import 'package:maalik_e_makaan/src/features/ledger/presentation/receipt_screen.dart';
 import 'package:maalik_e_makaan/src/features/ledger/presentation/record_payment_screen.dart';
 import 'package:maalik_e_makaan/src/features/ledger/presentation/tenancy_ledger_screen.dart';
+import 'package:maalik_e_makaan/src/features/portfolios/data/portfolio.dart';
 import 'package:maalik_e_makaan/src/routing/routes.dart';
 import 'package:mm_core/mm_core.dart';
 import 'package:mm_ui/mm_ui.dart';
@@ -19,6 +21,39 @@ import 'package:mm_ui/mm_ui.dart';
 import '../../../../support/harness.dart';
 
 TestApp _asViewer() => TestApp(portfolios: const [gulbergAsViewer]);
+
+/// [gulberg], where the user is the accountant: records money, corrects
+/// none.
+TestApp _asAccountant() => TestApp(
+  portfolios: [
+    PortfolioMembership(
+      id: gulberg.id,
+      name: gulberg.name,
+      role: MemberRole.accountant,
+    ),
+  ],
+);
+
+/// The buttons in the screen's bar at the bottom.
+Finder get _inBar => find.descendant(
+  of: find.byType(MmActionBar),
+  matching: find.byType(MmButton),
+);
+
+/// The button labelled [label].
+MmButton _button(WidgetTester tester, String label) =>
+    tester.widget<MmButton>(find.widgetWithText(MmButton, label));
+
+/// [paymentId] in [app]'s ledger, now with Rs 4,500 of tax withheld.
+void _withTax(TestApp app, [String paymentId = 'pay-oct']) {
+  final payments = app.ledger.paymentsOf[aliLease.id]!;
+  final index = payments.indexWhere((p) => p.id == paymentId);
+  payments[index] = Payment.fromRow({
+    ...payments[index].toRow(),
+    'tax_withheld': '4500.00',
+    'tax_certificate_no': 'CPR-7',
+  });
+}
 
 Future<void> _tap(WidgetTester tester, String text) async {
   final target = find.text(text, findRichText: true).last;
@@ -593,6 +628,31 @@ void main() {
       expect(shown('MM-\u200B2026-\u200B00041'), findsOneWidget);
       expect(find.text('IBFT 778812'), findsOneWidget);
       expect(find.text('Rent, October 2026'), findsOneWidget);
+      // Sharing is pinned in the bar, the screen's one filled button.
+      expect(_inBar, findsOneWidget);
+      final share = tester.widget<MmButton>(_inBar);
+      expect(share.label, 'Share receipt');
+      expect(share.variant, MmButtonVariant.primary);
+      expect(
+        tester
+            .widgetList<MmButton>(find.byType(MmButton))
+            .where((button) => button.variant == MmButtonVariant.primary),
+        [share],
+      );
+      // The receipt's other actions follow it, in this order.
+      final thank = tester.getRect(find.text('Thank on WhatsApp'));
+      final ledger = tester.getRect(find.text('Open the ledger'));
+      final voiding = tester.getRect(find.text('Void payment'));
+      expect(thank.top, lessThan(ledger.top));
+      expect(ledger.top, lessThan(voiding.top));
+      expect(
+        _button(tester, 'Open the ledger').variant,
+        MmButtonVariant.tertiary,
+      );
+      expect(
+        tester.getRect(find.byType(MmReceipt)).bottom,
+        lessThan(thank.top),
+      );
       await _tap(tester, 'Share receipt');
       await _tap(tester, 'Share PDF');
       expect(app.made.single, ('receipt', DocumentLanguage.english));
@@ -604,13 +664,7 @@ void main() {
 
     testWidgets('tax withheld and credit show on the receipt', (tester) async {
       final app = TestApp();
-      final payments = app.ledger.paymentsOf[aliLease.id]!;
-      final index = payments.indexWhere((p) => p.id == 'pay-oct');
-      payments[index] = Payment.fromRow({
-        ...payments[index].toRow(),
-        'tax_withheld': '4500.00',
-        'tax_certificate_no': 'CPR-7',
-      });
+      _withTax(app);
       await pumpScreen(tester, receipt, app: app, size: size);
       expect(find.text('CPR-7'), findsOneWidget);
       expect(find.text('Total, with tax'), findsOneWidget);
@@ -631,6 +685,9 @@ void main() {
       expect(find.text('Payment voided.'), findsOneWidget);
       expect(shown('VOID: cancelled on 7 Nov 2026'), findsOneWidget);
       expect(find.text('Void payment'), findsNothing);
+      // A voided receipt leads back to the ledger, so the bar goes.
+      expect(find.byType(MmActionBar), findsNothing);
+      expect(find.text('Share voided receipt'), findsOneWidget);
     });
 
     testWidgets('a voided receipt leads back to the ledger first', (
@@ -638,17 +695,27 @@ void main() {
     ) async {
       final app = await pumpScreen(tester, () => receipt('pay-twice'));
       expect(find.text('Share receipt'), findsNothing);
+      expect(find.byType(MmActionBar), findsNothing);
       expect(
-        tester
-            .widget<MmButton>(find.widgetWithText(MmButton, 'Open the ledger'))
-            .variant,
+        _button(tester, 'Open the ledger').variant,
         MmButtonVariant.primary,
+      );
+      expect(
+        _button(tester, 'Share voided receipt').variant,
+        MmButtonVariant.secondary,
+      );
+      expect(
+        tester.getRect(find.text('Open the ledger')).top,
+        lessThan(tester.getRect(find.text('Share voided receipt')).top),
       );
       await _tap(tester, 'Share voided receipt');
       await _tap(tester, 'Share PDF');
       expect(app.made.single, ('receipt', DocumentLanguage.english));
+      expect(app.sharer.shared.single.fileName, 'receipt-MM-2026-00038.pdf');
       // No proof is added to a voided payment.
       expect(find.text('Add document'), findsNothing);
+      await _tap(tester, 'Open the ledger');
+      expect(routeShown(Routes.ledger(aliLease.id)), findsOneWidget);
     });
 
     testWidgets('a payment keeps its proof among its documents', (
@@ -674,9 +741,76 @@ void main() {
       await pumpScreen(tester, receipt, app: _asViewer(), size: size);
       expect(find.text('Void payment'), findsNothing);
       expect(find.text('Thank on WhatsApp'), findsNothing);
-      await pumpScreen(tester, () => receipt('nope'));
+      expect(tester.widget<MmButton>(_inBar).label, 'Share receipt');
+      expect(
+        _button(tester, 'Open the ledger').variant,
+        MmButtonVariant.tertiary,
+      );
+      final missing = await pumpScreen(tester, () => receipt('nope'));
       expect(find.text('This receipt could not be loaded'), findsOneWidget);
+      expect(find.byType(MmActionBar), findsNothing);
+      bool asked(Call call) => call.$1 == 'payment' && call.$2.first == 'nope';
+      final tries = missing.ledger.calls.where(asked).length;
+      await _tap(tester, 'Try again');
+      expect(missing.ledger.calls.where(asked).length, tries + 1);
+      expect(find.byType(MmActionBar), findsNothing);
     });
+
+    testWidgets('accountants share and thank, and void nothing', (
+      tester,
+    ) async {
+      await pumpScreen(tester, receipt, app: _asAccountant(), size: size);
+      expect(tester.widget<MmButton>(_inBar).label, 'Share receipt');
+      expect(find.text('Thank on WhatsApp'), findsOneWidget);
+      expect(find.text('Open the ledger'), findsOneWidget);
+      expect(find.text('Void payment'), findsNothing);
+    });
+
+    testWidgets('no bar until the receipt is shown', (tester) async {
+      final app = TestApp();
+      app.ledger.gate.close();
+      await pumpScreen(tester, receipt, app: app, settle: false);
+      expect(find.byType(MmSkeleton), findsOneWidget);
+      expect(find.byType(MmActionBar), findsNothing);
+      app.ledger.gate.open();
+      await tester.pumpAndSettle();
+      expect(find.byType(MmActionBar), findsOneWidget);
+    });
+
+    // However tall the raseed grows (Urdu's lines, large text, tax
+    // withheld), sharing it is on the first screen of a small phone.
+    for (final width in const [320.0, 360.0]) {
+      for (final variant in const [MmVariant.light, MmVariant.urdu]) {
+        for (final textScale in const [1.0, 2.0]) {
+          testWidgets('sharing stays in view on a ${width.round()} dp phone '
+              '(${variant.name}, ${textScale.round() * 100}% text)', (
+            tester,
+          ) async {
+            final app = TestApp(language: variant.locale.languageCode);
+            _withTax(app);
+            await pumpScreen(
+              tester,
+              receipt,
+              app: app,
+              variant: variant,
+              size: Size(width, 640),
+              textScale: textScale,
+            );
+            final label = lookupAppLocalizations(variant.locale)
+                .shareReceiptAction;
+            final share = find.descendant(
+              of: find.byType(MmActionBar),
+              matching: find.widgetWithText(MmButton, label),
+            );
+            expect(share, findsOneWidget);
+            final window = Offset.zero & Size(width, 640);
+            final rect = tester.getRect(share);
+            expect(window.intersect(rect), rect);
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+    }
   });
 
   group('the deposit', () {

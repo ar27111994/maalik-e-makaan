@@ -271,7 +271,7 @@ test("the product tour", async ({ browser, baseURL }) => {
   await ahmedFilm.offscreen(async () => {
     await expect(ahmed.getByRole("heading", { name: "Tax-year statement" })).toBeAttached();
     await expect(ahmed.getByLabel("Loading the tax year")).toHaveCount(0);
-    // The share buttons come with a statement that has figures in it.
+    // The PDF share comes with a statement that has figures in it.
     await expect(button(ahmed, "Share PDF")).toBeAttached();
     await expectNothingPersonal(ahmed, "the tax-year statement");
   });

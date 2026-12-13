@@ -311,6 +311,12 @@ Notes on composing them:
   card's words and its padding, ink and focus ring reach 16 dp into the card's padding. Give
   it at least 16 dp of unclipped space on its start side (an `MmCard`'s padding is exactly
   that); in a clipping container, or one with less padding, its focus ring would be cut.
+- **A document's screen pins sharing it.** A screen that shows one document (the receipt, the
+  tax-year statement) scrolls it in `MmPage`'s body and gives `MmActionBar` one action,
+  sharing it. Another format of it (a CSV file) and the record's other actions follow the
+  document in the body. A screen about something else that can also make a document (a
+  tenancy's statement) keeps that in its app bar. Two long labels stack on a phone (in Urdu,
+  always below about 400 dp), so a pair in the bar costs a button's height.
 - **Text fields follow their text's direction.** `MmTextField` runs its text in the direction
   of its first letter (Urdu typed in the English UI right to left), with the label in the UI's
   direction; `leftToRight` fields stay left to right. A one-line field keeps the text at the

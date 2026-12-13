@@ -343,6 +343,12 @@ receipt's edge is straight with a perforation, not rounded.
 - **Nameplate:** the property name on a brass-bordered plate in property headers.
 - **Receipt:** paper surface, perforated top edge, brass seal with the receipt number; the same
   layout prints to PDF.
+- **Sharing a document:** a screen that shows one document to hand on (a receipt, the tax-year
+  statement) scrolls it and pins sharing it, alone, in the bar at the bottom, so it stays within
+  thumb reach however long the document grows in Urdu or at large text. The record's other
+  actions and another format of the document follow it. A screen about something else that
+  makes a document keeps that action in its app bar. A voided receipt, whose first step is back
+  to the ledger, has no bar.
 - **Empty, error and loading states:** say what happened and the next step in one sentence,
   with one action; skeletons, not spinners, for lists.
 - **Focus:** keyboard focus is a 2 dp ring in `focus`. Outlined and text controls and fields

@@ -7430,7 +7430,19 @@
   },
   "taxYearOption": "Tax year {endYear}: July {startYear} to June {endYear}",
   "@taxYearOption": {
-    "description": "A tax year in a list.",
+    "description": "A tax year in a list with no Tax year label above it (the export sheet). Keep in step with taxYearChoice.",
+    "placeholders": {
+      "endYear": {
+        "type": "String"
+      },
+      "startYear": {
+        "type": "String"
+      }
+    }
+  },
+  "taxYearChoice": "{endYear} (July {startYear} to June {endYear})",
+  "@taxYearChoice": {
+    "description": "A tax year as an option of the tax-year statement's field, under its label Tax year: the year it ends in, then its months. Keep in step with taxYearOption.",
     "placeholders": {
       "endYear": {
         "type": "String"
@@ -7452,7 +7464,7 @@
   "@notTaxAdviceTitle": {
     "description": "Heading of the warning on tax statements."
   },
-  "notTaxAdviceBody": "These figures come from your records, to help your tax adviser. They are not a tax calculation: the app never works out the tax you owe.",
+  "notTaxAdviceBody": "These figures come from your records, for your tax adviser. The app never works out the tax you owe.",
   "@notTaxAdviceBody": {
     "description": "Warning on tax statements: informational only."
   },
