@@ -44,6 +44,7 @@ from fact_sources import (
     SECURITY,
     SUPABASE_CONFIG,
     TLA_DIR,
+    TOUR_MUSIC,
     WEBSITE_LOCK,
     WEBSITE_PACKAGE,
     Origins,
@@ -285,6 +286,11 @@ def render_app_origin(repo: Repo) -> str:
     return f"<{repo.origins().app}>"
 
 
+def render_tour_ffmpeg(repo: Repo) -> str:
+    major, minor = repo.tour_ffmpeg()
+    return f"{code('ffmpeg')} {major}.{minor} or later"
+
+
 FACTS: tuple[Fact, ...] = (
     Fact(
         "G1",
@@ -447,6 +453,15 @@ FACTS: tuple[Fact, ...] = (
         (ORIGINS,),
         (README, OPERATIONS, WEBSITE_README),
         render_app_origin,
+    ),
+    Fact(
+        "G19",
+        "tour-ffmpeg-min",
+        "inline",
+        f"{TOUR_MUSIC} OLDEST_FFMPEG",
+        (TOUR_MUSIC,),
+        (COMMANDS, UAT),
+        render_tour_ffmpeg,
     ),
 )
 

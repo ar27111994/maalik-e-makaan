@@ -48,6 +48,7 @@ SUPABASE_CONFIG = "supabase/config.toml"
 MM_VARIANTS = "packages/mm_ui/test/support/harness.dart"
 TLA_DIR = "formal/tla"
 ORIGINS = "contracts/origins.json"
+TOUR_MUSIC = "tool/uat/tour_music.py"
 
 # The pins ci.yml's env sets, which other workflows repeat (C11 holds the copies equal).
 TOOLCHAIN_VARS = (
@@ -654,6 +655,17 @@ def parse_mm_variants(text: str) -> tuple[str, ...]:
     if not names:
         raise SourceShapeError(MM_VARIANTS, "MmVariant has no value `  name(…)`")
     return tuple(names)
+
+
+def parse_tour_ffmpeg(text: str) -> tuple[int, int]:
+    """The oldest ffmpeg the product tour's music takes: `OLDEST_FFMPEG = (major, minor)`."""
+    found = re.findall(r"^OLDEST_FFMPEG = \((\d+), (\d+)\)$", text, re.M)
+    if len(found) != 1:
+        raise SourceShapeError(
+            TOUR_MUSIC, f"sets `OLDEST_FFMPEG = (major, minor)` {len(found)} times, not once"
+        )
+    major, minor = found[0]
+    return int(major), int(minor)
 
 
 def tla_models(tracked: Sequence[str]) -> tuple[str, ...]:
@@ -1301,6 +1313,9 @@ class Repo:
 
     def mm_variants(self) -> tuple[str, ...]:
         return self._cached("mm-variants", lambda: parse_mm_variants(self.text(MM_VARIANTS)))
+
+    def tour_ffmpeg(self) -> tuple[int, int]:
+        return self._cached("tour-ffmpeg", lambda: parse_tour_ffmpeg(self.text(TOUR_MUSIC)))
 
     def tla_models(self) -> tuple[str, ...]:
         return self._cached("tla-models", lambda: tla_models(self.tracked))

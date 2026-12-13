@@ -1,6 +1,6 @@
 # Owner actions
 
-Up to date as of 10 December 2026.
+Up to date as of 13 December 2026.
 
 Everything waiting on you, the owner: what only you can do, and the decisions only you can make.
 Each item says what to do, when it is done and what to tell the agent. Never send a password, a key,
@@ -33,7 +33,8 @@ actions](release-readiness.md#owner-actions) keeps the history.
   address](#check-the-old-web-app-address), [your phones](#check-the-links-on-your-phones), [a 1.4.3
   download](#check-a-143-download), [auto-renew for
   mmakaan.app](#turn-on-auto-renew-for-mmakaanapp-two-minutes), [the .tech
-  terms](#read-the-tech-funds-terms-you-accepted);
+  terms](#read-the-tech-funds-terms-you-accepted), [the product tour's
+  music](#listen-to-the-product-tours-music);
   [Checkly](#check-the-monitors-when-checklys-trial-ends) when its trial ends.
 - **Also:** [optional](#optional), [not sure if done](#not-sure-if-done), [standing
   rules](#standing-rules), [recently done](#recently-done).
@@ -405,6 +406,11 @@ the public security score, counts items 2 to 4
      the privacy page's line, in English and Urdu. A later candidate for the credits is Amazon
      Bedrock, when you choose the [AI providers](#later-decisions-not-due-yet), if a credit's
      terms cover it.
+6. **A voice for the product tour.** The tour has captions in English and Urdu and a music bed,
+   but no narration ([details](uat.md#soundtrack)). Keep it so, or add a voice: in Urdu, English
+   or both, and whose (yours, or someone you choose). Proposed: keep it without for now. The
+   captions carry everything said, and most people first watch a video muted; a voice would have
+   to be recorded again whenever a scene changes.
 
 ### Proposals P-01 and P-02
 
@@ -583,6 +589,28 @@ them. The agent's connector reads the plan as "Trial" (22 November 2026) but sho
 
 **Done when:** all three still run after the trial. **Then tell the agent:** the end date, and
 afterwards the plan's new name.
+
+### Listen to the product tour's music
+
+**Why:** the tour's music ([details](uat.md#soundtrack)) passes the checks `make tour` runs (its
+loudness and peaks, its balance, and its timing at the phone change and the closing card), but
+nobody has listened to it yet. You may send the video to other programmes, and a change to the
+music should not merge until a person has heard it.
+
+1. Download the `product-tour` artifact from the latest CI run on `main`, or from the pull request
+   that changes the music (Actions, CI, the run, Artifacts). Unzip it and play
+   `maalik-e-makaan-tour.mp4`.
+2. Play it once on a phone's own speaker and once on headphones. Listen for:
+   - the lead line's level against the keys: it should sit with them, not over them;
+   - the step in tempo when the phone changes to Ahmed's, about 34 seconds in;
+   - the low B in the bass under the Bm11 chord, and the bass in general: about a quarter of the
+     music's energy is in the octave from 62 to 125 Hz, which a phone speaker barely plays, so it
+     may sound thin there and full on headphones;
+   - the closing cadence, from Gm6 to D6/9, as the closing card goes up.
+3. Watch it once with the sound off: the captions should carry everything.
+
+**Done when:** you have heard it both ways. **Then tell the agent:** that the music is fine as it
+is, or what to change (quieter, a different ending, or no music at all).
 
 ## Optional
 

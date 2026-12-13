@@ -471,7 +471,8 @@ jobs:
     name: UAT (web app on the Supabase stack)
     runs-on: ubuntu-24.04
     # About 15 minutes: stack 3, Flutter web build 4, Playwright browser 1,
-    # the journeys 2, the product tour 3 (a database reset, the recording, the encoding).
+    # the journeys 2, the product tour 4 (a database reset, the recording, the encoding and
+    # its music).
     timeout-minutes: 25
     steps:
       # First, before anything connects out: take the stack's host ports out of the kernel's
@@ -515,8 +516,8 @@ jobs:
           UAT_SCREENSHOTS: ${{ runner.temp }}/uat-screenshots
         run: make test-uat
       # The product tour (docs/uat.md): the journeys' build, the seed reset, the
-      # story recorded, encoded and given its music. ffmpeg from Ubuntu (6.1 on
-      # 24.04, the oldest tour_music.py takes) when the image lacks it.
+      # story recorded, encoded and given its music. ffmpeg from Ubuntu 24.04's
+      # packages (the oldest release tour_music.py takes) when the image lacks it.
       - name: The product tour (make tour)
         env:
           UAT_SKIP_BUILD: "1"
@@ -547,8 +548,9 @@ jobs:
             app/uat/build/tour/maalik-e-makaan-tour.jpg
           if-no-files-found: error
           retention-days: 30
-      # A tour that failed: its frames up to the failure (about 50 MB), the
-      # screen as it was at each step.
+      # A tour that failed: its frames up to the failure, the screen as it was
+      # at each step, and the music's master and graph once they are made, for
+      # a sound check that fails (about 75 MB).
       - name: Upload the tour's frames
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -680,6 +680,23 @@ class WorkflowTest(unittest.TestCase):
 
 
 class VariantsModelsAndPostgresTest(unittest.TestCase):
+    def test_tour_ffmpeg(self) -> None:
+        self.assertEqual(fs.parse_tour_ffmpeg(docs_fixture.TOUR_MUSIC), (7, 0))
+        self.assertEqual(fs.parse_tour_ffmpeg("OLDEST_FFMPEG = (6, 10)\n"), (6, 10))
+        for text, times in (
+            ("OLDEST_FFMPEG = 6.1\n", 0),
+            ("    OLDEST_FFMPEG = (6, 1)\n", 0),
+            ("OLDEST_FFMPEG = (6, 1)\nOLDEST_FFMPEG = (7, 0)\n", 2),
+        ):
+            with (
+                self.subTest(text=text),
+                self.assertRaisesRegex(
+                    SourceShapeError,
+                    rf"tool/uat/tour_music.py: sets `OLDEST_FFMPEG = \(major, minor\)` {times} times",
+                ),
+            ):
+                fs.parse_tour_ffmpeg(text)
+
     def test_mm_variants(self) -> None:
         self.assertEqual(fs.parse_mm_variants(docs_fixture.HARNESS), ("light", "dark", "largeText"))
         with self.assertRaisesRegex(SourceShapeError, "has no `enum MmVariant"):
@@ -920,6 +937,7 @@ class RepoTest(unittest.TestCase):
             self.assertEqual([f.line for f in repo.website_lock()], [3, 9])
             self.assertIs(repo.website_lock(), repo.website_lock())
             self.assertEqual(repo.mm_variants(), ("light", "dark", "largeText"))
+            self.assertEqual(repo.tour_ffmpeg(), (7, 0))
             self.assertEqual(repo.tla_models(), ("Alpha", "Beta"))
             self.assertEqual((repo.supabase_major(), repo.ci_postgres()), (17, 16))
 

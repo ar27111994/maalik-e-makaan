@@ -9,6 +9,25 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 
 ## Current Position (2026-12-12)
 
+- **The product tour is on-brand and has an original music bed (13 December 2026).** `make tour`
+  (#158) records the release web build through the demo portfolio as its two people use it, Imran
+  in Urdu and Ahmed in English, into a video of about 75 seconds (886 × 1920, 30 frames a second,
+  H.264) and a poster; CI's `uat` job uploads both as the `product-tour` artifact on every run
+  (`docs/uat.md`, Product tour). The owner asked on 13 December for the overlays to use only the
+  design system, and whether to add a background track. The captions, cards and touch dot now
+  take every colour, size, radius and type value from a token, from `BRAND_LOCKUP` in
+  `website/src/lib/brand.ts` (the link-preview card's lockup, which `generate-og.ts` now reads;
+  its six images stayed byte-identical) or from the theme's focus overlay. Each caption is given
+  the controls its scene is about and fails rather than cover one: the two bottom-sheet scenes
+  now caption at the top. `tool/uat/tour_music.py` (standard library, rendered by `ffmpeg` from
+  its own tone and noise sources, no samples) composes a D-major music bed fitted to the video:
+  its phrases end at the phone change and its cadence on the closing card, both put on the frame
+  where the card goes up. It is mastered to -18 LUFS and -1.5 dBTP and muxed as AAC-LC at
+  256 kb/s and 48 kHz; `tour_video.py` checks the stream, its loudness, its timing and the
+  picture at both marks. Narration is left to the owner, whose voice choice it is. Still open:
+  a person's listening check on a phone speaker and headphones, and the narration choice (both in
+  `docs/owner-actions.md`), and a 15 to 30-second cut for the App Store's app preview.
+
 - **The store screenshots are goldens, so they follow the app.** The owner asked on 12 December
   2026 for the screenshots, a product video and a demo account, without moving to the .tech
   domain, and whether the screenshots would refresh each release.
@@ -28,7 +47,8 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   not know. Drawn on Linux, not a device: no status bar.
   Chosen over emulator and simulator captures, which this container cannot run and which would
   be a second mechanism beside the goldens. Still open for the owner: captions, the order, names
-  in Urdu script, and a second iPhone size if Apple asks. The video and the demo account follow.
+  in Urdu script, and a second iPhone size if Apple asks. The video is the product tour, below;
+  the demo account follows.
 
 - **The website shows the app's own screens, from the next release.** The home page (three: the
   dashboard, who owes what and one tenant's account) and the features page (one inside each of
