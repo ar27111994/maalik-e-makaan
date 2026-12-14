@@ -141,7 +141,7 @@ verify-all: ## Formal verification, everything: all configurations and mutants (
 	tool/formal/verify.sh all
 
 .PHONY: contracts
-contracts: ## Regenerate the contract vectors shared by Dart and SQL (rent maths, identity, residence and time zones) and the amount lexicon's Dart tables
+contracts: ## Regenerate the contract vectors shared by Dart and SQL (rent maths, the payment preview, identity, residence and time zones) and the amount lexicon's Dart tables
 	python3 tool/contracts/generate.py
 
 .PHONY: contracts-check
@@ -202,7 +202,7 @@ test-web: ## Website checks, unit tests, build, e2e and Lighthouse on a page sub
 	  && npm run lighthouse:ci
 
 .PHONY: test-tools
-test-tools: ## Unit tests of the repository tooling (coverage gate, text guard, plain-Urdu guard, markdownlint's relative-links rule, migration lint, tokens, icons, fonts, web and iOS packaging, the store screenshots, Android manifest, roadmap, same-repository workflow calls and the actionlint canary, CI's commit-message ranges and concurrency, release provenance, the stack's reserved ports, the product tour's encoder, music and voice clips, formal installer, time-zone reference, amount lexicon and vector checks, the command map's rows)
+test-tools: ## Unit tests of the repository tooling (coverage gate, text guard, plain-Urdu guard, markdownlint's relative-links rule, migration lint, tokens, icons, fonts, web and iOS packaging, the store screenshots, Android manifest, roadmap, same-repository workflow calls and the actionlint canary, CI's commit-message ranges and concurrency, release provenance, the stack's reserved ports, the product tour's encoder, music and voice clips, formal installer, time-zone reference, payment preview reference, amount lexicon and vector checks, the command map's rows)
 	python3 -m unittest discover -s tool -p 'test_*.py'
 	python3 -m unittest discover -s tool/coverage -p 'test_*.py'
 	python3 -m unittest discover -s tool/db -p 'test_*.py'

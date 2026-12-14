@@ -7,13 +7,14 @@
 --   F3  end_lease releases and voids rent of later months even when paid,
 --       and their automatic late fees (LateFees F3), and the freed money is
 --       re-applied or kept as credit;
---   LateFees F1  a rent settled within grace loses its automatic fee;
+--   LateFees F1  a rent settled within grace loses its automatic fee, even one
+--                waived in full (which the app's payment preview does not list);
 --   RateLimit F5 admin_rate_limit_hit returns the database's Retry-After;
 --   A1  record_payment refuses amount + tax_withheld that would overflow
 --       payments.applied_amount with invalid_amount, not 22003.
 begin;
 \ir _helpers.psql
-select plan(60);
+select plan(61);
 
 select set_config('app.today_override', '2026-11-03', true);
 
@@ -344,7 +345,7 @@ declare
   v_label text;
   v_lease uuid;
 begin
-  foreach v_label in array array['in_grace', 'overpaid', 'after_grace', 'fee_paid'] loop
+  foreach v_label in array array['in_grace', 'overpaid', 'after_grace', 'fee_paid', 'waived'] loop
     v_lease := tests.create_lease(
       current_setting('tests.pid')::uuid,
       tests.create_rental(current_setting('tests.pid')::uuid),
@@ -360,9 +361,13 @@ end
 $$;
 select is(
   (select array_agg(c.amount order by g.label) from grace_case g join public.charges c on c.id = g.fee),
-  array[700.00, 700.00, 700.00, 700.00]::numeric[],
+  array[700.00, 700.00, 700.00, 700.00, 700.00]::numeric[],
   'each lease carries a 700 fee for October'
 );
+-- The whole fee waived first, so it owes nothing; the rent is paid within grace below.
+select tests.authenticate_as(:'manager');
+select public.waive_charge((select fee from grace_case where label = 'waived'), 'Goodwill', 700)
+  is not null as fee_waived \gset
 select tests.authenticate_as(:'accountant');
 -- Paid on 9 October (within grace), in full.
 select public.record_payment((select lease from grace_case where label = 'in_grace'), 1000, '2026-10-09', 'cash',
@@ -379,6 +384,8 @@ select public.record_payment((select lease from grace_case where label = 'fee_pa
   as fee_part \gset
 select public.record_payment((select lease from grace_case where label = 'fee_paid'), 1000, '2026-10-09', 'cash',
   gen_random_uuid()) is not null as paid_in_grace_after_fee \gset
+select public.record_payment((select lease from grace_case where label = 'waived'), 1000, '2026-10-09', 'cash',
+  gen_random_uuid()) is not null as paid_in_grace_after_waiver \gset
 select tests.clear_authentication();
 select results_eq(
   $$select g.label, f.voided_at is not null, f.paid_amount, r.outstanding
@@ -387,13 +394,22 @@ select results_eq(
   $$values ('after_grace', false, 0.00::numeric, 0.00::numeric),
            ('fee_paid', false, 100.00, 0.00),
            ('in_grace', true, 0.00, 0.00),
-           ('overpaid', true, 0.00, 0.00)$$,
+           ('overpaid', true, 0.00, 0.00),
+           ('waived', true, 0.00, 0.00)$$,
   'the fee of a rent settled within grace is voided; after grace, or once partly paid, it stays'
 );
 select is(
   (select f.void_reason from grace_case g join public.charges f on f.id = g.fee where g.label = 'in_grace'),
   'Rent paid within the grace period',
   'the voided fee says why'
+);
+-- previewPayment sees only open dues, so it does not list this fee among the ones a payment
+-- cancels (docs/architecture/app.md, "A fee waived in full before a payment within grace").
+select is(
+  (select row(f.waived_amount, f.void_reason)::text
+   from grace_case g join public.charges f on f.id = g.fee where g.label = 'waived'),
+  row(700.00::numeric, 'Rent paid within the grace period'::text)::text,
+  'a fee waived in full is voided too, and keeps what was waived'
 );
 select is(
   (select row(allocated_amount, unallocated_amount)::text from public.payments where id = :'overpaid_payment'),
@@ -402,7 +418,7 @@ select is(
 );
 select is(
   (select count(*)::integer from public.payment_allocations a join grace_case g on g.fee = a.charge_id
-   where g.label in ('in_grace', 'overpaid')),
+   where g.label in ('in_grace', 'overpaid', 'waived')),
   0, 'no allocation is left on a voided fee'
 );
 

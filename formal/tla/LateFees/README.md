@@ -293,12 +293,29 @@ Before the fixes none of these ran a client's own multi-row `UPDATE` of
 charges against the job or a payment (F2), recorded a payment dated within
 grace after the job ran (F1), or ended a tenancy whose later months already
 carried fees (F3). `17_ledger_findings.test.sql` now covers F1 (in grace,
-overpaid, after grace, fee partly paid first) and F3 (a partly paid fee of a
-later month released and voided), and `concurrency_test.sh` 29 races
-`update_charge` against payments and voids.
+overpaid, after grace, fee partly paid first, fee waived in full first) and
+F3 (a partly paid fee of a later month released and voided), and
+`concurrency_test.sh` 29 races `update_charge` against payments and voids.
 
 ## Not covered
 
+- A payment that settles a second rent of the same lease with money a voided
+  fee would have taken. `P_Alloc` voids a fee as soon as its rent is settled
+  and allocates on, so that money never reaches the fee, while
+  `record_payment` voids the fees once, after the whole first
+  `allocate_payment`, and then allocates once more; so a rent the SQL
+  settles only in that second allocation keeps its fee there and loses it in
+  the model. The comment above `MyAlloc` says the result is the same; in
+  general it is not. No scenario reaches the difference, since outside
+  `end_lease` each lease has one live rent (`LiveRents`; `r2` is on `L2`).
+  The payment preview vector "a rent settled only by the second allocation
+  keeps its fee" (`contracts/payment_preview_vectors.json`) is a
+  counterexample: September's and October's rents of 10,000, each with a
+  1,000 fee, and 20,500 paid on 8 September with 5 days' grace. The SQL
+  voids September's fee alone and puts 500 on October's; the model would
+  void both and keep 500 as credit. The fix is to void after the first pass,
+  then allocate once more, with a two-rent scenario that replays that
+  vector.
 - Rent generation, credit application and receipt numbers
   (`../LedgerPayments`); portfolio deletion and membership changes
   (`../Membership`).
