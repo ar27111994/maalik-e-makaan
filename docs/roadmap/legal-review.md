@@ -89,7 +89,9 @@ directories) could not be fetched.
   the consumer Acts cover a free or paid app; which language prevails when bilingual terms differ;
   and what Google Cloud's terms allow for the product tour's voice: audio made with its
   Text-to-Speech service, committed to the public repository outside the MIT licence, heard in the
-  narrated videos CI uploads with each run, and in any video the owner publishes (D-28,
+  narrated videos CI uploads with each run, and in any video the owner publishes (a narrated App
+  Store preview among them, if one is chosen later: the one chosen on 13 December 2026 has the
+  music alone; D-28,
   [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md#the-product-tours-voice)). The pack on
   pull request #66, which cites this page at `ae0112c`, does not have this question yet.
 

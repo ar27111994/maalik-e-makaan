@@ -547,6 +547,18 @@ and in `.planning/STATE.md`.
         `CNAME`. Also the owner's to set: when Auth drops the old redirect URLs and the Android
         manifest the old host (a date, or the oldest version still in use).
 
+14. **The App Store preview** (13 December 2026). `make tour` cuts a preview of 15 to 30 seconds
+    for the App Store from the product tour (`docs/uat.md`, App Store preview).
+    - Hearing its three files before the change merged (Listen to the product tour, step 5): done
+      on 13 December 2026 ("Done").
+    - Its questions (which file, whether a capture of the web build will do, whether its bit rates
+      will, the end card's words and "Rs 90,000"): answered the same day, each as the agent
+      proposed (`docs/roadmap/app-store.md`, What is true now).
+    - **Still yours** (`owner-actions.md`, Enrol in the Apple Developer Program, step 5): with the
+      listing and before the app goes to App Review, upload `maalik-e-makaan-preview.mp4` under
+      English (U.K.) and set its poster frame to the time code the agent gives, which cannot be
+      changed once Apple approves the preview.
+
 Optional, now that the first release with its own provenance files, 1.4.0, is out (15 November
 2026; the agent read both files against the release's checksums, and running `SECURITY.md`'s
 command on a download, Checking a download, is still to be done by a person): attach

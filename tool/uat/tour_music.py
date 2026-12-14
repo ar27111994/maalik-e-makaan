@@ -2,6 +2,7 @@
 """The product tour's music bed, "Warm keys" (docs/uat.md, Product tour).
 
     python3 tool/uat/tour_music.py L M C music.wav   # L, M and C in seconds
+    python3 tool/uat/tour_music.py L C music.wav     # the short form
 
 An original piece for the tour, written here as code and rendered by
 ffmpeg's own filters: no samples, soundfonts, downloads or generated audio,
@@ -25,6 +26,12 @@ spans it at close to the nominal tempo, and the onsets at M and C fall 4 to
 raised fourth of D (a nod to raag Yaman), once in each statement of the main
 motif, over F#m11.
 
+A video with no change of phone (the tour's App Store preview) takes the
+short form, from L and C alone: one to four bars of the introduction, then
+the tour's last phrase (P4, with M4 in the lead) to the same cadence on C,
+all at one tempo (fit_short()). Nothing in it is new: the chords, voicings,
+motif and cadence are the tour's own.
+
 Everything is deterministic: the same marks give the same filtergraph, byte
 for byte, and the same audio. master() brings the render to -18 LUFS
 integrated with a true peak under -2 dBTP, in loudnorm's linear mode only.
@@ -40,6 +47,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -219,12 +227,13 @@ class Note:
 
 @dataclass(frozen=True)
 class Score:
-    """The piece for one video: its marks, fit, bars and every note."""
+    """The piece for one video: its marks (no change for the short form), fit, bars and every
+    note."""
 
     length: float
-    change: float
+    change: float | None
     closing: float
-    fit: Fit
+    fit: Fit | Short
     bars: tuple[Bar, ...]
     notes: tuple[Note, ...]
 
@@ -239,19 +248,33 @@ def snap(seconds: float) -> float:
     return round(seconds * FPS) / FPS
 
 
-def marks(length: float, change: float, closing: float) -> tuple[float, float, float]:
-    """L, M and C snapped to the frame grid, or a ValueError naming what is wrong."""
-    length, change, closing = snap(length), snap(change), snap(closing)
-    if not 0 < change < closing < length:
-        raise ValueError(
-            f"the marks are out of order: M {change:.3f} s, C {closing:.3f} s, L {length:.3f} s"
-        )
-    if change < 25:
-        raise ValueError(f"M is {change:.3f} s: section A needs at least 25 s")
-    if closing - change < 25:
-        raise ValueError(f"C - M is {closing - change:.3f} s: section B needs at least 25 s")
-    if not 2.0 <= length - closing <= 8.0:
-        raise ValueError(f"L - C is {length - closing:.3f} s: the coda needs 2 to 8 s")
+def marks(length: float, change: float | None, closing: float) -> tuple[float, float | None, float]:
+    """L, M and C snapped to the frame grid, or a ValueError naming what is wrong. Without M
+    (the short form), only C's place and the coda are checked.
+
+    The guards count whole frames: a span of exactly 25, 2 or 8 s is in range,
+    whatever float division makes of the seconds at its two ends.
+    """
+    frames_l, frames_c = round(length * FPS), round(closing * FPS)
+    length, closing = frames_l / FPS, frames_c / FPS
+    if change is None:
+        if not 0 < frames_c < frames_l:
+            raise ValueError(f"the marks are out of order: C {closing:.3f} s, L {length:.3f} s")
+    else:
+        frames_m = round(change * FPS)
+        change = frames_m / FPS
+        if not 0 < frames_m < frames_c < frames_l:
+            raise ValueError(
+                f"the marks are out of order: M {change:.3f} s, C {closing:.3f} s, L {length:.3f} s"
+            )
+        if frames_m < 25 * FPS:
+            raise ValueError(f"M is {change:.3f} s: section A needs at least 25 s")
+        if frames_c - frames_m < 25 * FPS:
+            raise ValueError(
+                f"C - M is {(frames_c - frames_m) / FPS:.3f} s: section B needs at least 25 s"
+            )
+    if not 2 * FPS <= frames_l - frames_c <= 8 * FPS:
+        raise ValueError(f"L - C is {(frames_l - frames_c) / FPS:.3f} s: the coda needs 2 to 8 s")
     return length, change, closing
 
 
@@ -337,6 +360,53 @@ def bars(change: float, closing: float, shape: Fit) -> list[Bar]:
         for j, harmony in enumerate(section_b)
     ]
     return result
+
+
+# The short form's bar counts: P4's four, after one to four of the introduction's (as section A
+# has).
+SHORT_BARS = range(len(P4) + 1, len(P4) + 5)
+
+
+@dataclass(frozen=True)
+class Short:
+    """The short form's fit: how many bars run from 0 to C, and how long each is (seconds)."""
+
+    bars: int
+    bar: float
+
+    @property
+    def intro(self) -> int:
+        """The introduction's bars before P4 (1 to 4)."""
+        return self.bars - len(P4)
+
+
+def fit_short(closing: float) -> Short:
+    """The short form's bar count for C at [closing] s: the one nearest the nominal bar.
+
+    Only counts in SHORT_BARS that keep to 64 to 92 beats a minute are weighed; among them the
+    bar nearest NOMINAL_BAR (by ratio) wins. A C that no count fits in that range (under about
+    13.04 s, or over 30 s) is a ValueError naming its nearest count.
+    """
+    fitting = [count for count in SHORT_BARS if in_tempo(closing, count)]
+    if not fitting:
+        nearest = min(SHORT_BARS, key=lambda count: outside(tempo(closing, count)))
+        raise ValueError(
+            f"the short form ({closing:.3f} s to C) fits no {SHORT_BARS[0]} to"
+            f" {SHORT_BARS[-1]} bars at {SLOWEST:.0f} to {FASTEST:.0f} beats a minute: the"
+            f" nearest is {nearest} bars at {tempo(closing, nearest):.1f}"
+        )
+    bars = min(fitting, key=lambda count: abs(math.log(closing / count / NOMINAL_BAR)))
+    return Short(bars, closing / bars)
+
+
+def short_bars(shape: Short) -> list[Bar]:
+    """The short form's bars from 0: the introduction's chords by turns (section A), then P4
+    (section B), whose last bar ends on C."""
+    harmonies = [*(whole(INTRO[bar % 2]) for bar in range(shape.intro)), *P4]
+    return [
+        Bar(index * shape.bar, shape.bar, "A" if index < shape.intro else "B", harmony)
+        for index, harmony in enumerate(harmonies)
+    ]
 
 
 def jitter(index: int, spread: float) -> float:
@@ -486,32 +556,56 @@ def lead(score_bars: list[Bar], shape: Fit, length: float, closing: float) -> li
         (score_bars[first_b + 1 + math.ceil(shape.elastic / 2)], M1),
         (score_bars[shape.bars_a + shape.bars_b - 4], M4),
     )
+    return melody(phrases, length, closing)
+
+
+def short_lead(score_bars: list[Bar], shape: Short, length: float, closing: float) -> list[Note]:
+    """The short form's lead line: M4 over P4, and F#4 over the final chord."""
+    return melody(((score_bars[shape.intro], M4),), length, closing)
+
+
+def melody(phrases: tuple[tuple[Bar, Motif], ...], length: float, closing: float) -> list[Note]:
+    """The lead's notes: each motif from the first bar of its phrase, then F#4 at C."""
     notes: list[Note] = []
     index = 0
-
-    def note(pitch: int, start: float, hold: float, velocity: float, share: float = 1.0) -> Note:
-        to_end = hold >= TO_THE_END
-        return Note(
-            part="lead",
-            pitch=pitch,
-            start=start,
-            hold=hold,
-            length=length - start if to_end else min(hold + 2.0, length - start),
-            amp=share * 0.26 * velocity,
-            pan=0.12,
-            cents=jitter(200 + index, 1.0),
-            velocity=0.70 + 0.40 * velocity,
-            rest=0.55,
-        )
-
     for first, motif in phrases:
         for beat, pitch, beats, velocity in motif:
             index += 1
             start = first.start + beat * first.beat + 0.012 + jitter(300 + index, 0.006)
-            notes.append(note(pitch, start, beats * first.beat - 0.03, velocity))
+            notes.append(
+                lead_note(index, pitch, start, beats * first.beat - 0.03, velocity, length)
+            )
     index += 1
-    notes.append(note(FINAL_LEAD, closing + 0.045, TO_THE_END, 0.85, share=CODA_SHARE))
+    notes.append(
+        lead_note(index, FINAL_LEAD, closing + 0.045, TO_THE_END, 0.85, length, CODA_SHARE)
+    )
     return notes
+
+
+def lead_note(
+    index: int,
+    pitch: int,
+    start: float,
+    hold: float,
+    velocity: float,
+    length: float,
+    share: float = 1.0,
+) -> Note:
+    """The lead's [index]th note: held [hold] s from [start], then 2 s to die away (or rung to
+    the end of a piece [length] s long)."""
+    to_end = hold >= TO_THE_END
+    return Note(
+        part="lead",
+        pitch=pitch,
+        start=start,
+        hold=hold,
+        length=length - start if to_end else min(hold + 2.0, length - start),
+        amp=share * 0.26 * velocity,
+        pan=0.12,
+        cents=jitter(200 + index, 1.0),
+        velocity=0.70 + 0.40 * velocity,
+        rest=0.55,
+    )
 
 
 def pad(score_bars: list[Bar], length: float, closing: float) -> list[Note]:
@@ -547,14 +641,22 @@ def pad(score_bars: list[Bar], length: float, closing: float) -> list[Note]:
     return notes
 
 
-def score(length: float, change: float, closing: float) -> Score:
-    """The whole piece for a video of [length] s, with B at [change] and the cadence at [closing]."""
+def score(length: float, change: float | None, closing: float) -> Score:
+    """The whole piece for a video of [length] s, with B at [change] and the cadence at [closing];
+    with no [change], the short form."""
     length, change, closing = marks(length, change, closing)
-    shape = fit(change, closing)
-    score_bars = bars(change, closing, shape)
+    shape: Fit | Short
+    if change is None:
+        shape = fit_short(closing)
+        score_bars = short_bars(shape)
+        line = short_lead(score_bars, shape, length, closing)
+    else:
+        shape = fit(change, closing)
+        score_bars = bars(change, closing, shape)
+        line = lead(score_bars, shape, length, closing)
     notes = (
         keys(score_bars, length, closing)
-        + lead(score_bars, shape, length, closing)
+        + line
         + bass(score_bars, length, closing)
         + pad(score_bars, length, closing)
     )
@@ -733,17 +835,23 @@ def master(premaster: Path, out: Path) -> dict:
 
     Two passes, the second linear: one gain for the whole piece, so its
     dynamics stay as written. If loudnorm cannot stay linear (the peak would
-    pass the ceiling), that is an error: the fix is a lower pre-master peak,
-    never loudnorm's dynamic mode.
+    pass the ceiling), that is an error, and [out] is left as it was: the fix
+    is a lower pre-master peak, never loudnorm's dynamic mode.
     """
     first = run(master_commands(premaster, out, None))
-    second = run(master_commands(premaster, out, loudnorm_report(first)))
-    report = loudnorm_report(second)
-    if report.get("normalization_type") != "linear":
-        raise RuntimeError(
-            f"loudnorm went {report.get('normalization_type')}, not linear: "
-            f"lower the pre-master's peak (it measured {report.get('input_tp')} dBTP)"
-        )
+    # The second pass writes beside [out] and replaces it only once loudnorm says it stayed
+    # linear: a refused master never takes the place of the last one.
+    unchecked = out.with_name(f"{out.stem}.unchecked{out.suffix}")
+    try:
+        report = loudnorm_report(run(master_commands(premaster, unchecked, loudnorm_report(first))))
+        if report.get("normalization_type") != "linear":
+            raise RuntimeError(
+                f"loudnorm went {report.get('normalization_type')}, not linear: "
+                f"lower the pre-master's peak (it measured {report.get('input_tp')} dBTP)"
+            )
+        unchecked.replace(out)
+    finally:
+        unchecked.unlink(missing_ok=True)
     return report
 
 
@@ -753,8 +861,11 @@ def run(command: list[str]) -> str:
     return done.stderr
 
 
-def make(length: float, change: float, closing: float, directory: Path) -> tuple[Path, Score]:
-    """Renders and masters the music for a video of [length] s into [directory].
+def make(
+    length: float, change: float | None, closing: float, directory: Path
+) -> tuple[Path, Score]:
+    """Renders and masters the music for a video of [length] s into [directory]: the tour's
+    form, or with no [change] the short form.
 
     Returns the mastered WAV (tour-music.wav: 48 kHz stereo, 24-bit) and the
     score it plays; the graph is kept beside it as tour-music.graph.
@@ -783,19 +894,33 @@ def run_version() -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("length", type=float, help="L, the video's length in seconds")
-    parser.add_argument("change", type=float, help="M, the change of phone in seconds")
-    parser.add_argument("closing", type=float, help="C, the closing card in seconds")
+    parser.add_argument(
+        "marks",
+        type=float,
+        nargs="+",
+        metavar="mark",
+        help="L, M and C in seconds: the video's length, the change of phone and the closing"
+        " card; L and C alone for the short form",
+    )
     parser.add_argument("out", type=Path, help="the WAV to write")
     args = parser.parse_args(argv)
+    if len(args.marks) not in (2, 3):
+        parser.error(f"give L, M and C, or L and C for the short form, not {len(args.marks)}")
+    length, *middle, closing = args.marks
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    made, piece = make(args.length, args.change, args.closing, args.out.parent)
-    made.replace(args.out)
+    # make() writes tour-music.* into its directory: a directory of its own, on the same file
+    # system as [out], so a tour's own master beside [out] is never overwritten.
+    with tempfile.TemporaryDirectory(dir=args.out.parent) as work:
+        made, piece = make(length, middle[0] if middle else None, closing, Path(work))
+        made.replace(args.out)
     shape = piece.fit
-    print(
-        f"✓ {args.out} · A {shape.bars_a} bars at {240 / shape.bar_a:.1f} a minute"
-        f" · B {shape.bars_b} bars at {240 / shape.bar_b:.1f}"
-    )
+    if isinstance(shape, Short):
+        print(f"✓ {args.out} · {shape.bars} bars at {240 / shape.bar:.1f} a minute (short form)")
+    else:
+        print(
+            f"✓ {args.out} · A {shape.bars_a} bars at {240 / shape.bar_a:.1f} a minute"
+            f" · B {shape.bars_b} bars at {240 / shape.bar_b:.1f}"
+        )
     return 0
 
 

@@ -9,28 +9,39 @@ stretches spent on checks (cuts). Chrome sends a frame only when the screen
 changes, so each frame is held until the next one: every frame's start, less
 any cut, is put on the nearest of the video's frames (shots()), an ffconcat
 list gives each its time on screen, and ffmpeg encodes that at a steady 30
-frames a second in H.264 (High profile, yuv420p, the index first), which
-phones, browsers and the stores play. Because every start is already on a
+frames a second in H.264 (High profile at Level 4.0, yuv420p, the index
+first), which phones, browsers and the stores play: Level 4.0 is the highest
+the App Store takes for an app preview. Because every start is already on a
 frame, the encoder rounds nothing, and the frame a moment falls on is known
 here exactly (frame_at()).
 
-The video is then checked: ffprobe for the codec and its profile, the size,
-rate and length (the length the list asked for, within a frame or two), and
-the file's top-level boxes for the index ('moov') before the data ('mdat'),
-so it starts playing while it downloads.
+The video is then checked: ffprobe for the codec, its profile and level, the
+size, progressive scan, square pixels, a constant 30 frames a second, a bit
+rate under the App Store's 12 Mb/s, and the length (the length the list
+asked for, within a frame or two, and within the video's bounds); the file
+for its suffix, its brand (an MP4 or QuickTime one), a size under the App
+Store's 500 MB, and its tracks: one video track, no track but video and
+audio, every track enabled, none with a display matrix that turns or flips
+the picture, so the size checked is the size shown, and every frame of the
+video shown for exactly 1/30 s, from its timestamps (the stream's average
+and base rates can read 30/1 for frames unevenly spaced); and its top-level
+boxes for the index ('moov') before the data ('mdat'), so it starts playing
+while it downloads.
 
 Then the music (tool/uat/tour_music.py) is made to fit it: the video's
 length, the change of phone (the second segment's start) and the closing
 card (the first frame painted after the tour's closing mark), on the
-video's frames. It is muxed in as AAC-LC at 256 kb/s, 48 kHz stereo (what the App
-Store takes for an app preview's sound), with the video stream copied, and
-the result is checked again: one audio stream of that kind, as long as the
-video, at -18 LUFS (+- 0.5) with a true peak under -1.5 dBTP (ebur128), little
-above 6 kHz or below 60 Hz, left and right in balance, and the music's first
-onsets just after the change of phone and the closing card. The picture is
-checked at those two marks too: it must change on the mark's frame and then
-hold still, so the music lands on the card going up, not on a repaint just
-before it. It writes
+video's frames. It is muxed in as AAC-LC, 48 kHz stereo (what the App Store
+takes for an app preview's sound), with the App Store's 256 kb/s as the
+encoder's target (the stream averages a little less, and no check reads its
+rate: docs/uat.md, App Store preview), with the video stream copied, and
+the result is checked again, the file and its tracks too: one audio stream
+of that kind (stereo), as long as the video, at -18 LUFS (+- 0.5) with a true
+peak under -1.5 dBTP (ebur128), little above 6 kHz or below 60 Hz, left and
+right in balance, and the music's first onsets just after the change of
+phone and the closing card. The picture is checked at those two marks too:
+it must change on the mark's frame and then hold still, so the music lands
+on the card going up, not on a repaint just before it. It writes
 maalik-e-makaan-tour.mp4 and a poster (the moment the tour marks: the Urdu
 receipt) beside the frames.
 
@@ -50,12 +61,24 @@ narrated file is checked as the music-only one is (but at -16 LUFS, and the
 music's band outside the voice), and each clip found in it: its first word
 within 30 ms of its place, the voice at least 10 dB over the music under it,
 and the music ducked 11 dB.
+
+Then the App Store preview (docs/uat.md, App Store preview) is cut from the
+same recording (preview()): Imran's lines from who owes what to sharing the
+receipt, from just before the first's caption to the last's end, then the end
+card tour.spec.ts records for it (tour.json's preview.end). Its tour.json is
+written to preview/ and made into its three videos there by the same steps
+(build(), with PREVIEW): the music in its short form, which has no change of
+phone, the same clips, and the same checks, with Apple's own length (15 to 30
+s, half a second inside each end) and size (886 x 1920, exactly). It has no
+poster JPG: App Store Connect takes a frame of the video, so the time code of
+the one to pick is printed instead.
 """
 
 from __future__ import annotations
 
 import argparse
 import array
+import itertools
 import json
 import math
 import operator
@@ -65,6 +88,7 @@ import struct
 import subprocess
 import sys
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -81,7 +105,27 @@ POSTER = "maalik-e-makaan-tour.jpg"
 # A tour is about a minute and a half; far outside this, a step has stalled
 # or the story has lost a scene.
 SHORTEST, LONGEST = 45.0, 150.0
-# The soundtrack in the MP4: AAC-LC, 48 kHz stereo, at the App Store's rate.
+# What the App Store takes for an app preview (Apple's App Preview specifications; docs/uat.md,
+# Product tour): H.264 up to High Profile Level 4.0 (ffprobe's level 40), progressive, at most
+# 30 frames a second, with 10 to 12 Mb/s its target (so VIDEO_CEILING is a ceiling only); every
+# track enabled; a .mov, .m4v or .mp4 file of at most 500 MB (524,288,000 bytes, the App Store
+# Connect API's maxFileSize). The brands are the ISO base media and QuickTime ones those files
+# carry, as ffprobe reports the ftyp box's major brand.
+LEVEL = 40
+VIDEO_CEILING = 12_000_000
+SUFFIXES = (".mp4", ".m4v", ".mov")
+BRANDS = ("isom", "iso2", "mp41", "mp42", "M4V", "qt")
+LARGEST_FILE = 524_288_000
+# The tracks the checks read: the first video track (probe()) and the audio (listen()). A track
+# of any other kind, or a second video track, would go unchecked, so the file may have none.
+KINDS = ("video", "audio")
+# The display matrix that shows a picture as it is coded, as ffprobe prints a track's nine
+# numbers (16.16 fixed point, the last column 2.30); ffprobe reports no matrix for it. Any
+# other turns or flips the picture as it is shown, so a viewer would not see what the checks
+# read: turned 90 degrees, an 886 x 1920 picture shows as 1920 x 886.
+AS_CODED = (65536, 0, 0, 0, 65536, 0, 0, 0, 1 << 30)
+# The soundtrack in the MP4: AAC-LC, 48 kHz stereo, with the App Store's 256 kb/s as the
+# encoder's target. ffmpeg's AAC encoder averages under it (docs/uat.md, App Store preview).
 AUDIO_RATE = 48_000
 AUDIO_BITRATE = "256k"
 # Its checks: the audio as long as the video, the master's loudness after
@@ -121,6 +165,79 @@ VOICE_OVER, DUCK_SLACK = 10.0, 1.0
 # ebur128 reports the absolute gate of EBU R 128, -70 LUFS, for a clip with nothing above it: a
 # clip measured there, or below, has no loudness to bring to VOICE_LOUDNESS.
 SILENT = -70.0
+# The preview's end card is drawn as the tour's title card is, on `primary`: in CARD_BAND (its
+# top and foot as shares of the height), above all either card says, the two must differ by
+# less than CHANGE, and every frame of the end card, to the video's last, must be within HOLD
+# of its first.
+CARD_BAND = (0.0, 0.1)
+
+
+@dataclass(frozen=True)
+class Cut:
+    """What one pass of build() makes from a recording: the tour, or its App Store preview."""
+
+    # Where its files go, under the tour's directory ("" for the tour's own).
+    directory: str
+    # Its music-only video, and each language's narrated one.
+    video: str
+    narrated: dict[str, str]
+    # Its shortest and longest length, in seconds.
+    bounds: tuple[float, float]
+    # Its size in pixels, exactly; None for tour.json's.
+    size: tuple[int, int] | None
+    # The lines it says, in order; None for every line of narration.json.
+    lines: tuple[str, ...] | None
+    # Whether its music changes with the phone (the tour's form) or takes the short form.
+    change: bool
+    # The poster JPG it takes at tour.json's poster; None for none.
+    poster: str | None
+    # The frame whose time code it prints for App Store Connect's poster: a line, and how many
+    # video frames into its caption; None for none.
+    poster_frame: tuple[str, int] | None
+    # A video, under the tour's directory, whose first frame is the title card its end card
+    # must look like; None for no end card.
+    title: str | None
+    # What its problems are prefixed with.
+    label: str
+
+
+TOUR = Cut(
+    directory="",
+    video=VIDEO,
+    narrated=NARRATED,
+    bounds=(SHORTEST, LONGEST),
+    size=None,
+    lines=None,
+    change=True,
+    poster=POSTER,
+    poster_frame=None,
+    title=None,
+    label="",
+)
+# The App Store preview: Imran's lines from who owes what to sharing the receipt, from
+# PREVIEW_LEAD_IN_MS before the first's caption goes up, then its end card.
+PREVIEW_LINES = ("02-who-owes", "03-zafar-pays", "04-receipt", "05-share")
+PREVIEW_LEAD_IN_MS = 300
+# Apple takes 15 to 30 s; half a second inside each end leaves room for the container's and
+# the streams' rounding.
+PREVIEW_BOUNDS = (15.5, 29.5)
+# App Store Connect's size for the large iPhones' previews, exactly (its smallest width is its
+# largest, and its height the same).
+PREVIEW_SIZE = (886, 1920)
+PREVIEW = Cut(
+    directory="preview",
+    video="maalik-e-makaan-preview.mp4",
+    narrated={"en": "maalik-e-makaan-preview-en.mp4", "ur": "maalik-e-makaan-preview-ur.mp4"},
+    bounds=PREVIEW_BOUNDS,
+    size=PREVIEW_SIZE,
+    lines=PREVIEW_LINES,
+    change=False,
+    poster=None,
+    # A second into the receipt's caption: the receipt, its number and the caption.
+    poster_frame=("04-receipt", FPS),
+    title=VIDEO,
+    label="the App Store preview: ",
+)
 
 
 @dataclass(frozen=True)
@@ -241,7 +358,7 @@ def encode_command(listing: Path, video: Path) -> list[str]:
         "-f", "concat", "-safe", "0", "-i", str(listing),
         "-vf", f"fps={FPS},format=yuv420p",
         "-c:v", "libx264", "-preset", "slow", "-crf", "20",
-        "-profile:v", "high", "-movflags", "+faststart",
+        "-profile:v", "high", "-level:v", "4.0", "-movflags", "+faststart",
         str(video),
     ]  # fmt: skip
 
@@ -280,36 +397,58 @@ def problems(
     expected: dict,
     wanted: float,
     order: list[str],
+    *,
+    bounds: tuple[float, float],
     sound: Sound | None = None,
     pictures: dict[str, Picture] | None = None,
     captioned: dict[str, Picture] | None = None,
     narrations: list[Narration] = (),
+    container: Container | None = None,
 ) -> list[str]:
-    """What is wrong with the encoded video, from ffprobe's [stream] and length.
+    """What is wrong with the encoded video, from ffprobe's [stream] and length, for a video
+    whose length must lie within [bounds] (seconds).
 
     With [sound] (listen()'s measure of the muxed video), its audio too, and
     with [pictures] (scenes()), the picture at the music's marks. With
     [captioned] (scenes() in each caption's band), each caption's first frame,
-    and with [narrations], each narrated video (narration_problems()).
+    with [narrations], each narrated video (narration_problems()), and with
+    [container] (container()), the file itself.
     """
     found = []
     if stream.get("codec_name") != "h264":
         found.append(f"codec {stream.get('codec_name')}, not h264")
     if stream.get("profile") != "High":
         found.append(f"profile {stream.get('profile')}, not High")
+    level = stream.get("level")
+    if not (isinstance(level, int) and 1 <= level <= LEVEL):
+        found.append(
+            f"level {level}, not 1 to {LEVEL} (Level {LEVEL / 10:.1f}, the App Store's highest)"
+        )
     if stream.get("pix_fmt") != "yuv420p":
         found.append(f"pixel format {stream.get('pix_fmt')}, not yuv420p")
+    if stream.get("field_order") != "progressive":
+        found.append(f"field order {stream.get('field_order')}, not progressive")
     size = (stream.get("width"), stream.get("height"))
     if size != (expected["width"], expected["height"]):
         found.append(f"size {size[0]}x{size[1]}, not {expected['width']}x{expected['height']}")
+    if stream.get("sample_aspect_ratio") != "1:1":
+        found.append(f"sample aspect ratio {stream.get('sample_aspect_ratio')}, not 1:1")
     if stream.get("avg_frame_rate") != f"{FPS}/1":
         found.append(f"frame rate {stream.get('avg_frame_rate')}, not {FPS}/1")
+    if stream.get("r_frame_rate") != f"{FPS}/1":
+        found.append(f"base frame rate {stream.get('r_frame_rate')}, not {FPS}/1")
+    rate = stream.get("bit_rate")
+    if not (isinstance(rate, str) and rate.isdigit() and int(rate) <= VIDEO_CEILING):
+        found.append(f"video bit rate {rate} b/s, not at most {VIDEO_CEILING:,}")
     if abs(seconds - wanted) > 2 / FPS:
         found.append(f"{seconds:.2f} s long, but the frames add up to {wanted:.2f} s")
-    if not SHORTEST <= seconds <= LONGEST:
-        found.append(f"{seconds:.1f} s long, outside {SHORTEST:.0f} to {LONGEST:.0f} s")
+    shortest, longest = bounds
+    if not shortest <= seconds <= longest:
+        found.append(f"{seconds:.2f} s long, outside {shortest:g} to {longest:g} s")
     if "moov" not in order or "mdat" not in order or order.index("moov") > order.index("mdat"):
         found.append(f"the index does not come before the data (boxes: {', '.join(order)})")
+    if container is not None:
+        found += container_problems(container)
     if sound is not None:
         found += sound_problems(sound)
     if pictures is not None:
@@ -317,8 +456,125 @@ def problems(
     if captioned is not None:
         found += caption_problems(captioned)
     for narration in narrations:
-        found += narration_problems(narration, expected, wanted)
+        found += narration_problems(narration, expected, wanted, bounds)
     return found
+
+
+@dataclass(frozen=True)
+class Track:
+    """One track of a video file, as container() reads it: its kind (ffprobe's codec_type),
+    whether it is enabled (its tkhd box's flag, which ffprobe reports as the default
+    disposition), its display matrix (display_matrix(); None for none), and, for a video
+    track, every length of time one of its frames is shown for (frame_times(); empty for a
+    track of any other kind)."""
+
+    kind: str
+    enabled: bool
+    matrix: tuple[int, ...] | None
+    shown: frozenset[Fraction]
+
+
+@dataclass(frozen=True)
+class Container:
+    """What container() reads of a video file: its suffix, its size in bytes, the major brand
+    of its ftyp box (None without one), and its tracks, in order."""
+
+    suffix: str
+    size: int
+    brand: str | None
+    tracks: tuple[Track, ...]
+
+
+def display_matrix(stream: dict) -> tuple[int, ...] | None:
+    """The nine numbers of the display matrix in ffprobe's [stream], row by row, or None for a
+    stream with none."""
+    for data in stream.get("side_data_list", []):
+        if data.get("side_data_type") == "Display Matrix":
+            # Rows such as "00000001:        65536           0           0": a label, then three.
+            rows = [
+                row.split(":", 1)[1] for row in data["displaymatrix"].splitlines() if ":" in row
+            ]
+            return tuple(int(number) for row in rows for number in row.split())
+    return None
+
+
+def frame_times(packets: list[dict], time_base: Fraction) -> frozenset[Fraction]:
+    """Every length of time, in seconds, that a frame of one track is shown for, from
+    ffprobe's [packets] of that track (their pts and duration, in [time_base]): from each
+    frame's presentation time to the next one's, in the order they are shown, and from the
+    last to the end of the track (the latest any frame ends)."""
+    starts = sorted(packet["pts"] for packet in packets)
+    end = max((packet["pts"] + packet["duration"] for packet in packets), default=0)
+    return frozenset(
+        (later - earlier) * time_base for earlier, later in itertools.pairwise([*starts, end])
+    )
+
+
+def container(video: Path) -> Container:
+    """[video]'s Container, as ffprobe reads the file."""
+    command = [
+        "ffprobe", "-v", "error", "-show_format", "-show_streams",
+        "-show_entries", "packet=stream_index,pts,duration", "-of", "json", str(video),
+    ]  # fmt: skip
+    # ffprobe from PATH, on the file this script wrote.
+    done = subprocess.run(command, check=True, capture_output=True, text=True)  # noqa: S603
+    report = json.loads(done.stdout)
+    found = report["format"]
+    packets = report.get("packets", [])
+    tracks = tuple(
+        Track(
+            kind=stream["codec_type"],
+            enabled=(stream.get("disposition") or {}).get("default") == 1,
+            matrix=display_matrix(stream),
+            shown=(
+                frame_times(
+                    [packet for packet in packets if packet["stream_index"] == stream["index"]],
+                    Fraction(stream["time_base"]),
+                )
+                if stream["codec_type"] == "video"
+                else frozenset()
+            ),
+        )
+        for stream in report.get("streams", [])
+    )
+    return Container(
+        video.suffix, int(found["size"]), found.get("tags", {}).get("major_brand"), tracks
+    )
+
+
+def container_problems(found: Container) -> list[str]:
+    """What is wrong with the file itself, from container()'s [found]."""
+    result = []
+    if found.suffix not in SUFFIXES:
+        result.append(f"a {found.suffix or 'suffixless'} file, not {', '.join(SUFFIXES)}")
+    if (found.brand or "").strip() not in BRANDS:
+        result.append(f"major brand {found.brand}, not an MP4 or QuickTime one")
+    if found.size > LARGEST_FILE:
+        result.append(f"{found.size:,} bytes, over {LARGEST_FILE:,} (500 MB)")
+    videos = sum(track.kind == "video" for track in found.tracks)
+    if videos != 1:
+        result.append(f"{videos} video tracks, not 1")
+    for number, track in enumerate(found.tracks, 1):
+        if track.kind not in KINDS:
+            result.append(f"track {number} is {track.kind}, not {' or '.join(KINDS)}")
+        if not track.enabled:
+            result.append(
+                f"track {number} ({track.kind}) is not enabled (its default disposition is not 1)"
+            )
+        if track.matrix not in (None, AS_CODED):
+            result.append(
+                f"track {number} ({track.kind}) has a display matrix"
+                f" ({' '.join(map(str, track.matrix))}), which turns or flips the picture as it"
+                " is shown"
+            )
+        if track.kind == "video" and track.shown != {Fraction(1, FPS)}:
+            lengths = ", ".join(map(str, sorted(track.shown)))
+            result.append(
+                f"track {number} (video) does not show every frame for 1/{FPS} s, a constant"
+                f" {FPS} frames a second: "
+                + (f"its frames are shown for {lengths} s" if lengths else "it has no frames")
+            )
+    return result
 
 
 @dataclass(frozen=True)
@@ -376,6 +632,8 @@ def sound_problems(sound: Sound, loudness: float = LOUDNESS) -> list[str]:
         found.append(f"audio at {stream.get('sample_rate')} Hz, not {AUDIO_RATE}")
     if stream.get("channels") != 2:
         found.append(f"{stream.get('channels')} audio channels, not 2")
+    if stream.get("channel_layout") != "stereo":
+        found.append(f"audio channel layout {stream.get('channel_layout')}, not stereo")
     seconds = float(stream.get("duration", "nan"))
     if not abs(seconds - sound.video_seconds) <= AUDIO_SLACK:
         found.append(f"audio {seconds:.3f} s long, the video {sound.video_seconds:.3f} s")
@@ -404,25 +662,28 @@ def sound_problems(sound: Sound, loudness: float = LOUDNESS) -> list[str]:
     return found
 
 
-def music_marks(tour: dict) -> tuple[float, float]:
+def music_marks(tour: dict, change: bool = True) -> tuple[float | None, float]:
     """M and C in video seconds, each on the video frame it shows from (frame_at(), as shots()
-    places it): the second segment's start, and the closing card.
+    places it): the second segment's start, and the closing card. Without [change] (the short
+    form's music), M is None.
 
     The closing card is the first frame of the closing mark's segment painted
     at or after the mark (tour.spec.ts sets it just before the card goes up).
     Without the mark, or with no frame after it, there is nothing to fit the
     cadence to, so that is an error, never a guess.
     """
-    segments = tour["segments"]
-    if len(segments) < 2:
-        raise ValueError("the music needs a second segment: the change of phone")
-    second = segments[1]
-    change = video_time(tour, second["name"], min(frame["at"] for frame in second["frames"]))
-    change = frame_at(change) / FPS
+    phone = None
+    if change:
+        segments = tour["segments"]
+        if len(segments) < 2:
+            raise ValueError("the music needs a second segment: the change of phone")
+        second = segments[1]
+        start = video_time(tour, second["name"], min(frame["at"] for frame in second["frames"]))
+        phone = frame_at(start) / FPS
     closing = tour.get("marks", {}).get("closing")
     if closing is None:
         raise ValueError("tour.json has no marks.closing (tour.spec.ts writes it)")
-    return change, first_painted(tour, closing, "marks.closing") / FPS
+    return phone, first_painted(tour, closing, "marks.closing") / FPS
 
 
 def first_painted(tour: dict, mark: dict, name: str) -> int:
@@ -435,6 +696,86 @@ def first_painted(tour: dict, mark: dict, name: str) -> int:
     if not painted:
         raise ValueError(f"no frame of {mark['segment']} was painted after {name}")
     return frame_at(video_time(tour, mark["segment"], min(painted)))
+
+
+def preview(tour: dict, lines: tuple[str, ...], lead_in: int) -> dict:
+    """The App Store preview's tour.json, cut from [tour]: the stretch from [lead_in] ms before
+    the caption of the first of [lines] goes up to the end of the last's, then the end card
+    (tour.json's preview.end). The frames are the tour's own; nothing is encoded here.
+
+    The lines must be said in [tour] in that order, one after the other and in one segment,
+    and no other caption may be up in the stretch. It opens on the screen as it was at its
+    start: the last frame painted then or before, held from there. Anything else is a
+    ValueError naming what is wrong.
+    """
+    spoken = tour.get("marks", {}).get("spoken", [])
+    said = [mark["id"] for mark in spoken]
+    missing = [line for line in lines if line not in said]
+    if missing:
+        raise ValueError(f"tour.json does not say the preview's lines {', '.join(missing)}")
+    first = said.index(lines[0])
+    marks = spoken[first : first + len(lines)]
+    if [mark["id"] for mark in marks] != list(lines):
+        raise ValueError(
+            f"tour.json does not say the preview's lines {', '.join(lines)} one after the other"
+            f" (it says {', '.join(said)})"
+        )
+    names = sorted({mark["segment"] for mark in marks})
+    if len(names) != 1:
+        raise ValueError(
+            f"the preview's lines are said in more than one segment: {', '.join(names)}"
+        )
+    named = [segment for segment in tour["segments"] if segment["name"] == names[0]]
+    if not named:
+        raise ValueError(f"the preview's lines are said in {names[0]}, a segment tour.json lacks")
+    source = named[0]
+    start, end = marks[0]["at"] - lead_in, marks[-1]["until"]
+    stray = [
+        mark["id"]
+        for mark in spoken
+        if mark["id"] not in lines
+        and mark["segment"] == source["name"]
+        and mark["at"] < end
+        and mark["until"] > start
+    ]
+    if stray:
+        raise ValueError(
+            f"the caption of {', '.join(stray)} is up in the preview, which runs from {lead_in} ms"
+            f" before {lines[0]}'s caption to the end of {lines[-1]}'s"
+        )
+    before = [frame for frame in source["frames"] if frame["at"] <= start]
+    if not before:
+        raise ValueError(
+            f"no frame of {source['name']} was painted by the preview's start, {lead_in} ms"
+            f" before {lines[0]}'s caption"
+        )
+    held = max(before, key=lambda frame: frame["at"])
+    inside = [frame for frame in source["frames"] if start < frame["at"] < end]
+    ending = tour.get("preview", {}).get("end")
+    if not ending or not ending.get("frames"):
+        raise ValueError(
+            "tour.json has no preview.end (tour.spec.ts records it): record the tour again"
+        )
+    if ending["name"] == source["name"]:
+        raise ValueError(
+            f"tour.json's preview.end is named {ending['name']}, as the preview's lines' segment is"
+        )
+    stretch = {
+        "name": source["name"],
+        "frames": [
+            {"file": held["file"], "at": start},
+            *sorted(inside, key=lambda frame: frame["at"]),
+        ],
+        "end": end,
+        "cuts": [cut for cut in source.get("cuts", []) if cut["to"] > start and cut["from"] < end],
+    }
+    closing = {"segment": ending["name"], "at": min(frame["at"] for frame in ending["frames"])}
+    return {
+        "size": tour.get("size"),
+        "marks": {"closing": closing, "spoken": marks},
+        "voice": tour.get("voice"),
+        "segments": [stretch, ending],
+    }
 
 
 @dataclass(frozen=True)
@@ -833,22 +1174,21 @@ class Voice:
 
 @dataclass(frozen=True)
 class Narration:
-    """A narrated video and what was measured of it: its video stream, length and top-level
-    boxes (as probe() and boxes() read them), its placed clips, the gain (dB) that brought its
-    mix to NARRATED_LOUDNESS, the soundtrack (listen()) and each clip's voice (hear())."""
+    """A narrated video and what was measured of it: its file's name, its video stream, length
+    and top-level boxes (as probe() and boxes() read them), the file (container()), its placed clips, the
+    gain (dB) that brought its mix to NARRATED_LOUDNESS, the soundtrack (listen()) and each
+    clip's voice (hear())."""
 
     language: str
+    file: str
     stream: dict
     seconds: float
     order: list[str]
+    container: Container
     placed: list[Placed]
     gain: float
     sound: Sound
     voices: dict[str, Voice]
-
-    @property
-    def file(self) -> str:
-        return NARRATED[self.language]
 
 
 def align(heard: array.array, piece: array.array, at: int, reach: int) -> tuple[int, float]:
@@ -889,7 +1229,8 @@ def hear(video: Path, music: Path, placed: list[Placed], gain: float) -> dict[st
     [music], the music's master), for narration_problems().
 
     Each clip's first word, from 50 ms before it to 250 ms after, is aligned with the video's
-    sound at CHECK_RATE. Then, from its first word to its end, the video's sound is fitted as
+    sound at CHECK_RATE, then to the sample at AUDIO_RATE within one CHECK_RATE step of that.
+    Then, from its first word to its end, where it was found, the video's sound is fitted as
     a * clip + b * music: the voice's level over the music is how much louder a * clip is than
     b * music there, and the duck is how far b is under [gain].
     """
@@ -909,26 +1250,45 @@ def hear(video: Path, music: Path, placed: list[Placed], gain: float) -> dict[st
             round(SPEECH_REACH * CHECK_RATE),
         )
         own = pcm(clip.path, "anull", 1)
-        start = clip.speech
-        end = min(clip.end, len(heard), len(made), clip.offset + len(own))
-        voice = own[start - clip.offset : end - clip.offset]
+        late = 0
+        if alike >= VOICE_ALIKE:
+            # The same piece at AUDIO_RATE, within one CHECK_RATE step of where that put it: the
+            # fit needs the clip where it is to the sample (a quarter of a millisecond off costs
+            # a speech clip several dB of a), and a step is six samples.
+            low = max(0, clip.speech - clip.offset - round(0.050 * AUDIO_RATE))
+            fine = own[low : clip.speech - clip.offset + round(0.250 * AUDIO_RATE)]
+            late, _ = align(heard, fine, clip.offset + low + shift * step, step)
+            late += shift * step
+        start = clip.speech + late
+        end = min(clip.end + late, len(heard), len(made), clip.offset + late + len(own))
+        voice = own[start - clip.offset - late : end - clip.offset - late]
         a, b = decompose(heard[start:end], voice, made[start:end])
         voiced = a * a * math.fsum(map(operator.mul, voice, voice))
         under = b * b * math.fsum(map(operator.mul, made[start:end], made[start:end]))
         result[clip.id] = Voice(
-            shift=shift / CHECK_RATE if alike >= VOICE_ALIKE else None,
+            shift=late / AUDIO_RATE if alike >= VOICE_ALIKE else None,
             over=10 * math.log10(voiced / under) if under > 0 else math.inf,
             duck=gain - 20 * math.log10(abs(b)) if b else math.inf,
         )
     return result
 
 
-def narration_problems(narration: Narration, expected: dict, wanted: float) -> list[str]:
+def narration_problems(
+    narration: Narration, expected: dict, wanted: float, bounds: tuple[float, float]
+) -> list[str]:
     """What is wrong with a narrated video, each problem named with its file: the video's own
-    checks (problems(), [expected] and [wanted] as for the music-only file), its soundtrack
-    (sound_problems(), at NARRATED_LOUDNESS), and each clip's voice. Each clip's place was
-    checked before the mix (add_voices())."""
-    found = problems(narration.stream, narration.seconds, expected, wanted, narration.order)
+    checks (problems(), [expected], [wanted] and [bounds] as for the music-only file), its
+    soundtrack (sound_problems(), at NARRATED_LOUDNESS), and each clip's voice. Each clip's
+    place was checked before the mix (add_voices())."""
+    found = problems(
+        narration.stream,
+        narration.seconds,
+        expected,
+        wanted,
+        narration.order,
+        bounds=bounds,
+        container=narration.container,
+    )
     found += sound_problems(narration.sound, NARRATED_LOUDNESS)
     for clip in narration.placed:
         voice = narration.voices.get(clip.id)
@@ -961,14 +1321,16 @@ def add_voices(
     music: Path,
     onsets: dict[str, tuple[float, float]],
     directory: Path,
+    cut: Cut,
 ) -> tuple[dict[str, Picture], list[Narration]]:
-    """Writes a narrated copy of [video] ([frames] long, with [music]) in each language.
+    """Writes a narrated copy of [video] ([frames] long, with [music]) in each language, as
+    [cut]'s narrated files.
 
-    The lines are narration.json's and the clips the manifest's, which must be current
-    (tour_voice.stale()), and every clip must fit its place (placement_problems()): a
-    PlacementError names each that does not, before anything is mixed. Returns what scenes()
-    sees in each caption's band at its first frame, and each narrated video as narrate()
-    measures it.
+    The lines are [cut]'s, or every line of narration.json, and the clips the manifest's, which
+    must all be current (tour_voice.stale()), and every clip must fit its place
+    (placement_problems()): a PlacementError names each that does not, before anything is
+    mixed. Returns what scenes() sees in each caption's band at its first frame, and each
+    narrated video as narrate() measures it.
     """
     lines = tour_voice.load_lines(tour_voice.NARRATION)
     entries = tour_voice.load_manifest(tour_voice.VOICE_DIR)
@@ -978,7 +1340,8 @@ def add_voices(
             f"the voice clips are out of date ({'; '.join(map(str, out_of_date))}):"
             " run make tour-voice"
         )
-    shown = captions(tour, [line.id for line in lines])
+    ids = list(cut.lines) if cut.lines is not None else [line.id for line in lines]
+    shown = captions(tour, ids)
     pictures = scenes(
         video,
         {caption.id: caption.frame for caption in shown},
@@ -990,14 +1353,14 @@ def add_voices(
         for language in tour_voice.LANGUAGES
     }
     misplaced = [
-        f"{NARRATED[language]}: {problem}"
+        f"{cut.narrated[language]}: {problem}"
         for language, placed in placements.items()
         for problem in placement_problems(placed, frames / FPS, tail)
     ]
     if misplaced:
         raise PlacementError(misplaced)
     narrations = [
-        narrate(placed, video, frames, music, onsets, directory, language)
+        narrate(placed, video, frames, music, onsets, directory, language, cut.narrated[language])
         for language, placed in placements.items()
     ]
     return pictures, narrations
@@ -1011,9 +1374,10 @@ def narrate(
     onsets: dict[str, tuple[float, float]],
     directory: Path,
     language: str,
+    name: str,
 ) -> Narration:
     """Writes [video] ([frames] long) with [placed], [language]'s clips, over [music] into
-    [directory] (NARRATED), the picture copied, and measures it.
+    [directory] as [name], the picture copied, and measures it.
 
     Each clip is brought to VOICE_LOUDNESS and placed as place() put it; the music is ducked
     under it (duck_windows(), envelope()); the mix is brought to NARRATED_LOUDNESS by one gain,
@@ -1024,7 +1388,7 @@ def narrate(
     gains = directory / f"duck-{language}.f32"
     premaster = directory / f"narration-{language}-premaster.wav"
     mixed = directory / f"narration-{language}.wav"
-    out = directory / NARRATED[language]
+    out = directory / name
     try:
         write_floats(envelope(windows, samples), gains)
         levels = [VOICE_LOUDNESS - clip_loudness(clip.path) for clip in placed]
@@ -1044,9 +1408,11 @@ def narrate(
     stream, seconds = probe(out)
     return Narration(
         language=language,
+        file=name,
         stream=stream,
         seconds=seconds,
         order=boxes(out.read_bytes()),
+        container=container(out),
         placed=placed,
         gain=gain,
         sound=listen(out, music, onsets, windows),
@@ -1079,14 +1445,16 @@ def outside(samples: array.array, stretches: list[tuple[int, int]]) -> array.arr
 
 def thumbnails(video: Path, frames: list[int]) -> dict[int, bytes]:
     """[video]'s frames numbered [frames], each as a THUMBNAIL-sized grey image (one byte a
-    pixel), from one pass of the decoder."""
+    pixel), from one pass of the decoder that stops at the last of them."""
     width, height = THUMBNAIL
     wanted = sorted(set(frames))
     pick = "+".join(f"eq(n\\,{frame})" for frame in wanted)
+    # -frames:v: ffmpeg stops once it has given them all, not at the video's end (the title
+    # card is the first frame of the tour's video, minutes long).
     command = [
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", str(video), "-an",
         "-vf", f"select='{pick}',scale={width}:{height}:flags=area,format=gray",
-        "-fps_mode", "passthrough", "-f", "rawvideo", "-",
+        "-fps_mode", "passthrough", "-frames:v", str(len(wanted)), "-f", "rawvideo", "-",
     ]  # fmt: skip
     data = subprocess.run(command, check=True, capture_output=True).stdout  # noqa: S603
     size = width * height
@@ -1191,48 +1559,110 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 2
     tour = json.loads((args.tour / "tour.json").read_text(encoding="utf-8"))
-    items = shots(tour, args.tour.resolve())
+    status = build(tour, args.tour, TOUR)
+    if status:
+        return status
+    # The App Store preview, from the same frames: its tour.json beside its videos.
+    try:
+        cut = preview(tour, PREVIEW.lines, PREVIEW_LEAD_IN_MS)
+    except ValueError as error:
+        return report([str(error)], PREVIEW.label)
+    directory = args.tour / PREVIEW.directory
+    directory.mkdir(exist_ok=True)
+    (directory / "tour.json").write_text(
+        json.dumps(cut, ensure_ascii=False, indent=1), encoding="utf-8"
+    )
+    return build(cut, args.tour, PREVIEW)
+
+
+def build(tour: dict, root: Path, cut: Cut) -> int:
+    """Makes [cut]'s videos from [tour] (a tour.json whose frames lie under [root]) into its
+    directory under [root], checks them, and says what it made: 0, or 1 with each problem.
+    """
+    directory = root / cut.directory
+    items = shots(tour, root.resolve())
     wanted = length(items)
-    listing = args.tour / "frames.ffconcat"
+    listing = directory / "frames.ffconcat"
     listing.write_text(concat_list(items), encoding="utf-8")
-    video = args.tour / VIDEO
+    video = directory / cut.video
     subprocess.run(encode_command(listing, video), check=True)  # noqa: S603 - ffmpeg, our list
 
-    stream, seconds = probe(video)
-    found = problems(stream, seconds, tour["size"], wanted, boxes(video.read_bytes()))
-    if found:
-        return report(found)
-
-    frames = int(stream["nb_frames"])
-    try:
-        sound, pictures, music, onsets = add_music(tour, video, frames, args.tour)
-        captioned, narrations = add_voices(tour, video, frames, music, onsets, args.tour)
-    # PlacementError: a clip does not fit its place; ValueError: the marks are missing, no form
-    # fits them, or the clips are out of date; RuntimeError: loudnorm could not stay linear.
-    except PlacementError as error:
-        return report(error.problems)
-    except (ValueError, RuntimeError) as error:
-        return report([str(error)])
+    expected = tour["size"] if cut.size is None else {"width": cut.size[0], "height": cut.size[1]}
     stream, seconds = probe(video)
     order = boxes(video.read_bytes())
     found = problems(
-        stream, seconds, tour["size"], wanted, order, sound, pictures, captioned, narrations
+        stream, seconds, expected, wanted, order, bounds=cut.bounds, container=container(video)
     )
     if found:
-        return report(found)
-    poster = tour["poster"]
-    at = min(video_time(tour, poster["segment"], poster["at"]), seconds - 1 / FPS)
-    subprocess.run(poster_command(video, args.tour / POSTER, at), check=True)  # noqa: S603
+        return report(found, cut.label)
+
+    frames = int(stream["nb_frames"])
+    try:
+        sound, pictures, music, onsets = add_music(tour, video, frames, directory, cut)
+        captioned, narrations = add_voices(tour, video, frames, music, onsets, directory, cut)
+    # PlacementError: a clip does not fit its place; ValueError: the marks are missing, no form
+    # fits them, or the clips are out of date; RuntimeError: loudnorm could not stay linear.
+    except PlacementError as error:
+        return report(error.problems, cut.label)
+    except (ValueError, RuntimeError) as error:
+        return report([str(error)], cut.label)
+    stream, seconds = probe(video)
+    order = boxes(video.read_bytes())
+    found = problems(
+        stream,
+        seconds,
+        expected,
+        wanted,
+        order,
+        bounds=cut.bounds,
+        sound=sound,
+        pictures=pictures,
+        captioned=captioned,
+        narrations=narrations,
+        container=container(video),
+    )
+    if cut.title is not None:
+        closing = frame_at(onsets["the closing card"][0])
+        found += end_card_problems(video, closing, frames - 1, root / cut.title)
+    timing = ""
+    if cut.poster_frame is not None:
+        line, offset = cut.poster_frame
+        # The captions add_voices() found its lines' in, so this finds them again.
+        shown = {caption.id: caption for caption in captions(tour, list(captioned))}
+        caption = shown.get(line)
+        problem = (
+            f"the poster frame, {offset} frames into {line}'s caption, is not inside that caption"
+            " and the video"
+        )
+        if caption is None:
+            found.append(f"{problem}: the video does not say {line}")
+        else:
+            # The caption's frames in the video: from its first up to, not including, [end].
+            frame, end = caption.frame + offset, min(frame_at(caption.end), frames)
+            if not caption.frame <= frame < end:
+                found.append(
+                    f"{problem}: frame {frame}, outside frames {caption.frame} to {end - 1}"
+                )
+            else:
+                timing = f" · poster frame {timecode(frame)} (frame {frame}, {frame / FPS:.3f} s)"
+    if found:
+        return report(found, cut.label)
+    if cut.poster is not None:
+        poster = tour["poster"]
+        at = min(video_time(tour, poster["segment"], poster["at"]), seconds - 1 / FPS)
+        command = poster_command(video, directory / cut.poster, at)
+        subprocess.run(command, check=True)  # noqa: S603 - ffmpeg, on our video
     megabytes = video.stat().st_size / 1_000_000
     print(
         f"✓ {video} · {seconds:.1f} s · {stream['width']}x{stream['height']} · {megabytes:.1f} MB"
         f" · {sound.loudness:.1f} LUFS, {sound.true_peak:.1f} dBTP"
         f" · cadence {sound.onsets['the closing card'] * 1000:.0f} ms after the closing card"
+        f"{timing}"
     )
     for narration in narrations:
         voices = narration.voices.values()
         print(
-            f"✓ {args.tour / narration.file} · {LANGUAGE_NAMES[narration.language]} voice"
+            f"✓ {directory / narration.file} · {LANGUAGE_NAMES[narration.language]} voice"
             f" · {narration.sound.loudness:.1f} LUFS, {narration.sound.true_peak:.1f} dBTP"
             f" · first words within {max(abs(voice.shift) for voice in voices) * 1000:.0f} ms"
             f" of their marks · at least {min(voice.over for voice in voices):.1f} dB over the"
@@ -1241,31 +1671,78 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def timecode(frame: int) -> str:
+    """Video frame [frame] as a time code: hours, minutes, seconds and frames at FPS, in the
+    shape of App Store Connect's poster time code (its API's previewFrameTimeCode, "00:00:05:00"
+    in Apple's example, which does not say what the last field counts; build() prints the
+    frame and its second beside it)."""
+    seconds, frames = divmod(frame, FPS)
+    minutes, seconds = divmod(seconds, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}:{frames:02d}"
+
+
+def end_card_problems(video: Path, frame: int, last: int, title: Path) -> list[str]:
+    """What is wrong with [video]'s end card, from its first frame [frame] to its last [last]:
+    it must be on the colour [title]'s first frame (the tour's title card) has in CARD_BAND,
+    and hold to the end, every frame of it within HOLD of its first (the first that is not is
+    named)."""
+    top, foot = band_rows(CARD_BAND)
+
+    def rows(image: bytes) -> bytes:
+        return image[top * THUMBNAIL[0] : foot * THUMBNAIL[0]]
+
+    # Every frame of the card, from one pass of the decoder: a card that changes and comes back
+    # has its first and last frames alike.
+    images = thumbnails(video, list(range(frame, last + 1)))
+    first = thumbnails(title, [0])[0]
+    found = []
+    unlike = difference(rows(images[frame]), rows(first))
+    if not unlike < CHANGE:
+        found.append(
+            f"the end card (frame {frame}) is not the title card's colour: {unlike:.1f} from it at"
+            f" the top of the screen, not under {CHANGE:.0f}"
+        )
+    for later in range(frame + 1, last + 1):
+        drift = difference(images[frame], images[later])
+        if not drift <= HOLD:
+            found.append(
+                f"the end card does not hold from its first frame ({frame}) to the last ({last}):"
+                f" frame {later} is {drift:.1f} from it, over {HOLD:.0f}"
+            )
+            break
+    return found
+
+
 def add_music(
-    tour: dict, video: Path, frames: int, directory: Path
+    tour: dict, video: Path, frames: int, directory: Path, cut: Cut
 ) -> tuple[Sound, dict[str, Picture], Path, dict[str, tuple[float, float]]]:
     """Makes the music for [video] ([frames] long), muxes it in, and checks the result.
 
     The music is made (in [directory]) to fit the frames the video has, the
-    change of phone and the closing card; the video stream is copied. Returns
-    what listen() hears and what scenes() sees at the two marks, the music's
-    master, and its first onset after each mark (for the narrated videos).
+    change of phone (unless [cut] takes the short form, which has none) and the
+    closing card; the video stream is copied. Returns what listen() hears and
+    what scenes() sees at the marks, the music's master, and its first onset
+    after each mark (for the narrated videos).
     """
-    change, closing = music_marks(tour)
+    change, closing = music_marks(tour, cut.change)
     music, piece = tour_music.make(frames / FPS, change, closing, directory)
-    muxed = directory / f"muxed-{VIDEO}"
+    muxed = directory / f"muxed-{video.name}"
     subprocess.run(mux_command(video, music, muxed), check=True)  # noqa: S603 - our files
     muxed.replace(video)
-    marks = (("the change of phone", piece.change), ("the closing card", piece.closing))
+    marks = [("the closing card", piece.closing)]
+    if piece.change is not None:
+        marks.insert(0, ("the change of phone", piece.change))
     onsets = {name: (mark, tour_music.first_onset(piece, mark)) for name, mark in marks}
     pictures = scenes(video, {name: frame_at(mark) for name, mark in marks})
     return listen(video, music, onsets), pictures, music, onsets
 
 
-def report(found: list[str]) -> int:
-    """Prints [found] and returns the exit status for a video that failed its checks."""
+def report(found: list[str], label: str = "") -> int:
+    """Prints [found], each after [label], and returns the exit status for a video that failed
+    its checks."""
     for problem in found:
-        print(f"✗ {problem}", file=sys.stderr)
+        print(f"✗ {label}{problem}", file=sys.stderr)
     return 1
 
 

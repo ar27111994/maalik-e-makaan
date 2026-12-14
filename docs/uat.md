@@ -431,8 +431,10 @@ TABLE`, fail. The earlier check ran `SET LOCAL` in psql's autocommit mode, which
 
 `make tour` records a video of the app, about 90 seconds long, for the website, the pilot and the
 store listings, and writes it three times over one picture: with its music alone, and with the
-music under a voice in English or in Urdu ([Narration](#narration)). It uses the same release web
-build and stack as the journeys, and follows the demo portfolio in
+music under a voice in English or in Urdu ([Narration](#narration)). From the same recording it
+cuts a preview of 15 to 30 seconds for the App Store, in the same three forms
+([App Store preview](#app-store-preview)). It uses the same release web build and stack as the
+journeys, and follows the demo portfolio in
 [`supabase/seed.sql`](../supabase/seed.sql) as two of its people use it:
 
 - **Imran**, the caretaker in Lahore, uses the app in Urdu. He records Rs 90,000 in cash from
@@ -465,7 +467,8 @@ It needs what `make test-uat` needs, and <!-- docs:tour-ffmpeg-min from tool/uat
    is, 886 × 1920: the size the App Store takes for a 6.9-inch app preview. The spec checks the
    ratio after signing in. Chrome's screencast saves a JPEG
    whenever the screen changes, stamped with when it was painted. Its first frame or two can be
-   the page without the card that is already up, so each phone's first 0.3 seconds are cut.
+   the page without the card that is already up, so the first 0.3 seconds of each phone, and of
+   the App Store preview's end card, are cut.
 3. Taps are touch events, with a dot where the finger lands, and scrolling is the mouse wheel,
    so the video shows what a person would do. A caption stays up for as long as it takes to read
    (15 characters a second, from 2.2 to 6 seconds) or, if longer, for its voice to say it in the
@@ -478,13 +481,25 @@ It needs what `make test-uat` needs, and <!-- docs:tour-ffmpeg-min from tool/uat
    IBAN. The time spent on these checks, and on waiting for data, is cut from the video.
 5. [`tool/uat/tour_video.py`](../tool/uat/tour_video.py) takes out the cuts, puts each frame's
    start on the nearest of the video's frames and holds it until the next one. It encodes H.264
-   at 30 frames a second with the index first, so the video plays while it downloads, then
-   checks the codec, size, rate, length (45 to 150 seconds) and box order. Its poster,
-   `app/uat/build/tour/maalik-e-makaan-tour.jpg`, is taken from the Urdu receipt.
+   High Profile at Level 4.0, the highest the App Store takes for an app preview, at 30 frames a
+   second with the index first, so the video plays while it downloads. It then checks the file
+   against the App Store's specification for an app preview: the codec, profile and level;
+   the size, progressive scan and square pixels; a constant 30 frames a second, in the stream's
+   average and base rates and in every frame's timestamps (each frame shown for exactly 1/30 s,
+   since frames unevenly spaced can still average 30 a second); a video bit rate
+   of at most 12 Mb/s (Apple's target is 10 to 12, so this is only a ceiling); an `.mp4`, `.m4v`
+   or `.mov` file with an MP4 or QuickTime brand, of at most 500 MB; its tracks: one video track,
+   none but video and audio (a track of another kind, or a second video track, is one no check
+   reads), every track enabled, and no display matrix that turns or flips the picture, so the
+   size checked is the size shown; and the length (45 to 150 seconds; 15.5 to 29.5 for the App
+   Store preview) and box order. Its poster, `app/uat/build/tour/maalik-e-makaan-tour.jpg`, is
+   taken from the Urdu receipt.
 6. It then adds the music and checks the result again (below), into
    `app/uat/build/tour/maalik-e-makaan-tour.mp4`.
 7. It adds the narration to the same picture and music, once in each language, and checks each
    result (below): `maalik-e-makaan-tour-en.mp4` and `maalik-e-makaan-tour-ur.mp4` beside it.
+8. It cuts the App Store preview from the same frames and makes its three videos by the same
+   steps, in `app/uat/build/tour/preview/` ([below](#app-store-preview)).
 
 ### Soundtrack
 
@@ -506,9 +521,18 @@ up. Both marks are put on the video frame where their card first shows, the same
 picture takes. Each half takes its own tempo (64 to 92 beats a minute) so that its bars fit
 exactly, and the last chord rings and fades out over the final 1.5 seconds.
 
+A video with no change of phone takes the short form, from its length and its closing mark alone
+(`python3 tool/uat/tour_music.py L C music.wav`): one to four bars of the introduction, then the
+tour's last phrase into the same cadence on the closing card, all at one tempo that fits the bars
+exactly. Nothing in it is new; the chords, voicings, motif and cadence are the tour's own. It
+needs 13.04 to 30 seconds before the closing card (five bars at 92 beats a minute to eight at
+64), and fails, naming the nearest fit, outside them.
+
 It is mastered to -18 LUFS integrated with true peaks at or under -1.5 dBTP, and muxed as
-stereo AAC-LC at 256 kb/s and 48 kHz, the audio the App Store takes for an app preview. After the
-mux, `tour_video.py` checks the audio stream (codec, rate, channels, length within 0.05 s of the
+stereo AAC-LC at 48 kHz, the audio the App Store takes for an app preview, with Apple's 256 kb/s
+as the encoder's target: the stream averages a little less, and no check reads its bit rate
+([Its bit rates](#app-store-preview)). After the mux, `tour_video.py` checks the audio stream
+(codec, rate, two channels laid out as stereo, its track enabled, length within 0.05 s of the
 video), its loudness and true peak (`ebur128`), that it is balanced and free of hiss and rumble,
 and that the music lines up with the phone change and the closing card to within 15 ms. It also
 checks the picture at those two frames: it must change there and then hold still, or the mark is
@@ -526,7 +550,8 @@ the music measures -22 LUFS against its -18.
 
 `maalik-e-makaan-tour-en.mp4` and `maalik-e-makaan-tour-ur.mp4` have the same picture and music as
 `maalik-e-makaan-tour.mp4`, with a voice that says each caption as it goes up, and one line over the
-closing card. The poster serves all three.
+closing card. The poster serves all three; the App Store preview has none of its own, only the time
+code of a frame ([App Store preview](#app-store-preview)).
 
 **The voice** is the one the owner chose, from Google Cloud Text-to-Speech:
 the tour uses <!-- docs:tour-voices from tool/uat/tour_voice.py VOICES; generated by make docs, do not edit -->`en-GB-Chirp3-HD-Charon` in English and `ur-IN-Chirp3-HD-Charon` in Urdu<!-- /docs:tour-voices -->. On 13 December 2026 the owner chose Charon, one of the
@@ -592,7 +617,7 @@ envelope worked out from the clips' places: down over 250 ms ending at the first
 clip's end and back up over 250 ms, and held down between two clips whose ramps would meet. There
 is no compressor, so the same inputs make the same file. The mix is brought to -16 LUFS by one
 gain, its peaks held at -2.5 dBFS by a limiter working at four times the sample rate, and muxed as
-the music-only file is: stereo AAC-LC at 256 kb/s and 48 kHz.
+the music-only file is: stereo AAC-LC at 48 kHz, with 256 kb/s the encoder's target.
 
 **The checks.** `tour_video.py` stops before the mix, naming `make tour-voice`, when a clip is out
 of date, and naming each clip and its file when a clip does not fit its place: it would start
@@ -605,21 +630,94 @@ change and the closing card, and its highs and lows measured outside the voice a
 (speech has more above 6 kHz than the music allows). Each caption must appear on its first frame,
 in its band of the screen, and hold. Each clip must be found in the file: its first word within
 30 ms of its place (the clip from 50 ms before its first word to 250 ms after, cross-correlated
-with the file's sound at 8 kHz), the voice at least 10 dB over the music under it, and the music 10
-to 12 dB down there (a least-squares fit of the file's sound to the clip and the music). Before a
-change to the words or the voice merges, a person listens to both
+with the file's sound at 8 kHz, then to the sample at 48 kHz), the voice at least 10 dB over the
+music under it, and the music 10 to 12 dB down there (a least-squares fit of the file's sound to
+the clip, where it was found, and the music: a quarter of a millisecond off costs a clip several
+dB). Before a change to the words or the voice merges, a person listens to both
 ([owner actions](owner-actions.md#listen-to-the-product-tour)).
+
+### App Store preview
+
+The App Store takes app previews of 15 to 30 seconds, so the tour is cut to one: Imran's part of
+the story from who owes what to sharing the receipt, lines 02 to 05 of `narration.json`, then an
+end card. In `app/uat/build/tour/preview/`, `maalik-e-makaan-preview.mp4` has the music alone, and
+`maalik-e-makaan-preview-en.mp4` and `maalik-e-makaan-preview-ur.mp4` the voice too. What Apple
+asks of a preview, with its sources, is in the
+[App Store roadmap](roadmap/app-store.md#what-is-true-now).
+
+| Shows                                                                         | Caption                                                          |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Imran's dashboard in Urdu, at the list of who owes, Zafar Mobiles first       | 02 "The first screen shows who owes what."                       |
+| a tap on ادائیگی درج کریں, then the payment form for Zafar Mobiles            | 03 "Zafar Mobiles pays Rs 90,000 in cash."                       |
+| 90000 typed, the payment recorded, and the Urdu receipt with its number       | 04 "A numbered receipt, at once. The oldest rent is paid first." |
+| a tap on رسید بھیجیں, and the receipt's sharing sheet: Urdu or English, a PDF | 05 "He can send it to Zafar as a PDF, in Urdu or English."       |
+| the end card: the brand and "An account is needed to use the app", for 3 s    | none                                                             |
+
+It opens on the app with a caption 0.3 seconds in, because a preview plays muted on the product
+page as soon as it is seen, and every line it says is captioned in both languages. It leaves out
+line 01, the title card and the cards that name each phone, which are not the app on screen
+(guideline 2.3.4 allows only "video screen captures of the app itself", with narration and
+overlays), and Ahmed's side, which needs the change of phone and some 25 seconds more: a second
+preview could carry it (Apple takes up to three for each size and language).
+
+**The end card** has the brand's lockup on cobalt, as the title card has, and under it "An account
+is needed to use the app" and "ایپ استعمال کرنے کے لیے اکاؤنٹ ضروری ہے". Apple asks a preview of
+an app that needs a sign-in to say so, and lets that be said "within the footage or in the end
+frame". It shows no web address, which Apple's best practices for a preview leave out, so the
+tour's closing card, which shows both, is not used. `tour.spec.ts` records it after the closing
+card, as a stretch of its own kept out of the tour's segments (`preview.end` in `tour.json`), for
+3 seconds or as long as its words take to read if that is longer. It has no voice: the music's
+cadence lands on it, and no new clip is needed.
+
+**How it is cut.** `tour_video.py` takes the stretch from 300 ms before caption 02 goes up to when
+caption 05 comes down, opening on the screen as it was at that moment (the last frame painted then
+or before), and adds the end card. It stops, naming why, if the lines are not said one after the
+other in one stretch, if any other caption is up in it, or if `tour.json` has no `preview.end`.
+It writes the cut as `preview/tour.json` and makes the three videos from it by the tour's own
+steps: the same clips, and the music in its short form ([Soundtrack](#soundtrack)), with its
+cadence on the end card. Each gets every check the tour's files get, with the App Store's
+numbers: 886 × 1920 exactly, and 15.5 to 29.5 seconds long (Apple's 15 to 30, half a second
+inside each end, since Apple does not say whether it measures the file or a stream). Two checks
+are its own: the end card must have the title card's cobalt at the top of the screen, and every
+frame of it to the video's last must look as its first does (the first that does not is named);
+and its poster frame must lie inside caption 04, from the caption's first frame to its last.
+
+**The poster** is not an image: App Store Connect shows a frame of the uploaded video, picked
+there, and a poster frame cannot be changed once the preview is approved. Its default is the
+frame 5 seconds in, which here falls between captions, on a tap or the form loading. The frame to
+pick is a second into caption 04, the receipt with its number and caption, and `tour_video.py`
+prints it on the preview's line as a time code with its frame and second, for example
+`poster frame 00:00:14:21 (frame 441, 14.700 s)`. Apple's own example of a time code,
+`00:00:05:00`, does not say what the last field counts, so pick the frame by its second.
+
+**Its bit rates.** Apple gives 10 to 12 Mb/s as the target for H.264. The app's flat screens need
+far less (about a quarter of a megabit a second at the tour's quality), and x264 does not pad an
+average rate up to a target. If App Store Connect ever refuses the file for it, a constant rate
+reaches the target: `-b:v 10M -minrate 10M -maxrate 10M -bufsize 20M -x264-params nal-hrd=cbr`
+in place of `-crf 20` gave 9.93 Mb/s and 34.2 MB for this cut, still at Level 4.0.
+`CommandsTest` refuses `-x264-params` in the encode today, because a reference-frame setting there
+could break Level 4.0's limits while the stream still claimed 4.0, so that change would update
+the test; `AppStoreTest` reads the limits that matter from the stream's own headers
+(`trace_headers`).
+
+For the sound Apple gives "256kbps AAC". The mux asks `ffmpeg`'s AAC encoder for 256 kb/s
+(`-b:a 256k`), and the stream averages less, and less for the music alone than with a voice: in
+the run of 13 December 2026, 235,756 b/s for the music-only preview and 249,847 and 253,329 b/s
+for the narrated ones (239,507 to 255,693 b/s for the tour's three files), each file's `esds` box
+giving 256,000 as the most. A higher target hardly moves it: 320k gave 242,869 b/s for the
+music-only preview. No check reads the sound's bit rate, so this and the video's target are the
+figures of Apple's the files do not meet. If App Store Connect ever refuses a file for its sound,
+it needs an AAC encoder that holds 256 kb/s throughout; `ffmpeg`'s own has not done so here, and
+no other has been tried.
 
 ### In CI
 
-CI's `uat` job records the tour after the journeys and uploads the three videos and the poster as
-the `product-tour` artifact, so every commit's run has the videos of that commit. The repository is
+CI's `uat` job records the tour after the journeys and uploads the three videos, the poster and the
+App Store preview's three videos (in `preview/`) as the `product-tour` artifact, so every commit's
+run has the videos of that commit. The repository is
 public; who may download its runs' artifacts is GitHub's rule, not checked here. Nothing else
 publishes the videos. For the website, a programme submission or a store, take the artifact from
 the CI run of the release's commit.
-
-The App Store takes app previews of 15 to 30 seconds, so this tour is too long to be one. A
-shorter cut for it is still to do.
 
 ## Environment
 
