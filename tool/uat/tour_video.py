@@ -37,7 +37,7 @@ receipt) beside the frames.
 The same picture and music then carry the narration (docs/uat.md, Narration):
 maalik-e-makaan-tour-en.mp4 in English and maalik-e-makaan-tour-ur.mp4 in
 Urdu, from the clips tool/uat/tour_voice.py made (they must be current). Each
-caption's first frame is the first painted after tour.json's mark for it, and
+caption's first frame is the first painted at or after tour.json's mark for it, and
 is checked in the caption's band of the screen: the caption appears on it and
 holds. Each clip's first word is placed the tour's lead after that frame, to
 the sample; the music is ducked under it by an envelope worked out here from
@@ -409,7 +409,7 @@ def music_marks(tour: dict) -> tuple[float, float]:
     places it): the second segment's start, and the closing card.
 
     The closing card is the first frame of the closing mark's segment painted
-    at or after the mark (tour.spec.ts sets it just before the card goes up).
+    at or after the mark (the recorder sets it to the stamp of the card's first frame).
     Without the mark, or with no frame after it, there is nothing to fit the
     cadence to, so that is an error, never a guess.
     """
@@ -427,7 +427,8 @@ def music_marks(tour: dict) -> tuple[float, float]:
 
 def first_painted(tour: dict, mark: dict, name: str) -> int:
     """The video frame that shows the first frame of [mark]'s segment painted at or after its
-    moment (tour.spec.ts sets it just before an overlay goes up, so that frame shows it)."""
+    moment (the recorder in app/uat/support/tour.ts sets it to the stamp of the first frame
+    that shows the overlay, Recording.firstFrameShowing(), so that frame shows it)."""
     named = [segment for segment in tour["segments"] if segment["name"] == mark["segment"]]
     if not named:
         raise ValueError(f"{name} names no segment {mark['segment']}")

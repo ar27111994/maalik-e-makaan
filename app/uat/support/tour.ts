@@ -10,8 +10,12 @@
 // cards are the mark's tile, and the touch dot is drawn like the app's focus
 // ring round a filled control. A caption never covers what its scene is about.
 import { expect, type Locator, type Page } from "@playwright/test";
+import { execFile } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
 
 /** The fonts the app ships, as the build serves them. */
 const fonts = "/assets/packages/mm_ui/assets/fonts";
@@ -219,31 +223,42 @@ export async function loadCaptionFonts(page: Page): Promise<void> {
 
 /** When an overlay was put up and when it was taken down, in ms on the frames' clock. */
 export interface Shown {
-  /** Just before it was put up: its first frame is the first painted at or after this. */
+  /** Just before it was put up: no frame stamped before this shows it. */
+  asked: number;
+  /**
+   * While a [Recording] records: the stamp of its first frame, the first that shows it
+   * (Recording.firstFrameShowing()), so the first frame painted at or after this is that frame.
+   * Otherwise [asked].
+   */
   at: number;
-  /** Just before it was taken down: it is on every frame painted before this. */
+  /** Just before it was taken down: it is on every frame painted from its first until this. */
   until: number;
 }
 
 /**
  * Shows [html] over the page for [duration] ms and returns when it was up. While [film]
- * records, the time runs from the overlay's first frame as Chrome painted it, so the time
- * Chrome takes to paint it is not taken from its end; otherwise from when it was put up.
+ * records, the time runs from the overlay's first frame, the first that shows it over [box]
+ * (the whole screen when there is none), so the time Chrome takes to paint it is not taken from
+ * its end; otherwise from when it was put up.
  */
 async function overlay(
   page: Page,
   html: string,
   duration: number,
   film?: Recording,
+  box?: Box,
 ): Promise<Shown> {
-  const at = Date.now();
+  const asked = Date.now();
   const shown = await page.screencast.showOverlay(html);
-  const from = film ? await film.firstFrameFrom(at) : at;
-  const left = duration - (Date.now() - from);
-  if (left > 0) await page.waitForTimeout(left);
-  const until = Date.now();
-  await shown.dispose();
-  return { at, until };
+  try {
+    const at = film ? await film.firstFrameShowing(asked, Date.now(), box) : asked;
+    // To the millisecond: the clock reads whole ones, the frames' stamps fractions of one.
+    const end = at + duration;
+    while (Date.now() < end) await page.waitForTimeout(Math.ceil(end - Date.now()));
+    return { asked, at, until: Date.now() };
+  } finally {
+    await shown.dispose();
+  }
 }
 
 /**
@@ -341,10 +356,11 @@ export async function say(page: Page, film: Recording, id: string, scene: Scene)
     }
   }
   const hold = holdTime(id);
-  // The caption's first frame is the first painted after it goes up, so the screen must not
-  // be painting something else then.
+  // The caption goes up over a still screen, so its band holds while it is read, as
+  // tool/uat/tour_video.py checks. Its first frame is found from the frames (overlay()), so a
+  // repaint still on its way to the recorder when still() returns does not move its mark.
   await film.still();
-  const shown = await overlay(page, html, hold, film);
+  const shown = await overlay(page, html, hold, film, caption);
   film.said(id, shown, [
     caption.y / viewport.height,
     (caption.y + caption.height) / viewport.height,
@@ -621,18 +637,64 @@ export interface Spoken extends Shown {
   band: [number, number];
 }
 
-/** The longest firstFrameFrom() waits for a frame, in ms: an overlay is painted well within it. */
+/**
+ * How long after showOverlay() has returned a frame is sure to show the overlay, in ms. The
+ * overlay is in the page when it returns, and Chrome paints a change on its next frame or two
+ * (locally 7 to 39 ms after it was asked for); a frame stamped later than this was drawn from the
+ * page with the overlay in it. While an overlay is up, Playwright (1.65) brings its layer to the
+ * front every 500 ms, and each time Chrome sends a frame: so one stamped this late comes.
+ */
+const PAINTED_WITHIN_MS = 250;
+/**
+ * How long firstFrameShowing() waits for that frame, in ms after showOverlay() returned. When
+ * none has come by then, the screen has sent nothing for most of this time, so every frame
+ * Chrome swapped before has come, and the last of them shows the screen as it is.
+ */
 const FIRST_FRAME_LONGEST_MS = 2_000;
+/**
+ * The most two frames' pictures of an overlay's box may differ, as the mean of their grey
+ * pixels' differences (of 255), for both to show the overlay: tool/uat/tour_video.py's HOLD. A
+ * caption's or the card's box is the same on every frame that shows it (0 in every recording),
+ * and differs from the screen it covered by 58 or more.
+ */
+const SAME_PICTURE = 1;
+/**
+ * How far inside an overlay's box its picture is compared: past a caption's rounded corners and
+ * its border (CSS pixels), then past the 8 by 8 blocks of frame pixels a JPEG is coded in, which
+ * the box's edge cuts through, so that a change outside the box cannot change a pixel compared.
+ */
+const BOX_INSET_CSS = px("radius", "md") + px("size", "hairline");
+const JPEG_BLOCK = 8;
 
 /** How long the screen must have sent no frame for still() to count it still, in ms. */
 const STILL_MS = 150;
 /** The longest still() waits for that, in ms: a screen that keeps moving is left to the checks. */
 const STILL_LONGEST_MS = 1_500;
 
+/** A part of a frame, in its pixels. */
+interface Region {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The mean difference of two grey pictures of one size, per pixel (0 to 255). */
+function difference(one: Buffer, other: Buffer): number {
+  let sum = 0;
+  for (let index = 0; index < one.length; index++) sum += Math.abs(one[index] - other[index]);
+  return sum / one.length;
+}
+
 /**
- * Records a page as JPEG frames, each stamped with the time Chrome painted
- * it. Chrome sends a frame only when the screen changes, so
- * tool/uat/tour_video.py holds each frame until the next one.
+ * Records a page as JPEG frames, each stamped with the time Chrome swapped
+ * it onto the screen (CDP's frame swap timestamp). Chrome sends a frame
+ * when the page is painted, which need not change it, and none while
+ * nothing is, so tool/uat/tour_video.py holds each frame until the next
+ * one. A frame's stamp is not when its picture was drawn: a frame drawn
+ * just before an overlay went in can be stamped just after it was asked
+ * for, so an overlay's first frame is found from the frames themselves
+ * ([firstFrameShowing]).
  */
 export class Recording {
   private readonly frames: Segment["frames"] = [];
@@ -644,7 +706,12 @@ export class Recording {
 
   private constructor(
     private readonly page: Page,
+    private readonly dir: string,
     private readonly name: string,
+    /** The frames' pixels to a CSS pixel. */
+    private readonly scale: number,
+    /** The frames' size, in their pixels. */
+    private readonly size: { width: number; height: number },
   ) {}
 
   /**
@@ -661,7 +728,7 @@ export class Recording {
     size: { width: number; height: number },
     settle = 300,
   ): Promise<Recording> {
-    const recording = new Recording(page, name);
+    const recording = new Recording(page, dir, name, size.width / page.viewportSize()!.width, size);
     mkdirSync(join(dir, name), { recursive: true });
     await page.screencast.start({
       size,
@@ -684,24 +751,125 @@ export class Recording {
    * closing card) was [shown], over [band] of the screen.
    */
   said(id: string, shown: Shown, band: [number, number]): void {
-    this.spoken.push({ id, segment: this.name, at: shown.at, until: shown.until, band });
+    const { asked, at, until } = shown;
+    this.spoken.push({ id, segment: this.name, asked, at, until, band });
   }
 
   /**
-   * When the first frame painted at or after [at] was painted, in ms on the frames' clock: the
-   * frame tool/uat/tour_video.py takes as an overlay's first (first_painted()). It waits for
-   * that frame to arrive, FIRST_FRAME_LONGEST_MS at most.
+   * The stamp of the first frame that shows an overlay asked for at [asked] (on the frames'
+   * clock), whose showOverlay() returned at [returned], over [box] (CSS pixels; the whole screen
+   * when there is none), which the overlay covers: the frame tool/uat/tour_video.py then takes as
+   * its first (first_painted(), the first painted at or after the mark).
+   *
+   * The first frame stamped after [asked] need not show it: Chrome stamps a frame with when it
+   * swapped it onto the screen, and a frame drawn before the overlay was in the page can be
+   * swapped after it was asked for (on the 1.7.0 release's pull request one was, after a scroll).
+   * So the frames are looked at, in the box: the overlay's first frame is the first stamped at or
+   * after [asked] whose box shows what the box shows on a frame sure to show it (sureFrame()).
+   * It fails when the box shows the same as it did before the overlay was asked for: then
+   * nothing was painted there.
    */
-  async firstFrameFrom(at: number): Promise<number> {
-    const from = Date.now();
+  async firstFrameShowing(asked: number, returned: number, box?: Box): Promise<number> {
+    const region = this.region(box);
+    const sure = await this.sureFrame(asked, returned);
+    const frames = [...this.frames].sort((one, other) => one.at - other.at);
+    const before = frames.filter((frame) => frame.at < asked).at(-1);
+    const [shows, showed] = await Promise.all([
+      this.picture(sure, region),
+      before && this.picture(before, region),
+    ]);
+    if (before && showed && difference(showed, shows) <= SAME_PICTURE) {
+      throw new Error(
+        `the overlay asked for at ${asked} looks the same in its box (${before.file} before it,` +
+          ` ${sure.file} after): Chrome did not paint it`,
+      );
+    }
+    for (const frame of frames.filter((each) => each.at >= asked && each.at <= sure.at)) {
+      if (difference(await this.picture(frame, region), shows) <= SAME_PICTURE) return frame.at;
+    }
+    // The frame sure to show it is one of those, and shows what it shows.
+    throw new Error(`${sure.file} does not match itself`);
+  }
+
+  /**
+   * A frame sure to show an overlay asked for at [asked], whose showOverlay() returned at
+   * [returned], once it has come: the first stamped PAINTED_WITHIN_MS or more after [returned].
+   * Frames come in the order Chrome swapped them, so every frame stamped before it has come too.
+   * When none has come FIRST_FRAME_LONGEST_MS after [returned], the screen has been still since
+   * and its last frame shows it, if it was painted at all; if no frame was stamped after [asked],
+   * it was not, and that is an error.
+   */
+  private async sureFrame(asked: number, returned: number): Promise<Segment["frames"][number]> {
     for (;;) {
-      const painted = this.frames.filter((frame) => frame.at >= at).map((frame) => frame.at);
-      if (painted.length) return Math.min(...painted);
-      if (Date.now() - from > FIRST_FRAME_LONGEST_MS) {
-        throw new Error(`Chrome painted no frame within ${FIRST_FRAME_LONGEST_MS} ms of ${at}`);
+      const sure = this.frames.find((frame) => frame.at >= returned + PAINTED_WITHIN_MS);
+      if (sure) return sure;
+      if (Date.now() - returned > FIRST_FRAME_LONGEST_MS) {
+        const last = this.frames.reduce<Segment["frames"][number] | undefined>(
+          (latest, frame) => (!latest || frame.at > latest.at ? frame : latest),
+          undefined,
+        );
+        if (!last || last.at < asked) {
+          throw new Error(
+            `Chrome painted no frame in the ${FIRST_FRAME_LONGEST_MS} ms after the overlay` +
+              ` asked for at ${asked} went up`,
+          );
+        }
+        return last;
       }
       await this.page.waitForTimeout(5);
     }
+  }
+
+  /** [box] (CSS pixels) as the part of a frame compared, in its pixels: inside it by the inset. */
+  private region(box?: Box): Region {
+    const whole = { x: 0, y: 0, width: this.size.width, height: this.size.height };
+    const outer = box
+      ? {
+          x: box.x * this.scale,
+          y: box.y * this.scale,
+          width: box.width * this.scale,
+          height: box.height * this.scale,
+        }
+      : whole;
+    const inset = BOX_INSET_CSS * this.scale + JPEG_BLOCK;
+    const x = Math.max(0, Math.ceil(outer.x + inset));
+    const y = Math.max(0, Math.ceil(outer.y + inset));
+    const right = Math.min(whole.width, Math.floor(outer.x + outer.width - inset));
+    const foot = Math.min(whole.height, Math.floor(outer.y + outer.height - inset));
+    if (right <= x || foot <= y) {
+      throw new Error(`an overlay's box is too small to compare: ${JSON.stringify(box)}`);
+    }
+    return { x, y, width: right - x, height: foot - y };
+  }
+
+  /** [frame]'s [region], as grey pixels decoded by ffmpeg (as tool/uat/tour_video.py decodes). */
+  private async picture(frame: Segment["frames"][number], region: Region): Promise<Buffer> {
+    const { x, y, width, height } = region;
+    const command = [
+      ...["-hide_banner", "-loglevel", "error", "-nostdin", "-i", join(this.dir, frame.file)],
+      ...["-vf", `format=gray,crop=${width}:${height}:${x}:${y}`, "-f", "rawvideo", "-"],
+    ];
+    let pixels: Buffer;
+    try {
+      ({ stdout: pixels } = await run("ffmpeg", command, {
+        encoding: "buffer",
+        maxBuffer: width * height * 2,
+      }));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        throw new Error(
+          "ffmpeg is not installed (apt-get install ffmpeg): the tour needs it to find an" +
+            " overlay's first frame",
+        );
+      }
+      throw error;
+    }
+    if (pixels.length !== width * height) {
+      throw new Error(
+        `ffmpeg decoded ${pixels.length} bytes of ${frame.file}, not ${width * height}`,
+      );
+    }
+    return pixels;
   }
 
   /** Waits until Chrome has sent no frame for STILL_MS (STILL_LONGEST_MS at most). */
