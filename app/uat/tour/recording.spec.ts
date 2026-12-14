@@ -30,7 +30,8 @@ const captionBox = { x: 12, y: 818, width: 419, height: 122 };
  * What the stand-in phone shows, each drawn by ffmpeg as a JPEG of the tour's size: the screen
  * (a card under the caption's place), the screen with the hover scrollIntoView() leaves on the
  * Urdu screen (the scrollbar's thumb darker, a card's highlight gone, both above the caption),
- * the screen with the caption over it, and the closing card.
+ * the screen with the caption over it, the caption over the screen gone dark around it, and the
+ * closing card.
  */
 const box = (x: number, y: number, w: number, h: number, color: string) =>
   `drawbox=x=${x}:y=${y}:w=${w}:h=${h}:color=${color}:t=fill`;
@@ -41,6 +42,13 @@ const drawings = {
   // At captionBox, in the frame's pixels.
   caption: [
     ...screen,
+    box(24, 1636, 838, 244, "navy"),
+    box(56, 1676, 520, 56, "white"),
+    box(300, 1772, 530, 64, "white"),
+  ],
+  // The same caption, with everything outside its box changed.
+  captionDimmed: [
+    box(0, 0, size.width, size.height, "black"),
     box(24, 1636, 838, 244, "navy"),
     box(56, 1676, 520, 56, "white"),
     box(300, 1772, 530, 64, "white"),
@@ -181,6 +189,30 @@ test.describe("the recorder marks an overlay's first frame", () => {
     expect(mark.until - first.at, "held from that frame").toBeGreaterThanOrEqual(
       holdTime("02-who-owes"),
     );
+  });
+
+  // Only the caption's box is compared: the screen around it can go on changing after the
+  // caption's first frame (on the Urdu screen the scrollbar sits beside it) without moving the
+  // mark to a later frame.
+  test("a caption whose screen changes around it after its first frame", async () => {
+    const page = phone({
+      swaps: [
+        { after: 4, picture: "hover" },
+        { after: 40, picture: "caption" },
+        { after: 90, picture: "captionDimmed" },
+      ],
+      returns: 12,
+      repaints: true,
+    });
+    const { dir, recording } = await film(page);
+    await say(page, recording, "02-who-owes", { about: [] });
+    const segment = await recording.stop();
+    const [mark] = recording.spoken;
+    const first = firstPainted(segment, mark.at);
+    expect(pictureOf(dir, first), "the first frame painted at or after the mark").toBe("caption");
+    expect(mark.at, "the mark is that frame's own stamp").toBe(first.at);
+    const later = segment.frames.filter((frame) => frame.at > first.at);
+    expect(later.map((frame) => pictureOf(dir, frame))).toContain("captionDimmed");
   });
 
   test("the closing card after a frame of the screen swapped after it was asked for", async () => {
