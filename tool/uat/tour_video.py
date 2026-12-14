@@ -669,7 +669,10 @@ def music_marks(tour: dict, change: bool = True) -> tuple[float | None, float]:
     form's music), M is None.
 
     The closing card is the first frame of the closing mark's segment painted
-    at or after the mark (the recorder sets it to the stamp of the card's first frame).
+    at or after the mark. In the tour the recorder sets the mark to the stamp of
+    the card's first frame; in the App Store preview, preview() sets it to its end
+    stretch's first frame, which can be painted in the stretch's settle cut, so
+    the video's frame there shows the last frame inside that cut (shots()).
     Without the mark, or with no frame after it, there is nothing to fit the
     cadence to, so that is an error, never a guess.
     """
@@ -689,8 +692,10 @@ def music_marks(tour: dict, change: bool = True) -> tuple[float | None, float]:
 
 def first_painted(tour: dict, mark: dict, name: str) -> int:
     """The video frame that shows the first frame of [mark]'s segment painted at or after its
-    moment (the recorder in app/uat/support/tour.ts sets it to the stamp of the first frame
-    that shows the overlay, Recording.firstFrameShowing(), so that frame shows it)."""
+    moment. For a caption or the tour's closing card, the recorder in app/uat/support/tour.ts
+    sets the moment to the stamp of the first frame that shows the overlay
+    (Recording.firstFrameShowing()); the App Store preview's closing mark is preview()'s own,
+    its end stretch's first frame (music_marks())."""
     named = [segment for segment in tour["segments"] if segment["name"] == mark["segment"]]
     if not named:
         raise ValueError(f"{name} names no segment {mark['segment']}")
