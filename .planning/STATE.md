@@ -1193,6 +1193,11 @@ the owner of the area named. Checked against the code on 2026-11-08 (documentati
   shared. Making them the app's needs the cards redrawn (with Latin names on the Urdu card in
   `lang="en"`) and a check that keeps them in step with the app's made-up data; left out of
   D-29's change, which did not touch the cards.
+- Formal: `formal/tla/LateFees` voids a late fee inside the allocation, as soon as its rent is
+  settled, where `record_payment` voids after the first allocation and then allocates once more, so
+  the model would also cancel the fee of a rent the SQL settles only in that second one. No scenario
+  reaches it yet; found in the review of the payment preview vectors on 14 December 2026. The
+  track's README (Not covered) has the counterexample and the fix.
 - Tests: two pgTAP tests fail from about 9 December 2027, found on 9 December 2026 by running
   `make test-db` with the server's clock faked (libfaketime): they pass on 15 November and
   7 December 2027 and fail on 10 December 2027, 15 January, 29 February and 1 March 2028.
