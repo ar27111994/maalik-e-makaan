@@ -1445,14 +1445,16 @@ def outside(samples: array.array, stretches: list[tuple[int, int]]) -> array.arr
 
 def thumbnails(video: Path, frames: list[int]) -> dict[int, bytes]:
     """[video]'s frames numbered [frames], each as a THUMBNAIL-sized grey image (one byte a
-    pixel), from one pass of the decoder."""
+    pixel), from one pass of the decoder that stops at the last of them."""
     width, height = THUMBNAIL
     wanted = sorted(set(frames))
     pick = "+".join(f"eq(n\\,{frame})" for frame in wanted)
+    # -frames:v: ffmpeg stops once it has given them all, not at the video's end (the title
+    # card is the first frame of the tour's video, minutes long).
     command = [
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", str(video), "-an",
         "-vf", f"select='{pick}',scale={width}:{height}:flags=area,format=gray",
-        "-fps_mode", "passthrough", "-f", "rawvideo", "-",
+        "-fps_mode", "passthrough", "-frames:v", str(len(wanted)), "-f", "rawvideo", "-",
     ]  # fmt: skip
     data = subprocess.run(command, check=True, capture_output=True).stdout  # noqa: S603
     size = width * height

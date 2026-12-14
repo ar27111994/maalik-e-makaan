@@ -741,7 +741,8 @@ class PictureProblemsTest(unittest.TestCase):
 
 
 class ScenesTest(unittest.TestCase):
-    """scenes() on a real encode: a page, a repaint and a card, as the tour's marks can see."""
+    """scenes() and thumbnails() on a real encode: a page, a repaint and a card, as the tour's
+    marks can see."""
 
     def setUp(self) -> None:
         need_ffmpeg(self)
@@ -789,6 +790,23 @@ class ScenesTest(unittest.TestCase):
                 tour_video.scenes(video, {"start": 0})
             with self.assertRaisesRegex(ValueError, "too near its start or end"):
                 tour_video.scenes(video, {"end": 20})
+
+    def test_the_decoder_stops_at_the_last_frame_wanted(self) -> None:
+        # The end card's title card is the first frame of the tour's video, which runs on for
+        # minutes after it: the decoder is told to stop once it has given the frames wanted,
+        # and they are still the ones asked for, each once.
+        with tempfile.TemporaryDirectory() as temp:
+            video = self.encode(Path(temp), [("white", 0, 20), ("blue", 20, 90)])
+            run = subprocess.run
+            with mock.patch.object(tour_video.subprocess, "run", side_effect=run) as spy:
+                images = tour_video.thumbnails(video, [21, 0, 21])
+            command = spy.call_args.args[0]
+            self.assertEqual(command[command.index("-frames:v") + 1], "2")
+            self.assertLess(command.index("-frames:v"), command.index("-"))
+            self.assertEqual(sorted(images), [0, 21])
+            # White, then blue (about 29 of 255 in grey).
+            self.assertGreater(min(images[0]), 200)
+            self.assertLess(max(images[21]), 60)
 
 
 def marked(at: float | None = 61_000, segment_name: str = "b") -> dict:
