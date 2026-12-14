@@ -154,7 +154,7 @@ export function readingTime(english: string, urdu: string): number {
  * The voice (docs/uat.md, Narration): each line's clip, in each language, has its first word
  * LEAD_MS after its caption's first frame, and the caption stays TAIL_MS after the clip ends.
  * One picture serves the English and the Urdu videos, so a caption is held for the longer of
- * its two clips, counted from its first frame as Chrome painted it (overlay()). The video
+ * its two clips, counted from its first frame, the first that shows it (overlay()). The video
  * puts that frame and the caption's end on its own frames, which can take up to a frame
  * (1/30 s) off the tail. tour.json carries both (voice): tool/uat/tour_video.py places each
  * clip LEAD_MS after its caption's first frame, and fails when a caption leaves less than
@@ -618,7 +618,10 @@ export async function typeSlowly(page: Page, field: Locator, value: string): Pro
 /** One recorded stretch of the tour, as tool/uat/tour_video.py reads it. */
 export interface Segment {
   name: string;
-  /** Frames in order: the file (relative to the tour's directory) and when it was painted, in ms. */
+  /**
+   * Frames in order: the file (relative to the tour's directory) and its stamp, when Chrome
+   * swapped it onto the screen, in ms.
+   */
   frames: { file: string; at: number }[];
   /** When recording stopped, in ms on the frames' clock (the system clock). */
   end: number;

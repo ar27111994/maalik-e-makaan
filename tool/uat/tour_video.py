@@ -4,10 +4,11 @@
     python3 tool/uat/tour_video.py app/uat/build/tour
 
 app/uat/tour/tour.spec.ts records each phone as JPEG frames, every one
-stamped with when Chrome painted it, and lists them in tour.json with the
-stretches spent on checks (cuts). Chrome sends a frame only when the screen
-changes, so each frame is held until the next one: every frame's start, less
-any cut, is put on the nearest of the video's frames (shots()), an ffconcat
+stamped with when Chrome swapped it onto the screen, and lists them in
+tour.json with the stretches spent on checks (cuts). Chrome sends a frame
+when the page is painted, which need not change it, and none while nothing
+is, so each frame is held until the next one: every frame's start, less any
+cut, is put on the nearest of the video's frames (shots()), an ffconcat
 list gives each its time on screen, and ffmpeg encodes that at a steady 30
 frames a second in H.264 (High profile, yuv420p, the index first), which
 phones, browsers and the stores play. Because every start is already on a
