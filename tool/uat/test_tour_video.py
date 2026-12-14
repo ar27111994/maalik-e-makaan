@@ -2105,17 +2105,24 @@ class EndCardTest(unittest.TestCase):
         # not above them, in CARD_BAND.
         self.title = self.video("title", [("blue", 40, 30)])
 
-    def video(self, name: str, shots: list[tuple[str, int | None, int]]) -> Path:
+    def video(
+        self,
+        name: str,
+        shots: list[tuple[str, int | None, int]],
+        box: tuple[int, int] = (8, 48),
+    ) -> Path:
         """A 64 x 128 video of [shots]: each a colour, the top of a white box on it (None for
-        none) and how many frames it holds, encoded as the tour is."""
+        none) and how many frames it holds, encoded as the tour is. [box] is the box's left
+        edge and width."""
         items = []
         first = 0
+        left, width = box
         for index, (colour, box_top, frames) in enumerate(shots):
             path = self.root / name / f"{index}.jpg"
             path.parent.mkdir(exist_ok=True)
             source = f"color={colour}:size=64x128"
             if box_top is not None:
-                source += f",drawbox=x=8:y={box_top}:w=48:h=20:color=white:t=fill"
+                source += f",drawbox=x={left}:y={box_top}:w={width}:h=20:color=white:t=fill"
             make = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-frames:v", "1"]
             subprocess.run([*make, str(path)], check=True)  # noqa: S603 - a test fixture
             items.append(tour_video.Shot(path, first, first + frames))
@@ -2170,6 +2177,33 @@ class EndCardTest(unittest.TestCase):
                     r"^the end card does not hold from its first frame \(30\) to the last"
                     rf" \(59\): frame {changed} is \d+\.\d from it, over 1$",
                 )
+
+    def test_a_card_that_changes_on_its_last_frame_does_not_hold(self) -> None:
+        # The video's last frame is the end card's last, and the check reads it too.
+        video = self.video("last", [("white", None, 30), ("blue", 70, 29), ("navy", 70, 1)])
+        found = tour_video.end_card_problems(video, 30, 59, self.title)
+        self.assertEqual(len(found), 1, found)
+        self.assertRegex(
+            found[0],
+            r"^the end card does not hold from its first frame \(30\) to the last \(59\):"
+            r" frame 59 is \d+\.\d from it, over 1$",
+        )
+
+    def test_a_card_that_creeps_does_not_hold(self) -> None:
+        # Its words slide down a pixel a frame: no frame is far from the one before it, but
+        # the card soon is from its first frame, which each frame is measured against.
+        creeping = [("blue", 40 + step, 1) for step in range(30)]
+        video = self.video("creeping", [("white", None, 30), *creeping], box=(28, 8))
+        images = tour_video.thumbnails(video, list(range(30, 60)))
+        steps = [tour_video.difference(images[n - 1], images[n]) for n in range(31, 60)]
+        self.assertLessEqual(max(steps), tour_video.HOLD)
+        found = tour_video.end_card_problems(video, 30, 59, self.title)
+        self.assertEqual(len(found), 1, found)
+        self.assertRegex(
+            found[0],
+            r"^the end card does not hold from its first frame \(30\) to the last \(59\):"
+            r" frame (3[2-9]|[45]\d) is \d+\.\d from it, over 1$",
+        )
 
 
 class MainTest(unittest.TestCase):
