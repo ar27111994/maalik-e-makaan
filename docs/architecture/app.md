@@ -864,11 +864,13 @@ so it does not list that fee among the ones the payment cancels. The money
 is the same either way (the fee owed nothing); only the fee's state differs,
 from waived to voided, without the preview saying so. The contract vectors
 leave this case out; `17_ledger_findings.test.sql` pins what
-`record_payment` does, and `tool/contracts/test_payment_preview.py` checks
-that the reference does the same. The options: the preview also reads the
-rent's fee when it is waived in full and lists it, or `record_payment`
-leaves a fee with nothing outstanding as it is. Either is a change to that
-side, with the vectors and both tests in the same pull request.
+`record_payment` does, `tool/contracts/test_payment_preview.py` checks that
+the reference does the same, and `payment_preview_contract_test.dart` pins
+what the preview shows (the same money, and the fee not listed). The
+options: the preview also reads the rent's fee when it is waived in full
+and lists it, or `record_payment` leaves a fee with nothing outstanding as
+it is. Either is a change to that side, with the vectors and the three
+tests in the same pull request.
 
 ### Ordering long lists by something other than when they were added
 

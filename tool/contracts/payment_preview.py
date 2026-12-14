@@ -37,8 +37,9 @@ paid_amount, and a waived fee has none), but the preview is given only the open 
 with nothing owing is not one, so the preview does not list it as cancelled. The money is the
 same either way. This reference models the database (17_ledger_findings.test.sql pins what the
 database does), so a vector with such a fee would fail the app's contract test until one side
-changes; the choice is an open question in docs/architecture/app.md ("A fee waived in full
-before a payment within grace").
+changes; that test pins what the preview shows for it instead, on a ledger of its own. The
+choice is an open question in docs/architecture/app.md ("A fee waived in full before a payment
+within grace").
 
 Outputs (through generate.py): contracts/payment_preview_vectors.json, and the payment preview
 part of supabase/tests/database/13_ledger_contract.test.sql, which runs every vector through
