@@ -80,8 +80,10 @@ human version; `.planning/PROJECT.md` (<!-- docs:decision-range from .planning/P
   once and reuses for every retry. The preview the form shows first (`previewPayment`) is pinned to
   it by `contracts/payment_preview_vectors.json`, written by an independent reference
   (`tool/contracts/payment_preview.py`): the app's tests and pgTAP suite 13 run every vector, and
-  the vectors must reject two mutants of the preview. A change to the allocation or the late-fee
-  rule on either side changes the reference and the vectors in the same pull request.
+  the vectors must reject each mutant of the preview in `payment_preview_mutants_test.dart` (no
+  second allocation, or one without the chosen order; a due chosen twice ranked by its last place;
+  the grace check a day longer or shorter). A change to the allocation or the late-fee rule on
+  either side changes the reference and the vectors in the same pull request.
 - Dates without a time are `CalendarDate`; "today" is Pakistan time. The tax year runs 1 July to
   30 June.
 - A person's own time zone is only for their alerts, digests, quiet hours and the second time of

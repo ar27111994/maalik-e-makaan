@@ -45,8 +45,9 @@ Outputs (through generate.py): contracts/payment_preview_vectors.json, and the p
 part of supabase/tests/database/13_ledger_contract.test.sql, which runs every vector through
 the real record_payment on a fresh lease of its own. The app's
 test/src/features/ledger/application/payment_preview_contract_test.dart runs previewPayment over
-the same vectors, and payment_preview_mutants_test.dart checks that they reject two mutated
-previews.
+the same vectors, and payment_preview_mutants_test.dart checks that they reject each of its
+mutated previews: no second allocation, a second allocation without the chosen order, a due
+chosen twice ranked by its last place, and the grace check a day longer or shorter.
 """
 
 from __future__ import annotations

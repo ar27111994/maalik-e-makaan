@@ -837,12 +837,15 @@ else does then, since a picker may be handing over a copy.
   (`payment_preview_contract_test.dart`), the vectors pgTAP suite 13 runs
   through the real `record_payment`, each on a new lease. The vectors come
   from an independent reference in Python (`tool/contracts/payment_preview.py`):
-  one case for each rule (the chosen dues first, then the oldest; credit;
-  tax withheld; each side of the grace period; a fee with money already paid
-  on it; the second allocation; other tenancies' dues; refusals) and
-  arbitrary ledgers. `payment_preview_mutants_test.dart` checks that the
-  vectors reject a preview that does not allocate again and one whose grace
-  check is a day out either way.
+  one case for each rule (the chosen dues first, then the oldest, and a due
+  chosen twice in its first place; credit; tax withheld; each side of the
+  grace period; a fee with money already paid on it; a rent part paid
+  before; the second allocation and its chosen order; other tenancies' dues;
+  refusals) and arbitrary ledgers. `payment_preview_mutants_test.dart`
+  checks that the vectors reject a preview that does not allocate again,
+  one whose second allocation drops the chosen order, one that ranks a due
+  chosen twice by its last place, and one whose grace check is a day out
+  either way.
 - Screens: widget and golden tests in light, dark, high-contrast, Urdu and
   large-text variants, with the tap-target and contrast guidelines; the design
   lint keeps values on tokens.
