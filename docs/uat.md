@@ -468,8 +468,9 @@ It needs what `make test-uat` needs, and <!-- docs:tour-ffmpeg-min from tool/uat
    seed as it is, and runs `tool/uat/run.sh` with `tour.config.ts`.
 2. Each phone is a 443 × 960 page with a pixel ratio of 2, so Flutter draws, and every frame
    is, 886 × 1920: the size the App Store takes for a 6.9-inch app preview. The spec checks the
-   ratio after signing in. Chrome's screencast saves a JPEG
-   whenever the screen changes, stamped with when it was painted. Its first frame or two can be
+   ratio after signing in. Chrome's screencast saves a JPEG each time the page is painted (which
+   need not change it, and none while nothing is), stamped with when Chrome swapped it onto the
+   screen. Its first frame or two can be
    the page without the card that is already up, so the first 0.3 seconds of each phone, and of
    the App Store preview's end card, are cut.
 3. Taps are touch events, with a dot where the finger lands, and scrolling is the mouse wheel,

@@ -31,8 +31,8 @@ while it downloads.
 
 Then the music (tool/uat/tour_music.py) is made to fit it: the video's
 length, the change of phone (the second segment's start) and the closing
-card (the first frame painted after the tour's closing mark), on the
-video's frames. It is muxed in as AAC-LC, 48 kHz stereo (what the App Store
+card (the first frame painted at or after the tour's closing mark, which
+the recorder sets to the card's own first frame), on the video's frames. It is muxed in as AAC-LC, 48 kHz stereo (what the App Store
 takes for an app preview's sound), with the App Store's 256 kb/s as the
 encoder's target (the stream averages a little less, and no check reads its
 rate: docs/uat.md, App Store preview), with the video stream copied, and
