@@ -394,6 +394,22 @@ class BuildTest(unittest.TestCase):
                 for c in other["other_lease_charges"]
             )
         )
+        # Suite 13 compares allocations as a set, so the second allocation's order shows only
+        # if the released money goes to a different due: here the chosen November rent, where
+        # due order would give it to the older bill.
+        order = self.by_name[
+            "the chosen order holds in the second allocation without the cancelled fee"
+        ]
+        bill, rent, fee, later = order["charges"]  # by due date, then id
+        self.assertEqual(order["chosen_charge_ids"], [fee["id"], rent["id"], later["id"]])
+        self.assertEqual(order["expected"]["voided_fee_ids"], [fee["id"]])
+        self.assertEqual(
+            {a["charge_id"]: a["amount"] for a in order["expected"]["allocations"]},
+            {rent["id"]: "85000.00", later["id"]: "5000.00"},
+        )
+        # The bill owes everything and is older than November's rent.
+        self.assertEqual((bill["kind"], bill["paid_before"]), ("electricity", "0.00"))
+        self.assertLess(bill["due_date"], later["due_date"])
         refused = [v["name"] for v in self.vectors if v["expected_error"]]
         self.assertEqual(
             refused,

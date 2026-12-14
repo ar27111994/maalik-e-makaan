@@ -13,9 +13,14 @@ import 'package:mm_core/mm_core.dart';
 import 'payment_preview_vectors.dart';
 
 /// previewPayment, copied, with [secondAllocation] (allocating again without
-/// the cancelled fees) and [graceShift] (days added to the grace period in
-/// the check) to mutate it.
-Preview _preview({bool secondAllocation = true, int graceShift = 0}) =>
+/// the cancelled fees), [secondChosen] (the chosen dues first in that second
+/// allocation too) and [graceShift] (days added to the grace period in the
+/// check) to mutate it.
+Preview _preview({
+  bool secondAllocation = true,
+  bool secondChosen = true,
+  int graceShift = 0,
+}) =>
     ({
       required applied,
       required open,
@@ -63,8 +68,9 @@ Preview _preview({bool secondAllocation = true, int graceShift = 0}) =>
               if (!gone.contains(c.id)) openOf(c),
           ],
           chosenChargeIds: [
-            for (final id in chosen)
-              if (!gone.contains(id)) id,
+            if (secondChosen)
+              for (final id in chosen)
+                if (!gone.contains(id)) id,
           ],
         ),
         cancelledFees: cancelled,
@@ -179,10 +185,11 @@ void main() {
     }
   });
 
+  const chosenOrderHolds =
+      'the chosen order holds in the second allocation without the '
+      'cancelled fee';
+
   test('the vectors reject a preview that does not allocate again', () {
-    const chosenOrderHolds =
-        'the chosen order holds in the second allocation without the '
-        'cancelled fee';
     expect(
       rejecting(_preview(secondAllocation: false)),
       containsAll([
@@ -190,6 +197,13 @@ void main() {
         "a cancelled fee's money settles nothing else and is kept as credit",
         chosenOrderHolds,
       ]),
+    );
+  });
+
+  test('the vectors reject a second allocation without the chosen order', () {
+    expect(
+      rejecting(_preview(secondChosen: false)),
+      contains(chosenOrderHolds),
     );
   });
 

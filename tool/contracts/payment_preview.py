@@ -506,8 +506,22 @@ def named_cases() -> list[Case]:
         lambda ids: Case(october(ids), 9_000_000, within, chosen=[ids(2), ids(1)]),
     )
     add(
-        "the chosen order holds in the second allocation without the cancelled fee",
+        "a chosen fee cancelled when every due is settled leaves its money as credit",
         lambda ids: Case(october(ids), 17_500_000, within, chosen=[ids(2), ids(3)]),
+    )
+    add(
+        # The first allocation (the fee, then October's rent) leaves an older bill and
+        # November's rent open: the released fee money must go to the chosen one, not the bill.
+        "the chosen order holds in the second allocation without the cancelled fee",
+        lambda ids: Case(
+            [
+                Charge(ids(9), "electricity", "manual", date(2026, 9, 25), 1_000_000),
+                *october(ids),
+            ],
+            9_000_000,
+            within,
+            chosen=[ids(2), ids(1), ids(3)],
+        ),
     )
     add(
         "a cancelled fee chosen twice is dropped from both places",
