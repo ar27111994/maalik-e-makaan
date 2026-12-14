@@ -293,9 +293,9 @@ Before the fixes none of these ran a client's own multi-row `UPDATE` of
 charges against the job or a payment (F2), recorded a payment dated within
 grace after the job ran (F1), or ended a tenancy whose later months already
 carried fees (F3). `17_ledger_findings.test.sql` now covers F1 (in grace,
-overpaid, after grace, fee partly paid first) and F3 (a partly paid fee of a
-later month released and voided), and `concurrency_test.sh` 29 races
-`update_charge` against payments and voids.
+overpaid, after grace, fee partly paid first, fee waived in full first) and
+F3 (a partly paid fee of a later month released and voided), and
+`concurrency_test.sh` 29 races `update_charge` against payments and voids.
 
 ## Not covered
 
