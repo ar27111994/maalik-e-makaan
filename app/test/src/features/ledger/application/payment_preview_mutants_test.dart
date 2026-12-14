@@ -14,12 +14,14 @@ import 'payment_preview_vectors.dart';
 
 /// previewPayment, copied, with [secondAllocation] (allocating again without
 /// the cancelled fees), [secondChosen] (the chosen dues first in that second
-/// allocation too) and [graceShift] (days added to the grace period in the
-/// check) to mutate it.
+/// allocation too), [graceShift] (days added to the grace period in the
+/// check) and [chosenLastPlace] (a due chosen twice ranked by its last place,
+/// not its first as array_position does) to mutate it.
 Preview _preview({
   bool secondAllocation = true,
   bool secondChosen = true,
   int graceShift = 0,
+  bool chosenLastPlace = false,
 }) =>
     ({
       required applied,
@@ -28,6 +30,9 @@ Preview _preview({
       required graceDays,
       chosen = const [],
     }) {
+      final picked = chosenLastPlace
+          ? chosen.reversed.toSet().toList().reversed.toList()
+          : chosen;
       OpenCharge openOf(Charge c) => OpenCharge(
         id: c.id,
         dueDate: c.dueDate,
@@ -37,7 +42,7 @@ Preview _preview({
       final first = planFifoAllocation(
         applied,
         open.map(openOf),
-        chosenChargeIds: chosen,
+        chosenChargeIds: picked,
       );
       final byId = {for (final c in open) c.id: c};
       final settledRents = {
@@ -69,7 +74,7 @@ Preview _preview({
           ],
           chosenChargeIds: [
             if (secondChosen)
-              for (final id in chosen)
+              for (final id in picked)
                 if (!gone.contains(id)) id,
           ],
         ),
@@ -204,6 +209,13 @@ void main() {
     expect(
       rejecting(_preview(secondChosen: false)),
       contains(chosenOrderHolds),
+    );
+  });
+
+  test('the vectors reject a due chosen twice ranked by its last place', () {
+    expect(
+      rejecting(_preview(chosenLastPlace: true)),
+      contains('a due chosen twice keeps its first place'),
     );
   });
 

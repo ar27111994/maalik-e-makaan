@@ -365,7 +365,9 @@ def named_cases() -> list[Case]:
         case.name = name
         cases.append(case)
 
-    def october(ids, *, fee_paid=0, fee_source="auto_late_fee", rent_waived=0, grace=5):
+    def october(
+        ids, *, fee_paid=0, fee_source="auto_late_fee", rent_paid=0, rent_waived=0, grace=5
+    ):
         """October's rent (due on the 5th) with its fee, and November's rent."""
         oct_due = date(2026, 10, 5)
         return [
@@ -376,6 +378,7 @@ def named_cases() -> list[Case]:
                 oct_due,
                 8_500_000,
                 date(2026, 10, 1),
+                paid=rent_paid,
                 waived=rent_waived,
             ),
             Charge(
@@ -528,8 +531,16 @@ def named_cases() -> list[Case]:
         lambda ids: Case(october(ids), 10_000_000, within, chosen=[ids(2), ids(1), ids(2)]),
     )
     add(
+        "a due chosen twice keeps its first place",
+        lambda ids: Case(october(ids), 5_000_000, after, chosen=[ids(3), ids(1), ids(3)]),
+    )
+    add(
         "a partly waived rent is settled in full by what is left of it",
         lambda ids: Case(october(ids, rent_waived=500_000), 8_000_000, within),
+    )
+    add(
+        "a rent part paid before is settled in full within grace, and its fee is cancelled",
+        lambda ids: Case(october(ids, rent_paid=2_000_000), 7_000_000, within),
     )
     add(
         "a cash payment pays the security deposit due like any other, by due date",

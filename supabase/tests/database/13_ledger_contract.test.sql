@@ -4,7 +4,7 @@
 -- preview vectors, so payment previews match what the ledger records.
 begin;
 \ir _helpers.psql
-select plan(237);
+select plan(243);
 
 set local app.today_override = '2026-11-03';
 select tests.create_user('ledger-contract@example.com') as owner \gset
@@ -1007,7 +1007,7 @@ select is(
   'payment preview fees voided: a cancelled fee chosen twice is dropped from both places'
 );
 
--- payment preview: a partly waived rent is settled in full by what is left of it
+-- payment preview: a due chosen twice keeps its first place
 select tests.clear_authentication();
 select tests.create_user('payment-preview-26@example.com') as pp26_owner \gset
 select tests.create_portfolio(:'pp26_owner') as pp26_pid \gset
@@ -1018,1599 +1018,1664 @@ values ('01a1a2d2-001a-7000-8000-000000000001', :'pp26_pid', :'pp26_lease', 'ren
        ('01a1a2d2-001a-7000-8000-000000000002', :'pp26_pid', :'pp26_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-001a-7000-8000-000000000001'),
        ('01a1a2d2-001a-7000-8000-000000000003', :'pp26_pid', :'pp26_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-05', 85000.00, null);
 select tests.authenticate_as(:'pp26_owner');
-select public.waive_charge('01a1a2d2-001a-7000-8000-000000000001', 'contract', 5000.00) is not null as pp26_waived \gset
-select public.record_payment(:'pp26_lease', 80000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp26_payment \gset
+select public.record_payment(:'pp26_lease', 50000.00, '2026-10-20', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-001a-7000-8000-000000000003', '01a1a2d2-001a-7000-8000-000000000001', '01a1a2d2-001a-7000-8000-000000000003']::uuid[]) as pp26_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp26_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-001a-7000-8000-000000000001 80000.00']::text[],
-  'payment preview allocations: a partly waived rent is settled in full by what is left of it'
+  array['01a1a2d2-001a-7000-8000-000000000003 50000.00']::text[],
+  'payment preview allocations: a due chosen twice keeps its first place'
 );
 select is(
   ((:'pp26_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
-  'payment preview credit kept: a partly waived rent is settled in full by what is left of it'
+  'payment preview credit kept: a due chosen twice keeps its first place'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
             from public.charges where portfolio_id = :'pp26_pid'), '{}'),
-  array['01a1a2d2-001a-7000-8000-000000000002']::text[],
-  'payment preview fees voided: a partly waived rent is settled in full by what is left of it'
+  '{}'::text[],
+  'payment preview fees voided: a due chosen twice keeps its first place'
 );
 
--- payment preview: a cash payment pays the security deposit due like any other, by due date
+-- payment preview: a partly waived rent is settled in full by what is left of it
 select tests.clear_authentication();
 select tests.create_user('payment-preview-27@example.com') as pp27_owner \gset
 select tests.create_portfolio(:'pp27_owner') as pp27_pid \gset
 select tests.create_rental(:'pp27_pid') as pp27_rental \gset
 select tests.create_lease(:'pp27_pid', :'pp27_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp27_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-001b-7000-8000-000000000009', :'pp27_pid', :'pp27_lease', 'security_deposit', 'deposit', null, '2026-09-25', 170000.00, null),
-       ('01a1a2d2-001b-7000-8000-000000000001', :'pp27_pid', :'pp27_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
-       ('01a1a2d2-001b-7000-8000-000000000002', :'pp27_pid', :'pp27_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-001b-7000-8000-000000000001');
+values ('01a1a2d2-001b-7000-8000-000000000001', :'pp27_pid', :'pp27_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
+       ('01a1a2d2-001b-7000-8000-000000000002', :'pp27_pid', :'pp27_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-001b-7000-8000-000000000001'),
+       ('01a1a2d2-001b-7000-8000-000000000003', :'pp27_pid', :'pp27_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-05', 85000.00, null);
 select tests.authenticate_as(:'pp27_owner');
-select public.record_payment(:'pp27_lease', 200000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp27_payment \gset
+select public.waive_charge('01a1a2d2-001b-7000-8000-000000000001', 'contract', 5000.00) is not null as pp27_waived \gset
+select public.record_payment(:'pp27_lease', 80000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp27_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp27_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-001b-7000-8000-000000000001 30000.00', '01a1a2d2-001b-7000-8000-000000000009 170000.00']::text[],
-  'payment preview allocations: a cash payment pays the security deposit due like any other, by due date'
+  array['01a1a2d2-001b-7000-8000-000000000001 80000.00']::text[],
+  'payment preview allocations: a partly waived rent is settled in full by what is left of it'
 );
 select is(
   ((:'pp27_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
-  'payment preview credit kept: a cash payment pays the security deposit due like any other, by due date'
+  'payment preview credit kept: a partly waived rent is settled in full by what is left of it'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
             from public.charges where portfolio_id = :'pp27_pid'), '{}'),
-  '{}'::text[],
-  'payment preview fees voided: a cash payment pays the security deposit due like any other, by due date'
+  array['01a1a2d2-001b-7000-8000-000000000002']::text[],
+  'payment preview fees voided: a partly waived rent is settled in full by what is left of it'
 );
 
--- payment preview: dues of the same date are settled in id order
+-- payment preview: a rent part paid before is settled in full within grace, and its fee is cancelled
 select tests.clear_authentication();
 select tests.create_user('payment-preview-28@example.com') as pp28_owner \gset
 select tests.create_portfolio(:'pp28_owner') as pp28_pid \gset
 select tests.create_rental(:'pp28_pid') as pp28_rental \gset
 select tests.create_lease(:'pp28_pid', :'pp28_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp28_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-001c-7000-8000-000000000001', :'pp28_pid', :'pp28_lease', 'electricity', 'manual', null, '2026-10-05', 4000.00, null),
-       ('01a1a2d2-001c-7000-8000-000000000002', :'pp28_pid', :'pp28_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
-       ('01a1a2d2-001c-7000-8000-000000000003', :'pp28_pid', :'pp28_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-001c-7000-8000-000000000002');
+values ('01a1a2d2-001c-7000-8000-000000000001', :'pp28_pid', :'pp28_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
+       ('01a1a2d2-001c-7000-8000-000000000002', :'pp28_pid', :'pp28_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-001c-7000-8000-000000000001'),
+       ('01a1a2d2-001c-7000-8000-000000000003', :'pp28_pid', :'pp28_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-05', 85000.00, null);
 select tests.authenticate_as(:'pp28_owner');
-select public.record_payment(:'pp28_lease', 54000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp28_payment \gset
+select public.record_payment(:'pp28_lease', 20000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-001c-7000-8000-000000000001']::uuid[]) is not null as pp28_earlier \gset
+select public.record_payment(:'pp28_lease', 70000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp28_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp28_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-001c-7000-8000-000000000001 4000.00', '01a1a2d2-001c-7000-8000-000000000002 50000.00']::text[],
-  'payment preview allocations: dues of the same date are settled in id order'
+  array['01a1a2d2-001c-7000-8000-000000000001 65000.00', '01a1a2d2-001c-7000-8000-000000000003 5000.00']::text[],
+  'payment preview allocations: a rent part paid before is settled in full within grace, and its fee is cancelled'
 );
 select is(
   ((:'pp28_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
-  'payment preview credit kept: dues of the same date are settled in id order'
+  'payment preview credit kept: a rent part paid before is settled in full within grace, and its fee is cancelled'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
             from public.charges where portfolio_id = :'pp28_pid'), '{}'),
-  '{}'::text[],
-  'payment preview fees voided: dues of the same date are settled in id order'
+  array['01a1a2d2-001c-7000-8000-000000000002']::text[],
+  'payment preview fees voided: a rent part paid before is settled in full within grace, and its fee is cancelled'
 );
 
--- payment preview: with no open dues all of it is kept as credit
+-- payment preview: a cash payment pays the security deposit due like any other, by due date
 select tests.clear_authentication();
 select tests.create_user('payment-preview-29@example.com') as pp29_owner \gset
 select tests.create_portfolio(:'pp29_owner') as pp29_pid \gset
 select tests.create_rental(:'pp29_pid') as pp29_rental \gset
 select tests.create_lease(:'pp29_pid', :'pp29_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp29_lease \gset
+insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
+values ('01a1a2d2-001d-7000-8000-000000000009', :'pp29_pid', :'pp29_lease', 'security_deposit', 'deposit', null, '2026-09-25', 170000.00, null),
+       ('01a1a2d2-001d-7000-8000-000000000001', :'pp29_pid', :'pp29_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
+       ('01a1a2d2-001d-7000-8000-000000000002', :'pp29_pid', :'pp29_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-001d-7000-8000-000000000001');
 select tests.authenticate_as(:'pp29_owner');
-select public.record_payment(:'pp29_lease', 5000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp29_payment \gset
+select public.record_payment(:'pp29_lease', 200000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp29_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp29_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  '{}'::text[],
-  'payment preview allocations: with no open dues all of it is kept as credit'
+  array['01a1a2d2-001d-7000-8000-000000000001 30000.00', '01a1a2d2-001d-7000-8000-000000000009 170000.00']::text[],
+  'payment preview allocations: a cash payment pays the security deposit due like any other, by due date'
 );
 select is(
   ((:'pp29_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
-  5000.00::numeric,
-  'payment preview credit kept: with no open dues all of it is kept as credit'
+  0.00::numeric,
+  'payment preview credit kept: a cash payment pays the security deposit due like any other, by due date'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
             from public.charges where portfolio_id = :'pp29_pid'), '{}'),
   '{}'::text[],
-  'payment preview fees voided: with no open dues all of it is kept as credit'
+  'payment preview fees voided: a cash payment pays the security deposit due like any other, by due date'
 );
 
--- payment preview: one paisa goes to the oldest due
+-- payment preview: dues of the same date are settled in id order
 select tests.clear_authentication();
 select tests.create_user('payment-preview-30@example.com') as pp30_owner \gset
 select tests.create_portfolio(:'pp30_owner') as pp30_pid \gset
 select tests.create_rental(:'pp30_pid') as pp30_rental \gset
 select tests.create_lease(:'pp30_pid', :'pp30_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp30_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-001e-7000-8000-000000000001', :'pp30_pid', :'pp30_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
-       ('01a1a2d2-001e-7000-8000-000000000002', :'pp30_pid', :'pp30_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-001e-7000-8000-000000000001'),
-       ('01a1a2d2-001e-7000-8000-000000000003', :'pp30_pid', :'pp30_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-05', 85000.00, null);
+values ('01a1a2d2-001e-7000-8000-000000000001', :'pp30_pid', :'pp30_lease', 'electricity', 'manual', null, '2026-10-05', 4000.00, null),
+       ('01a1a2d2-001e-7000-8000-000000000002', :'pp30_pid', :'pp30_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
+       ('01a1a2d2-001e-7000-8000-000000000003', :'pp30_pid', :'pp30_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-001e-7000-8000-000000000002');
 select tests.authenticate_as(:'pp30_owner');
-select public.record_payment(:'pp30_lease', 0.01, '2026-10-20', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp30_payment \gset
+select public.record_payment(:'pp30_lease', 54000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp30_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp30_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-001e-7000-8000-000000000001 0.01']::text[],
-  'payment preview allocations: one paisa goes to the oldest due'
+  array['01a1a2d2-001e-7000-8000-000000000001 4000.00', '01a1a2d2-001e-7000-8000-000000000002 50000.00']::text[],
+  'payment preview allocations: dues of the same date are settled in id order'
 );
 select is(
   ((:'pp30_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
-  'payment preview credit kept: one paisa goes to the oldest due'
+  'payment preview credit kept: dues of the same date are settled in id order'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
             from public.charges where portfolio_id = :'pp30_pid'), '{}'),
   '{}'::text[],
-  'payment preview fees voided: one paisa goes to the oldest due'
+  'payment preview fees voided: dues of the same date are settled in id order'
 );
 
--- payment preview: paisa amounts stay exact
+-- payment preview: with no open dues all of it is kept as credit
 select tests.clear_authentication();
 select tests.create_user('payment-preview-31@example.com') as pp31_owner \gset
 select tests.create_portfolio(:'pp31_owner') as pp31_pid \gset
 select tests.create_rental(:'pp31_pid') as pp31_rental \gset
 select tests.create_lease(:'pp31_pid', :'pp31_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp31_lease \gset
-insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-001f-7000-8000-000000000001', :'pp31_pid', :'pp31_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 33333.33, null),
-       ('01a1a2d2-001f-7000-8000-000000000002', :'pp31_pid', :'pp31_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 1666.67, '01a1a2d2-001f-7000-8000-000000000001');
 select tests.authenticate_as(:'pp31_owner');
-select public.record_payment(:'pp31_lease', 35000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp31_payment \gset
+select public.record_payment(:'pp31_lease', 5000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp31_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp31_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-001f-7000-8000-000000000001 33333.33']::text[],
-  'payment preview allocations: paisa amounts stay exact'
+  '{}'::text[],
+  'payment preview allocations: with no open dues all of it is kept as credit'
 );
 select is(
   ((:'pp31_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
-  1666.67::numeric,
-  'payment preview credit kept: paisa amounts stay exact'
+  5000.00::numeric,
+  'payment preview credit kept: with no open dues all of it is kept as credit'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
             from public.charges where portfolio_id = :'pp31_pid'), '{}'),
-  array['01a1a2d2-001f-7000-8000-000000000002']::text[],
-  'payment preview fees voided: paisa amounts stay exact'
+  '{}'::text[],
+  'payment preview fees voided: with no open dues all of it is kept as credit'
 );
 
--- payment preview: the largest payment a lease can record, cash and tax together
+-- payment preview: one paisa goes to the oldest due
 select tests.clear_authentication();
 select tests.create_user('payment-preview-32@example.com') as pp32_owner \gset
 select tests.create_portfolio(:'pp32_owner') as pp32_pid \gset
 select tests.create_rental(:'pp32_pid') as pp32_rental \gset
 select tests.create_lease(:'pp32_pid', :'pp32_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp32_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0020-7000-8000-000000000001', :'pp32_pid', :'pp32_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 999999999999.99, null),
-       ('01a1a2d2-0020-7000-8000-000000000002', :'pp32_pid', :'pp32_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-0020-7000-8000-000000000001');
+values ('01a1a2d2-0020-7000-8000-000000000001', :'pp32_pid', :'pp32_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
+       ('01a1a2d2-0020-7000-8000-000000000002', :'pp32_pid', :'pp32_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-0020-7000-8000-000000000001'),
+       ('01a1a2d2-0020-7000-8000-000000000003', :'pp32_pid', :'pp32_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-05', 85000.00, null);
 select tests.authenticate_as(:'pp32_owner');
-select public.record_payment(:'pp32_lease', 999999990000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 9999.99, null, null) as pp32_payment \gset
+select public.record_payment(:'pp32_lease', 0.01, '2026-10-20', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp32_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp32_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0020-7000-8000-000000000001 999999999999.99']::text[],
-  'payment preview allocations: the largest payment a lease can record, cash and tax together'
+  array['01a1a2d2-0020-7000-8000-000000000001 0.01']::text[],
+  'payment preview allocations: one paisa goes to the oldest due'
 );
 select is(
   ((:'pp32_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
-  'payment preview credit kept: the largest payment a lease can record, cash and tax together'
+  'payment preview credit kept: one paisa goes to the oldest due'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
             from public.charges where portfolio_id = :'pp32_pid'), '{}'),
-  array['01a1a2d2-0020-7000-8000-000000000002']::text[],
-  'payment preview fees voided: the largest payment a lease can record, cash and tax together'
+  '{}'::text[],
+  'payment preview fees voided: one paisa goes to the oldest due'
 );
 
--- payment preview: another tenancy's older dues are never paid
+-- payment preview: paisa amounts stay exact
 select tests.clear_authentication();
 select tests.create_user('payment-preview-33@example.com') as pp33_owner \gset
 select tests.create_portfolio(:'pp33_owner') as pp33_pid \gset
 select tests.create_rental(:'pp33_pid') as pp33_rental \gset
 select tests.create_lease(:'pp33_pid', :'pp33_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp33_lease \gset
-select tests.create_rental(:'pp33_pid') as pp33_other_rental \gset
-select tests.create_lease(:'pp33_pid', :'pp33_other_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp33_other \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0021-7000-8000-000000000001', :'pp33_pid', :'pp33_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
-       ('01a1a2d2-0021-7000-8000-000000000002', :'pp33_pid', :'pp33_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-0021-7000-8000-000000000001'),
-       ('01a1a2d2-0021-7000-8000-000000000003', :'pp33_pid', :'pp33_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-05', 85000.00, null);
-insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0021-7000-8000-000000000004', :'pp33_pid', :'pp33_other', 'rent', 'auto_rent', '2026-08-01', '2026-08-05', 50000.00, null),
-       ('01a1a2d2-0021-7000-8000-000000000005', :'pp33_pid', :'pp33_other', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-08-11', 2500.00, '01a1a2d2-0021-7000-8000-000000000004');
+values ('01a1a2d2-0021-7000-8000-000000000001', :'pp33_pid', :'pp33_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 33333.33, null),
+       ('01a1a2d2-0021-7000-8000-000000000002', :'pp33_pid', :'pp33_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 1666.67, '01a1a2d2-0021-7000-8000-000000000001');
 select tests.authenticate_as(:'pp33_owner');
-select public.record_payment(:'pp33_lease', 100000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp33_payment \gset
+select public.record_payment(:'pp33_lease', 35000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp33_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp33_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0021-7000-8000-000000000001 85000.00', '01a1a2d2-0021-7000-8000-000000000003 15000.00']::text[],
-  'payment preview allocations: another tenancy''s older dues are never paid'
+  array['01a1a2d2-0021-7000-8000-000000000001 33333.33']::text[],
+  'payment preview allocations: paisa amounts stay exact'
 );
 select is(
   ((:'pp33_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
-  0.00::numeric,
-  'payment preview credit kept: another tenancy''s older dues are never paid'
+  1666.67::numeric,
+  'payment preview credit kept: paisa amounts stay exact'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
             from public.charges where portfolio_id = :'pp33_pid'), '{}'),
   array['01a1a2d2-0021-7000-8000-000000000002']::text[],
-  'payment preview fees voided: another tenancy''s older dues are never paid'
+  'payment preview fees voided: paisa amounts stay exact'
 );
 
--- payment preview: another tenancy's due cannot be chosen
+-- payment preview: the largest payment a lease can record, cash and tax together
 select tests.clear_authentication();
 select tests.create_user('payment-preview-34@example.com') as pp34_owner \gset
 select tests.create_portfolio(:'pp34_owner') as pp34_pid \gset
 select tests.create_rental(:'pp34_pid') as pp34_rental \gset
 select tests.create_lease(:'pp34_pid', :'pp34_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp34_lease \gset
-select tests.create_rental(:'pp34_pid') as pp34_other_rental \gset
-select tests.create_lease(:'pp34_pid', :'pp34_other_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp34_other \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0022-7000-8000-000000000001', :'pp34_pid', :'pp34_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
-       ('01a1a2d2-0022-7000-8000-000000000002', :'pp34_pid', :'pp34_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-0022-7000-8000-000000000001'),
-       ('01a1a2d2-0022-7000-8000-000000000003', :'pp34_pid', :'pp34_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-05', 85000.00, null);
-insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0022-7000-8000-000000000004', :'pp34_pid', :'pp34_other', 'rent', 'auto_rent', '2026-08-01', '2026-08-05', 50000.00, null);
+values ('01a1a2d2-0022-7000-8000-000000000001', :'pp34_pid', :'pp34_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 999999999999.99, null),
+       ('01a1a2d2-0022-7000-8000-000000000002', :'pp34_pid', :'pp34_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-0022-7000-8000-000000000001');
 select tests.authenticate_as(:'pp34_owner');
+select public.record_payment(:'pp34_lease', 999999990000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 9999.99, null, null) as pp34_payment \gset
+select tests.clear_authentication();
+select is(
+  array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
+        where a.payment_id = ((:'pp34_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        order by a.charge_id),
+  array['01a1a2d2-0022-7000-8000-000000000001 999999999999.99']::text[],
+  'payment preview allocations: the largest payment a lease can record, cash and tax together'
+);
+select is(
+  ((:'pp34_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  0.00::numeric,
+  'payment preview credit kept: the largest payment a lease can record, cash and tax together'
+);
+select is(
+  coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
+            from public.charges where portfolio_id = :'pp34_pid'), '{}'),
+  array['01a1a2d2-0022-7000-8000-000000000002']::text[],
+  'payment preview fees voided: the largest payment a lease can record, cash and tax together'
+);
+
+-- payment preview: another tenancy's older dues are never paid
+select tests.clear_authentication();
+select tests.create_user('payment-preview-35@example.com') as pp35_owner \gset
+select tests.create_portfolio(:'pp35_owner') as pp35_pid \gset
+select tests.create_rental(:'pp35_pid') as pp35_rental \gset
+select tests.create_lease(:'pp35_pid', :'pp35_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp35_lease \gset
+select tests.create_rental(:'pp35_pid') as pp35_other_rental \gset
+select tests.create_lease(:'pp35_pid', :'pp35_other_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp35_other \gset
+insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
+values ('01a1a2d2-0023-7000-8000-000000000001', :'pp35_pid', :'pp35_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
+       ('01a1a2d2-0023-7000-8000-000000000002', :'pp35_pid', :'pp35_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-0023-7000-8000-000000000001'),
+       ('01a1a2d2-0023-7000-8000-000000000003', :'pp35_pid', :'pp35_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-05', 85000.00, null);
+insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
+values ('01a1a2d2-0023-7000-8000-000000000004', :'pp35_pid', :'pp35_other', 'rent', 'auto_rent', '2026-08-01', '2026-08-05', 50000.00, null),
+       ('01a1a2d2-0023-7000-8000-000000000005', :'pp35_pid', :'pp35_other', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-08-11', 2500.00, '01a1a2d2-0023-7000-8000-000000000004');
+select tests.authenticate_as(:'pp35_owner');
+select public.record_payment(:'pp35_lease', 100000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp35_payment \gset
+select tests.clear_authentication();
+select is(
+  array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
+        where a.payment_id = ((:'pp35_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        order by a.charge_id),
+  array['01a1a2d2-0023-7000-8000-000000000001 85000.00', '01a1a2d2-0023-7000-8000-000000000003 15000.00']::text[],
+  'payment preview allocations: another tenancy''s older dues are never paid'
+);
+select is(
+  ((:'pp35_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  0.00::numeric,
+  'payment preview credit kept: another tenancy''s older dues are never paid'
+);
+select is(
+  coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
+            from public.charges where portfolio_id = :'pp35_pid'), '{}'),
+  array['01a1a2d2-0023-7000-8000-000000000002']::text[],
+  'payment preview fees voided: another tenancy''s older dues are never paid'
+);
+
+-- payment preview: another tenancy's due cannot be chosen
+select tests.clear_authentication();
+select tests.create_user('payment-preview-36@example.com') as pp36_owner \gset
+select tests.create_portfolio(:'pp36_owner') as pp36_pid \gset
+select tests.create_rental(:'pp36_pid') as pp36_rental \gset
+select tests.create_lease(:'pp36_pid', :'pp36_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp36_lease \gset
+select tests.create_rental(:'pp36_pid') as pp36_other_rental \gset
+select tests.create_lease(:'pp36_pid', :'pp36_other_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp36_other \gset
+insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
+values ('01a1a2d2-0024-7000-8000-000000000001', :'pp36_pid', :'pp36_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
+       ('01a1a2d2-0024-7000-8000-000000000002', :'pp36_pid', :'pp36_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-0024-7000-8000-000000000001'),
+       ('01a1a2d2-0024-7000-8000-000000000003', :'pp36_pid', :'pp36_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-05', 85000.00, null);
+insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
+values ('01a1a2d2-0024-7000-8000-000000000004', :'pp36_pid', :'pp36_other', 'rent', 'auto_rent', '2026-08-01', '2026-08-05', 50000.00, null);
+select tests.authenticate_as(:'pp36_owner');
 select throws_ok(
-  format($f$select public.record_payment(%L, 100000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0022-7000-8000-000000000004']::uuid[])$f$, :'pp34_lease'),
+  format($f$select public.record_payment(%L, 100000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0024-7000-8000-000000000004']::uuid[])$f$, :'pp36_lease'),
   '22023', 'invalid_charge_selection', 'payment preview refused: another tenancy''s due cannot be chosen'
 );
 select tests.clear_authentication();
 select is(
-  (select count(*)::integer from public.payments where lease_id = :'pp34_lease'),
+  (select count(*)::integer from public.payments where lease_id = :'pp36_lease'),
   0,
   'payment preview refused, no payment recorded: another tenancy''s due cannot be chosen'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp34_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp36_pid'), '{}'),
   '{}'::text[],
   'payment preview refused, no fee voided: another tenancy''s due cannot be chosen'
 );
 
 -- payment preview: a due with nothing left owing cannot be chosen
 select tests.clear_authentication();
-select tests.create_user('payment-preview-35@example.com') as pp35_owner \gset
-select tests.create_portfolio(:'pp35_owner') as pp35_pid \gset
-select tests.create_rental(:'pp35_pid') as pp35_rental \gset
-select tests.create_lease(:'pp35_pid', :'pp35_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp35_lease \gset
+select tests.create_user('payment-preview-37@example.com') as pp37_owner \gset
+select tests.create_portfolio(:'pp37_owner') as pp37_pid \gset
+select tests.create_rental(:'pp37_pid') as pp37_rental \gset
+select tests.create_lease(:'pp37_pid', :'pp37_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp37_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0023-7000-8000-000000000009', :'pp35_pid', :'pp35_lease', 'other', 'manual', null, '2026-09-01', 1000.00, null),
-       ('01a1a2d2-0023-7000-8000-000000000001', :'pp35_pid', :'pp35_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
-       ('01a1a2d2-0023-7000-8000-000000000002', :'pp35_pid', :'pp35_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-0023-7000-8000-000000000001');
-select tests.authenticate_as(:'pp35_owner');
-select public.record_payment(:'pp35_lease', 1000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0023-7000-8000-000000000009']::uuid[]) is not null as pp35_earlier \gset
+values ('01a1a2d2-0025-7000-8000-000000000009', :'pp37_pid', :'pp37_lease', 'other', 'manual', null, '2026-09-01', 1000.00, null),
+       ('01a1a2d2-0025-7000-8000-000000000001', :'pp37_pid', :'pp37_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
+       ('01a1a2d2-0025-7000-8000-000000000002', :'pp37_pid', :'pp37_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-0025-7000-8000-000000000001');
+select tests.authenticate_as(:'pp37_owner');
+select public.record_payment(:'pp37_lease', 1000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0025-7000-8000-000000000009']::uuid[]) is not null as pp37_earlier \gset
 select throws_ok(
-  format($f$select public.record_payment(%L, 100000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0023-7000-8000-000000000009']::uuid[])$f$, :'pp35_lease'),
+  format($f$select public.record_payment(%L, 100000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0025-7000-8000-000000000009']::uuid[])$f$, :'pp37_lease'),
   '22023', 'invalid_charge_selection', 'payment preview refused: a due with nothing left owing cannot be chosen'
 );
 select tests.clear_authentication();
 select is(
-  (select count(*)::integer from public.payments where lease_id = :'pp35_lease'),
+  (select count(*)::integer from public.payments where lease_id = :'pp37_lease'),
   1,
   'payment preview refused, no payment recorded: a due with nothing left owing cannot be chosen'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp35_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp37_pid'), '{}'),
   '{}'::text[],
   'payment preview refused, no fee voided: a due with nothing left owing cannot be chosen'
 );
 
 -- payment preview: a zero payment settles nothing, and is refused
 select tests.clear_authentication();
-select tests.create_user('payment-preview-36@example.com') as pp36_owner \gset
-select tests.create_portfolio(:'pp36_owner') as pp36_pid \gset
-select tests.create_rental(:'pp36_pid') as pp36_rental \gset
-select tests.create_lease(:'pp36_pid', :'pp36_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp36_lease \gset
+select tests.create_user('payment-preview-38@example.com') as pp38_owner \gset
+select tests.create_portfolio(:'pp38_owner') as pp38_pid \gset
+select tests.create_rental(:'pp38_pid') as pp38_rental \gset
+select tests.create_lease(:'pp38_pid', :'pp38_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp38_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0024-7000-8000-000000000001', :'pp36_pid', :'pp36_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
-       ('01a1a2d2-0024-7000-8000-000000000002', :'pp36_pid', :'pp36_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-0024-7000-8000-000000000001'),
-       ('01a1a2d2-0024-7000-8000-000000000003', :'pp36_pid', :'pp36_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-05', 85000.00, null);
-select tests.authenticate_as(:'pp36_owner');
+values ('01a1a2d2-0026-7000-8000-000000000001', :'pp38_pid', :'pp38_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
+       ('01a1a2d2-0026-7000-8000-000000000002', :'pp38_pid', :'pp38_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-0026-7000-8000-000000000001'),
+       ('01a1a2d2-0026-7000-8000-000000000003', :'pp38_pid', :'pp38_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-05', 85000.00, null);
+select tests.authenticate_as(:'pp38_owner');
 select throws_ok(
-  format($f$select public.record_payment(%L, 0.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null)$f$, :'pp36_lease'),
+  format($f$select public.record_payment(%L, 0.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null)$f$, :'pp38_lease'),
   '22023', 'invalid_amount', 'payment preview refused: a zero payment settles nothing, and is refused'
 );
 select tests.clear_authentication();
 select is(
-  (select count(*)::integer from public.payments where lease_id = :'pp36_lease'),
+  (select count(*)::integer from public.payments where lease_id = :'pp38_lease'),
   0,
   'payment preview refused, no payment recorded: a zero payment settles nothing, and is refused'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp36_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp38_pid'), '{}'),
   '{}'::text[],
   'payment preview refused, no fee voided: a zero payment settles nothing, and is refused'
 );
 
 -- payment preview: arbitrary ledger 1 (seed 155): 1 rent, 0 fees
 select tests.clear_authentication();
-select tests.create_user('payment-preview-37@example.com') as pp37_owner \gset
-select tests.create_portfolio(:'pp37_owner') as pp37_pid \gset
-select tests.create_rental(:'pp37_pid') as pp37_rental \gset
-select tests.create_lease(:'pp37_pid', :'pp37_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp37_lease \gset
+select tests.create_user('payment-preview-39@example.com') as pp39_owner \gset
+select tests.create_portfolio(:'pp39_owner') as pp39_pid \gset
+select tests.create_rental(:'pp39_pid') as pp39_rental \gset
+select tests.create_lease(:'pp39_pid', :'pp39_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp39_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0025-7000-8000-0000000008a3', :'pp37_pid', :'pp37_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 85000.00, null);
-select tests.authenticate_as(:'pp37_owner');
-select public.waive_charge('01a1a2d2-0025-7000-8000-0000000008a3', 'contract', 7535.77) is not null as pp37_waived \gset
-select public.record_payment(:'pp37_lease', 19933.77, '2026-09-20', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0025-7000-8000-0000000008a3']::uuid[]) is not null as pp37_earlier \gset
-select public.record_payment(:'pp37_lease', 52014.22, '2026-09-20', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp37_payment \gset
+values ('01a1a2d2-0027-7000-8000-0000000008a3', :'pp39_pid', :'pp39_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 85000.00, null);
+select tests.authenticate_as(:'pp39_owner');
+select public.waive_charge('01a1a2d2-0027-7000-8000-0000000008a3', 'contract', 7535.77) is not null as pp39_waived \gset
+select public.record_payment(:'pp39_lease', 19933.77, '2026-09-20', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0027-7000-8000-0000000008a3']::uuid[]) is not null as pp39_earlier \gset
+select public.record_payment(:'pp39_lease', 52014.22, '2026-09-20', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp39_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp37_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp39_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0025-7000-8000-0000000008a3 52014.22']::text[],
+  array['01a1a2d2-0027-7000-8000-0000000008a3 52014.22']::text[],
   'payment preview allocations: arbitrary ledger 1 (seed 155): 1 rent, 0 fees'
 );
 select is(
-  ((:'pp37_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp39_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 1 (seed 155): 1 rent, 0 fees'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp37_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp39_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 1 (seed 155): 1 rent, 0 fees'
 );
 
 -- payment preview: arbitrary ledger 2 (seed 155): 3 rents, 1 fee
 select tests.clear_authentication();
-select tests.create_user('payment-preview-38@example.com') as pp38_owner \gset
-select tests.create_portfolio(:'pp38_owner') as pp38_pid \gset
-select tests.create_rental(:'pp38_pid') as pp38_rental \gset
-select tests.create_lease(:'pp38_pid', :'pp38_rental', '2027-01-01', 1000, '{"grace_days": 10}') as pp38_lease \gset
+select tests.create_user('payment-preview-40@example.com') as pp40_owner \gset
+select tests.create_portfolio(:'pp40_owner') as pp40_pid \gset
+select tests.create_rental(:'pp40_pid') as pp40_rental \gset
+select tests.create_lease(:'pp40_pid', :'pp40_rental', '2027-01-01', 1000, '{"grace_days": 10}') as pp40_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0026-7000-8000-00000000082c', :'pp38_pid', :'pp38_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-05', 33333.33, null),
-       ('01a1a2d2-0026-7000-8000-0000000001e2', :'pp38_pid', :'pp38_lease', 'security_deposit', 'deposit', null, '2026-07-05', 7793.00, null),
-       ('01a1a2d2-0026-7000-8000-00000000095d', :'pp38_pid', :'pp38_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-05', 10000.00, null),
-       ('01a1a2d2-0026-7000-8000-000000000a32', :'pp38_pid', :'pp38_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-07-24', 4151.01, '01a1a2d2-0026-7000-8000-00000000095d'),
-       ('01a1a2d2-0026-7000-8000-00000000037b', :'pp38_pid', :'pp38_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-05', 10000.00, null);
-select tests.authenticate_as(:'pp38_owner');
-select public.record_payment(:'pp38_lease', 1731.19, '2026-08-16', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0026-7000-8000-000000000a32']::uuid[]) is not null as pp38_earlier \gset
-select public.record_payment(:'pp38_lease', 63546.15, '2026-08-16', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp38_payment \gset
+values ('01a1a2d2-0028-7000-8000-00000000082c', :'pp40_pid', :'pp40_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-05', 33333.33, null),
+       ('01a1a2d2-0028-7000-8000-0000000001e2', :'pp40_pid', :'pp40_lease', 'security_deposit', 'deposit', null, '2026-07-05', 7793.00, null),
+       ('01a1a2d2-0028-7000-8000-00000000095d', :'pp40_pid', :'pp40_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-05', 10000.00, null),
+       ('01a1a2d2-0028-7000-8000-000000000a32', :'pp40_pid', :'pp40_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-07-24', 4151.01, '01a1a2d2-0028-7000-8000-00000000095d'),
+       ('01a1a2d2-0028-7000-8000-00000000037b', :'pp40_pid', :'pp40_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-05', 10000.00, null);
+select tests.authenticate_as(:'pp40_owner');
+select public.record_payment(:'pp40_lease', 1731.19, '2026-08-16', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0028-7000-8000-000000000a32']::uuid[]) is not null as pp40_earlier \gset
+select public.record_payment(:'pp40_lease', 63546.15, '2026-08-16', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp40_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp38_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp40_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0026-7000-8000-0000000001e2 7793.00', '01a1a2d2-0026-7000-8000-00000000037b 10000.00', '01a1a2d2-0026-7000-8000-00000000082c 33333.33', '01a1a2d2-0026-7000-8000-00000000095d 10000.00', '01a1a2d2-0026-7000-8000-000000000a32 2419.82']::text[],
+  array['01a1a2d2-0028-7000-8000-0000000001e2 7793.00', '01a1a2d2-0028-7000-8000-00000000037b 10000.00', '01a1a2d2-0028-7000-8000-00000000082c 33333.33', '01a1a2d2-0028-7000-8000-00000000095d 10000.00', '01a1a2d2-0028-7000-8000-000000000a32 2419.82']::text[],
   'payment preview allocations: arbitrary ledger 2 (seed 155): 3 rents, 1 fee'
 );
 select is(
-  ((:'pp38_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp40_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 2 (seed 155): 3 rents, 1 fee'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp38_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp40_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 2 (seed 155): 3 rents, 1 fee'
 );
 
 -- payment preview: arbitrary ledger 3 (seed 155): 2 rents, 1 fee, credit
 select tests.clear_authentication();
-select tests.create_user('payment-preview-39@example.com') as pp39_owner \gset
-select tests.create_portfolio(:'pp39_owner') as pp39_pid \gset
-select tests.create_rental(:'pp39_pid') as pp39_rental \gset
-select tests.create_lease(:'pp39_pid', :'pp39_rental', '2027-01-01', 1000, '{"grace_days": 10}') as pp39_lease \gset
+select tests.create_user('payment-preview-41@example.com') as pp41_owner \gset
+select tests.create_portfolio(:'pp41_owner') as pp41_pid \gset
+select tests.create_rental(:'pp41_pid') as pp41_rental \gset
+select tests.create_lease(:'pp41_pid', :'pp41_rental', '2027-01-01', 1000, '{"grace_days": 10}') as pp41_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0027-7000-8000-000000000da7', :'pp39_pid', :'pp39_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-05', 33333.33, null),
-       ('01a1a2d2-0027-7000-8000-000000000216', :'pp39_pid', :'pp39_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-05', 33333.33, null),
-       ('01a1a2d2-0027-7000-8000-000000000563', :'pp39_pid', :'pp39_lease', 'late_fee', 'manual', '2026-07-01', '2026-07-16', 581.50, '01a1a2d2-0027-7000-8000-000000000216');
-select tests.authenticate_as(:'pp39_owner');
-select public.record_payment(:'pp39_lease', 75524.62, '2026-08-14', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp39_payment \gset
+values ('01a1a2d2-0029-7000-8000-000000000da7', :'pp41_pid', :'pp41_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-05', 33333.33, null),
+       ('01a1a2d2-0029-7000-8000-000000000216', :'pp41_pid', :'pp41_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-05', 33333.33, null),
+       ('01a1a2d2-0029-7000-8000-000000000563', :'pp41_pid', :'pp41_lease', 'late_fee', 'manual', '2026-07-01', '2026-07-16', 581.50, '01a1a2d2-0029-7000-8000-000000000216');
+select tests.authenticate_as(:'pp41_owner');
+select public.record_payment(:'pp41_lease', 75524.62, '2026-08-14', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp41_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp39_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp41_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0027-7000-8000-000000000216 33333.33', '01a1a2d2-0027-7000-8000-000000000563 581.50', '01a1a2d2-0027-7000-8000-000000000da7 33333.33']::text[],
+  array['01a1a2d2-0029-7000-8000-000000000216 33333.33', '01a1a2d2-0029-7000-8000-000000000563 581.50', '01a1a2d2-0029-7000-8000-000000000da7 33333.33']::text[],
   'payment preview allocations: arbitrary ledger 3 (seed 155): 2 rents, 1 fee, credit'
 );
 select is(
-  ((:'pp39_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp41_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   8276.46::numeric,
   'payment preview credit kept: arbitrary ledger 3 (seed 155): 2 rents, 1 fee, credit'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp39_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp41_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 3 (seed 155): 2 rents, 1 fee, credit'
 );
 
 -- payment preview: arbitrary ledger 4 (seed 155): 2 rents, 1 fee, credit
 select tests.clear_authentication();
-select tests.create_user('payment-preview-40@example.com') as pp40_owner \gset
-select tests.create_portfolio(:'pp40_owner') as pp40_pid \gset
-select tests.create_rental(:'pp40_pid') as pp40_rental \gset
-select tests.create_lease(:'pp40_pid', :'pp40_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp40_lease \gset
+select tests.create_user('payment-preview-42@example.com') as pp42_owner \gset
+select tests.create_portfolio(:'pp42_owner') as pp42_pid \gset
+select tests.create_rental(:'pp42_pid') as pp42_rental \gset
+select tests.create_lease(:'pp42_pid', :'pp42_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp42_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0028-7000-8000-00000000091b', :'pp40_pid', :'pp40_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-10', 33333.33, null),
-       ('01a1a2d2-0028-7000-8000-000000000be3', :'pp40_pid', :'pp40_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 10000.00, null),
-       ('01a1a2d2-0028-7000-8000-00000000008e', :'pp40_pid', :'pp40_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-08-23', 3474.00, '01a1a2d2-0028-7000-8000-00000000091b');
-select tests.authenticate_as(:'pp40_owner');
-select public.record_payment(:'pp40_lease', 48980.39, '2026-09-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp40_payment \gset
+values ('01a1a2d2-002a-7000-8000-00000000091b', :'pp42_pid', :'pp42_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-10', 33333.33, null),
+       ('01a1a2d2-002a-7000-8000-000000000be3', :'pp42_pid', :'pp42_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 10000.00, null),
+       ('01a1a2d2-002a-7000-8000-00000000008e', :'pp42_pid', :'pp42_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-08-23', 3474.00, '01a1a2d2-002a-7000-8000-00000000091b');
+select tests.authenticate_as(:'pp42_owner');
+select public.record_payment(:'pp42_lease', 48980.39, '2026-09-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp42_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp40_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp42_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0028-7000-8000-00000000008e 3474.00', '01a1a2d2-0028-7000-8000-00000000091b 33333.33', '01a1a2d2-0028-7000-8000-000000000be3 10000.00']::text[],
+  array['01a1a2d2-002a-7000-8000-00000000008e 3474.00', '01a1a2d2-002a-7000-8000-00000000091b 33333.33', '01a1a2d2-002a-7000-8000-000000000be3 10000.00']::text[],
   'payment preview allocations: arbitrary ledger 4 (seed 155): 2 rents, 1 fee, credit'
 );
 select is(
-  ((:'pp40_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp42_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   2173.06::numeric,
   'payment preview credit kept: arbitrary ledger 4 (seed 155): 2 rents, 1 fee, credit'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp40_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp42_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 4 (seed 155): 2 rents, 1 fee, credit'
 );
 
 -- payment preview: arbitrary ledger 5 (seed 155): 2 rents, 1 fee, tax
 select tests.clear_authentication();
-select tests.create_user('payment-preview-41@example.com') as pp41_owner \gset
-select tests.create_portfolio(:'pp41_owner') as pp41_pid \gset
-select tests.create_rental(:'pp41_pid') as pp41_rental \gset
-select tests.create_lease(:'pp41_pid', :'pp41_rental', '2027-01-01', 1000, '{"grace_days": 10}') as pp41_lease \gset
+select tests.create_user('payment-preview-43@example.com') as pp43_owner \gset
+select tests.create_portfolio(:'pp43_owner') as pp43_pid \gset
+select tests.create_rental(:'pp43_pid') as pp43_rental \gset
+select tests.create_lease(:'pp43_pid', :'pp43_rental', '2027-01-01', 1000, '{"grace_days": 10}') as pp43_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0029-7000-8000-000000000173', :'pp41_pid', :'pp41_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-10', 33333.33, null),
-       ('01a1a2d2-0029-7000-8000-000000000efb', :'pp41_pid', :'pp41_lease', 'electricity', 'manual', null, '2026-07-10', 9510.00, null),
-       ('01a1a2d2-0029-7000-8000-000000000841', :'pp41_pid', :'pp41_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-07-23', 3692.00, '01a1a2d2-0029-7000-8000-000000000173'),
-       ('01a1a2d2-0029-7000-8000-000000000d92', :'pp41_pid', :'pp41_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 10000.00, null);
-select tests.authenticate_as(:'pp41_owner');
-select public.record_payment(:'pp41_lease', 1915.16, '2026-07-20', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0029-7000-8000-000000000841']::uuid[]) is not null as pp41_earlier \gset
-select public.record_payment(:'pp41_lease', 23415.10, '2026-07-20', 'cash', gen_random_uuid(), null, null, 19428.23, null, null) as pp41_payment \gset
+values ('01a1a2d2-002b-7000-8000-000000000173', :'pp43_pid', :'pp43_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-10', 33333.33, null),
+       ('01a1a2d2-002b-7000-8000-000000000efb', :'pp43_pid', :'pp43_lease', 'electricity', 'manual', null, '2026-07-10', 9510.00, null),
+       ('01a1a2d2-002b-7000-8000-000000000841', :'pp43_pid', :'pp43_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-07-23', 3692.00, '01a1a2d2-002b-7000-8000-000000000173'),
+       ('01a1a2d2-002b-7000-8000-000000000d92', :'pp43_pid', :'pp43_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 10000.00, null);
+select tests.authenticate_as(:'pp43_owner');
+select public.record_payment(:'pp43_lease', 1915.16, '2026-07-20', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-002b-7000-8000-000000000841']::uuid[]) is not null as pp43_earlier \gset
+select public.record_payment(:'pp43_lease', 23415.10, '2026-07-20', 'cash', gen_random_uuid(), null, null, 19428.23, null, null) as pp43_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp41_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp43_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0029-7000-8000-000000000173 33333.33', '01a1a2d2-0029-7000-8000-000000000efb 9510.00']::text[],
+  array['01a1a2d2-002b-7000-8000-000000000173 33333.33', '01a1a2d2-002b-7000-8000-000000000efb 9510.00']::text[],
   'payment preview allocations: arbitrary ledger 5 (seed 155): 2 rents, 1 fee, tax'
 );
 select is(
-  ((:'pp41_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp43_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 5 (seed 155): 2 rents, 1 fee, tax'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp41_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp43_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 5 (seed 155): 2 rents, 1 fee, tax'
 );
 
 -- payment preview: arbitrary ledger 6 (seed 155): 2 rents, 2 fees, 1 cancelled, chosen, tax
 select tests.clear_authentication();
-select tests.create_user('payment-preview-42@example.com') as pp42_owner \gset
-select tests.create_portfolio(:'pp42_owner') as pp42_pid \gset
-select tests.create_rental(:'pp42_pid') as pp42_rental \gset
-select tests.create_lease(:'pp42_pid', :'pp42_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp42_lease \gset
+select tests.create_user('payment-preview-44@example.com') as pp44_owner \gset
+select tests.create_portfolio(:'pp44_owner') as pp44_pid \gset
+select tests.create_rental(:'pp44_pid') as pp44_rental \gset
+select tests.create_lease(:'pp44_pid', :'pp44_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp44_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-002a-7000-8000-000000000d2f', :'pp42_pid', :'pp42_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-28', 33333.33, null),
-       ('01a1a2d2-002a-7000-8000-0000000008f4', :'pp42_pid', :'pp42_lease', 'late_fee', 'manual', '2026-06-01', '2026-07-12', 1468.00, '01a1a2d2-002a-7000-8000-000000000d2f'),
-       ('01a1a2d2-002a-7000-8000-000000000718', :'pp42_pid', :'pp42_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-28', 33333.33, null),
-       ('01a1a2d2-002a-7000-8000-000000000932', :'pp42_pid', :'pp42_lease', 'security_deposit', 'deposit', null, '2026-07-28', 11476.00, null),
-       ('01a1a2d2-002a-7000-8000-000000000ba2', :'pp42_pid', :'pp42_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-08-07', 854.00, '01a1a2d2-002a-7000-8000-000000000718'),
-       ('01a1a2d2-002a-7000-8000-000000000834', :'pp42_pid', :'pp42_lease', 'electricity', 'manual', null, '2026-08-17', 15426.00, null);
-select tests.authenticate_as(:'pp42_owner');
-select public.record_payment(:'pp42_lease', 15426.00, '2026-07-28', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-002a-7000-8000-000000000834']::uuid[]) is not null as pp42_earlier \gset
-select public.record_payment(:'pp42_lease', 38352.35, '2026-07-28', 'cash', gen_random_uuid(), null, null, 18180.31, null, array['01a1a2d2-002a-7000-8000-000000000718', '01a1a2d2-002a-7000-8000-000000000932', '01a1a2d2-002a-7000-8000-0000000008f4', '01a1a2d2-002a-7000-8000-000000000718']::uuid[]) as pp42_payment \gset
+values ('01a1a2d2-002c-7000-8000-000000000d2f', :'pp44_pid', :'pp44_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-28', 33333.33, null),
+       ('01a1a2d2-002c-7000-8000-0000000008f4', :'pp44_pid', :'pp44_lease', 'late_fee', 'manual', '2026-06-01', '2026-07-12', 1468.00, '01a1a2d2-002c-7000-8000-000000000d2f'),
+       ('01a1a2d2-002c-7000-8000-000000000718', :'pp44_pid', :'pp44_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-28', 33333.33, null),
+       ('01a1a2d2-002c-7000-8000-000000000932', :'pp44_pid', :'pp44_lease', 'security_deposit', 'deposit', null, '2026-07-28', 11476.00, null),
+       ('01a1a2d2-002c-7000-8000-000000000ba2', :'pp44_pid', :'pp44_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-08-07', 854.00, '01a1a2d2-002c-7000-8000-000000000718'),
+       ('01a1a2d2-002c-7000-8000-000000000834', :'pp44_pid', :'pp44_lease', 'electricity', 'manual', null, '2026-08-17', 15426.00, null);
+select tests.authenticate_as(:'pp44_owner');
+select public.record_payment(:'pp44_lease', 15426.00, '2026-07-28', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-002c-7000-8000-000000000834']::uuid[]) is not null as pp44_earlier \gset
+select public.record_payment(:'pp44_lease', 38352.35, '2026-07-28', 'cash', gen_random_uuid(), null, null, 18180.31, null, array['01a1a2d2-002c-7000-8000-000000000718', '01a1a2d2-002c-7000-8000-000000000932', '01a1a2d2-002c-7000-8000-0000000008f4', '01a1a2d2-002c-7000-8000-000000000718']::uuid[]) as pp44_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp42_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp44_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-002a-7000-8000-000000000718 33333.33', '01a1a2d2-002a-7000-8000-0000000008f4 1468.00', '01a1a2d2-002a-7000-8000-000000000932 11476.00', '01a1a2d2-002a-7000-8000-000000000d2f 10255.33']::text[],
+  array['01a1a2d2-002c-7000-8000-000000000718 33333.33', '01a1a2d2-002c-7000-8000-0000000008f4 1468.00', '01a1a2d2-002c-7000-8000-000000000932 11476.00', '01a1a2d2-002c-7000-8000-000000000d2f 10255.33']::text[],
   'payment preview allocations: arbitrary ledger 6 (seed 155): 2 rents, 2 fees, 1 cancelled, chosen, tax'
 );
 select is(
-  ((:'pp42_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp44_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 6 (seed 155): 2 rents, 2 fees, 1 cancelled, chosen, tax'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp42_pid'), '{}'),
-  array['01a1a2d2-002a-7000-8000-000000000ba2']::text[],
+            from public.charges where portfolio_id = :'pp44_pid'), '{}'),
+  array['01a1a2d2-002c-7000-8000-000000000ba2']::text[],
   'payment preview fees voided: arbitrary ledger 6 (seed 155): 2 rents, 2 fees, 1 cancelled, chosen, tax'
 );
 
 -- payment preview: arbitrary ledger 7 (seed 155): 2 rents, 0 fees
 select tests.clear_authentication();
-select tests.create_user('payment-preview-43@example.com') as pp43_owner \gset
-select tests.create_portfolio(:'pp43_owner') as pp43_pid \gset
-select tests.create_rental(:'pp43_pid') as pp43_rental \gset
-select tests.create_lease(:'pp43_pid', :'pp43_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp43_lease \gset
+select tests.create_user('payment-preview-45@example.com') as pp45_owner \gset
+select tests.create_portfolio(:'pp45_owner') as pp45_pid \gset
+select tests.create_rental(:'pp45_pid') as pp45_rental \gset
+select tests.create_lease(:'pp45_pid', :'pp45_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp45_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-002b-7000-8000-00000000026e', :'pp43_pid', :'pp43_lease', 'gas', 'manual', null, '2026-09-12', 19483.00, null),
-       ('01a1a2d2-002b-7000-8000-000000000d76', :'pp43_pid', :'pp43_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-28', 33333.33, null),
-       ('01a1a2d2-002b-7000-8000-0000000004ff', :'pp43_pid', :'pp43_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-28', 85000.00, null);
-select tests.authenticate_as(:'pp43_owner');
-select public.waive_charge('01a1a2d2-002b-7000-8000-000000000d76', 'contract', 12179.67) is not null as pp43_waived \gset
-select public.record_payment(:'pp43_lease', 68472.74, '2026-09-27', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-002b-7000-8000-0000000004ff']::uuid[]) is not null as pp43_earlier \gset
-select public.record_payment(:'pp43_lease', 30095.27, '2026-09-27', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp43_payment \gset
+values ('01a1a2d2-002d-7000-8000-00000000026e', :'pp45_pid', :'pp45_lease', 'gas', 'manual', null, '2026-09-12', 19483.00, null),
+       ('01a1a2d2-002d-7000-8000-000000000d76', :'pp45_pid', :'pp45_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-28', 33333.33, null),
+       ('01a1a2d2-002d-7000-8000-0000000004ff', :'pp45_pid', :'pp45_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-28', 85000.00, null);
+select tests.authenticate_as(:'pp45_owner');
+select public.waive_charge('01a1a2d2-002d-7000-8000-000000000d76', 'contract', 12179.67) is not null as pp45_waived \gset
+select public.record_payment(:'pp45_lease', 68472.74, '2026-09-27', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-002d-7000-8000-0000000004ff']::uuid[]) is not null as pp45_earlier \gset
+select public.record_payment(:'pp45_lease', 30095.27, '2026-09-27', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp45_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp43_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp45_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-002b-7000-8000-00000000026e 19483.00', '01a1a2d2-002b-7000-8000-000000000d76 10612.27']::text[],
+  array['01a1a2d2-002d-7000-8000-00000000026e 19483.00', '01a1a2d2-002d-7000-8000-000000000d76 10612.27']::text[],
   'payment preview allocations: arbitrary ledger 7 (seed 155): 2 rents, 0 fees'
 );
 select is(
-  ((:'pp43_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp45_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 7 (seed 155): 2 rents, 0 fees'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp43_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp45_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 7 (seed 155): 2 rents, 0 fees'
 );
 
 -- payment preview: arbitrary ledger 8 (seed 155): 2 rents, 2 fees, 1 cancelled
 select tests.clear_authentication();
-select tests.create_user('payment-preview-44@example.com') as pp44_owner \gset
-select tests.create_portfolio(:'pp44_owner') as pp44_pid \gset
-select tests.create_rental(:'pp44_pid') as pp44_rental \gset
-select tests.create_lease(:'pp44_pid', :'pp44_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp44_lease \gset
+select tests.create_user('payment-preview-46@example.com') as pp46_owner \gset
+select tests.create_portfolio(:'pp46_owner') as pp46_pid \gset
+select tests.create_rental(:'pp46_pid') as pp46_rental \gset
+select tests.create_lease(:'pp46_pid', :'pp46_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp46_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-002c-7000-8000-0000000005a1', :'pp44_pid', :'pp44_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 10000.00, null),
-       ('01a1a2d2-002c-7000-8000-000000000a1a', :'pp44_pid', :'pp44_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-15', 1312.00, '01a1a2d2-002c-7000-8000-0000000005a1'),
-       ('01a1a2d2-002c-7000-8000-000000000bb3', :'pp44_pid', :'pp44_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-10', 33333.33, null),
-       ('01a1a2d2-002c-7000-8000-000000000ca5', :'pp44_pid', :'pp44_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-19', 3989.01, '01a1a2d2-002c-7000-8000-000000000bb3');
-select tests.authenticate_as(:'pp44_owner');
-select public.record_payment(:'pp44_lease', 364.37, '2026-09-11', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-002c-7000-8000-0000000005a1']::uuid[]) is not null as pp44_earlier \gset
-select public.record_payment(:'pp44_lease', 25850.51, '2026-09-11', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp44_payment \gset
+values ('01a1a2d2-002e-7000-8000-0000000005a1', :'pp46_pid', :'pp46_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 10000.00, null),
+       ('01a1a2d2-002e-7000-8000-000000000a1a', :'pp46_pid', :'pp46_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-15', 1312.00, '01a1a2d2-002e-7000-8000-0000000005a1'),
+       ('01a1a2d2-002e-7000-8000-000000000bb3', :'pp46_pid', :'pp46_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-10', 33333.33, null),
+       ('01a1a2d2-002e-7000-8000-000000000ca5', :'pp46_pid', :'pp46_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-19', 3989.01, '01a1a2d2-002e-7000-8000-000000000bb3');
+select tests.authenticate_as(:'pp46_owner');
+select public.record_payment(:'pp46_lease', 364.37, '2026-09-11', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-002e-7000-8000-0000000005a1']::uuid[]) is not null as pp46_earlier \gset
+select public.record_payment(:'pp46_lease', 25850.51, '2026-09-11', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp46_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp44_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp46_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-002c-7000-8000-0000000005a1 9635.63', '01a1a2d2-002c-7000-8000-000000000bb3 16214.88']::text[],
+  array['01a1a2d2-002e-7000-8000-0000000005a1 9635.63', '01a1a2d2-002e-7000-8000-000000000bb3 16214.88']::text[],
   'payment preview allocations: arbitrary ledger 8 (seed 155): 2 rents, 2 fees, 1 cancelled'
 );
 select is(
-  ((:'pp44_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp46_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 8 (seed 155): 2 rents, 2 fees, 1 cancelled'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp44_pid'), '{}'),
-  array['01a1a2d2-002c-7000-8000-000000000a1a']::text[],
+            from public.charges where portfolio_id = :'pp46_pid'), '{}'),
+  array['01a1a2d2-002e-7000-8000-000000000a1a']::text[],
   'payment preview fees voided: arbitrary ledger 8 (seed 155): 2 rents, 2 fees, 1 cancelled'
 );
 
 -- payment preview: arbitrary ledger 9 (seed 155): 1 rent, 1 fee
 select tests.clear_authentication();
-select tests.create_user('payment-preview-45@example.com') as pp45_owner \gset
-select tests.create_portfolio(:'pp45_owner') as pp45_pid \gset
-select tests.create_rental(:'pp45_pid') as pp45_rental \gset
-select tests.create_lease(:'pp45_pid', :'pp45_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp45_lease \gset
+select tests.create_user('payment-preview-47@example.com') as pp47_owner \gset
+select tests.create_portfolio(:'pp47_owner') as pp47_pid \gset
+select tests.create_rental(:'pp47_pid') as pp47_rental \gset
+select tests.create_lease(:'pp47_pid', :'pp47_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp47_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-002d-7000-8000-000000000da0', :'pp45_pid', :'pp45_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 10000.00, null),
-       ('01a1a2d2-002d-7000-8000-000000000fed', :'pp45_pid', :'pp45_lease', 'gas', 'manual', null, '2026-09-10', 18319.00, null),
-       ('01a1a2d2-002d-7000-8000-000000000143', :'pp45_pid', :'pp45_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-10-11', 4034.01, '01a1a2d2-002d-7000-8000-000000000da0');
-select tests.authenticate_as(:'pp45_owner');
-select public.waive_charge('01a1a2d2-002d-7000-8000-000000000da0', 'contract', 1732.75) is not null as pp45_waived \gset
-select public.record_payment(:'pp45_lease', 3153.53, '2026-11-09', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-002d-7000-8000-000000000143']::uuid[]) is not null as pp45_earlier \gset
-select public.record_payment(:'pp45_lease', 7110.45, '2026-11-09', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp45_payment \gset
+values ('01a1a2d2-002f-7000-8000-000000000da0', :'pp47_pid', :'pp47_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 10000.00, null),
+       ('01a1a2d2-002f-7000-8000-000000000fed', :'pp47_pid', :'pp47_lease', 'gas', 'manual', null, '2026-09-10', 18319.00, null),
+       ('01a1a2d2-002f-7000-8000-000000000143', :'pp47_pid', :'pp47_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-10-11', 4034.01, '01a1a2d2-002f-7000-8000-000000000da0');
+select tests.authenticate_as(:'pp47_owner');
+select public.waive_charge('01a1a2d2-002f-7000-8000-000000000da0', 'contract', 1732.75) is not null as pp47_waived \gset
+select public.record_payment(:'pp47_lease', 3153.53, '2026-11-09', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-002f-7000-8000-000000000143']::uuid[]) is not null as pp47_earlier \gset
+select public.record_payment(:'pp47_lease', 7110.45, '2026-11-09', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp47_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp45_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp47_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-002d-7000-8000-000000000da0 7110.45']::text[],
+  array['01a1a2d2-002f-7000-8000-000000000da0 7110.45']::text[],
   'payment preview allocations: arbitrary ledger 9 (seed 155): 1 rent, 1 fee'
 );
 select is(
-  ((:'pp45_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp47_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 9 (seed 155): 1 rent, 1 fee'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp45_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp47_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 9 (seed 155): 1 rent, 1 fee'
 );
 
 -- payment preview: arbitrary ledger 10 (seed 155): 1 rent, 0 fees, chosen, tax
 select tests.clear_authentication();
-select tests.create_user('payment-preview-46@example.com') as pp46_owner \gset
-select tests.create_portfolio(:'pp46_owner') as pp46_pid \gset
-select tests.create_rental(:'pp46_pid') as pp46_rental \gset
-select tests.create_lease(:'pp46_pid', :'pp46_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp46_lease \gset
+select tests.create_user('payment-preview-48@example.com') as pp48_owner \gset
+select tests.create_portfolio(:'pp48_owner') as pp48_pid \gset
+select tests.create_rental(:'pp48_pid') as pp48_rental \gset
+select tests.create_lease(:'pp48_pid', :'pp48_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp48_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-002e-7000-8000-000000000505', :'pp46_pid', :'pp46_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-28', 10000.00, null),
-       ('01a1a2d2-002e-7000-8000-00000000097c', :'pp46_pid', :'pp46_lease', 'electricity', 'manual', null, '2026-08-04', 2042.00, null);
-select tests.authenticate_as(:'pp46_owner');
-select public.record_payment(:'pp46_lease', 2042.00, '2026-08-28', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-002e-7000-8000-00000000097c']::uuid[]) is not null as pp46_earlier \gset
-select public.record_payment(:'pp46_lease', 7420.44, '2026-08-28', 'cash', gen_random_uuid(), null, null, 2579.56, null, array['01a1a2d2-002e-7000-8000-000000000505']::uuid[]) as pp46_payment \gset
+values ('01a1a2d2-0030-7000-8000-000000000505', :'pp48_pid', :'pp48_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-28', 10000.00, null),
+       ('01a1a2d2-0030-7000-8000-00000000097c', :'pp48_pid', :'pp48_lease', 'electricity', 'manual', null, '2026-08-04', 2042.00, null);
+select tests.authenticate_as(:'pp48_owner');
+select public.record_payment(:'pp48_lease', 2042.00, '2026-08-28', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0030-7000-8000-00000000097c']::uuid[]) is not null as pp48_earlier \gset
+select public.record_payment(:'pp48_lease', 7420.44, '2026-08-28', 'cash', gen_random_uuid(), null, null, 2579.56, null, array['01a1a2d2-0030-7000-8000-000000000505']::uuid[]) as pp48_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp46_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp48_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-002e-7000-8000-000000000505 10000.00']::text[],
+  array['01a1a2d2-0030-7000-8000-000000000505 10000.00']::text[],
   'payment preview allocations: arbitrary ledger 10 (seed 155): 1 rent, 0 fees, chosen, tax'
 );
 select is(
-  ((:'pp46_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp48_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 10 (seed 155): 1 rent, 0 fees, chosen, tax'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp46_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp48_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 10 (seed 155): 1 rent, 0 fees, chosen, tax'
 );
 
 -- payment preview: arbitrary ledger 11 (seed 155): 2 rents, 1 fee
 select tests.clear_authentication();
-select tests.create_user('payment-preview-47@example.com') as pp47_owner \gset
-select tests.create_portfolio(:'pp47_owner') as pp47_pid \gset
-select tests.create_rental(:'pp47_pid') as pp47_rental \gset
-select tests.create_lease(:'pp47_pid', :'pp47_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp47_lease \gset
+select tests.create_user('payment-preview-49@example.com') as pp49_owner \gset
+select tests.create_portfolio(:'pp49_owner') as pp49_pid \gset
+select tests.create_rental(:'pp49_pid') as pp49_rental \gset
+select tests.create_lease(:'pp49_pid', :'pp49_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp49_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-002f-7000-8000-000000000870', :'pp47_pid', :'pp47_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-01', 33333.33, null),
-       ('01a1a2d2-002f-7000-8000-000000000d63', :'pp47_pid', :'pp47_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-08-15', 1537.00, '01a1a2d2-002f-7000-8000-000000000870'),
-       ('01a1a2d2-002f-7000-8000-000000000151', :'pp47_pid', :'pp47_lease', 'other', 'manual', null, '2026-09-01', 9549.00, null),
-       ('01a1a2d2-002f-7000-8000-000000000633', :'pp47_pid', :'pp47_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-01', 33333.33, null);
-select tests.authenticate_as(:'pp47_owner');
-select public.waive_charge('01a1a2d2-002f-7000-8000-000000000870', 'contract', 2457.14) is not null as pp47_waived \gset
-select public.record_payment(:'pp47_lease', 7708.96, '2026-08-03', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-002f-7000-8000-000000000870']::uuid[]) is not null as pp47_earlier \gset
-select public.record_payment(:'pp47_lease', 26777.41, '2026-08-03', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp47_payment \gset
+values ('01a1a2d2-0031-7000-8000-000000000870', :'pp49_pid', :'pp49_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-01', 33333.33, null),
+       ('01a1a2d2-0031-7000-8000-000000000d63', :'pp49_pid', :'pp49_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-08-15', 1537.00, '01a1a2d2-0031-7000-8000-000000000870'),
+       ('01a1a2d2-0031-7000-8000-000000000151', :'pp49_pid', :'pp49_lease', 'other', 'manual', null, '2026-09-01', 9549.00, null),
+       ('01a1a2d2-0031-7000-8000-000000000633', :'pp49_pid', :'pp49_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-01', 33333.33, null);
+select tests.authenticate_as(:'pp49_owner');
+select public.waive_charge('01a1a2d2-0031-7000-8000-000000000870', 'contract', 2457.14) is not null as pp49_waived \gset
+select public.record_payment(:'pp49_lease', 7708.96, '2026-08-03', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0031-7000-8000-000000000870']::uuid[]) is not null as pp49_earlier \gset
+select public.record_payment(:'pp49_lease', 26777.41, '2026-08-03', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp49_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp47_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp49_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-002f-7000-8000-000000000151 2073.18', '01a1a2d2-002f-7000-8000-000000000870 23167.23', '01a1a2d2-002f-7000-8000-000000000d63 1537.00']::text[],
+  array['01a1a2d2-0031-7000-8000-000000000151 2073.18', '01a1a2d2-0031-7000-8000-000000000870 23167.23', '01a1a2d2-0031-7000-8000-000000000d63 1537.00']::text[],
   'payment preview allocations: arbitrary ledger 11 (seed 155): 2 rents, 1 fee'
 );
 select is(
-  ((:'pp47_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp49_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 11 (seed 155): 2 rents, 1 fee'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp47_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp49_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 11 (seed 155): 2 rents, 1 fee'
 );
 
 -- payment preview: arbitrary ledger 12 (seed 155): 3 rents, 3 fees
 select tests.clear_authentication();
-select tests.create_user('payment-preview-48@example.com') as pp48_owner \gset
-select tests.create_portfolio(:'pp48_owner') as pp48_pid \gset
-select tests.create_rental(:'pp48_pid') as pp48_rental \gset
-select tests.create_lease(:'pp48_pid', :'pp48_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp48_lease \gset
+select tests.create_user('payment-preview-50@example.com') as pp50_owner \gset
+select tests.create_portfolio(:'pp50_owner') as pp50_pid \gset
+select tests.create_rental(:'pp50_pid') as pp50_rental \gset
+select tests.create_lease(:'pp50_pid', :'pp50_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp50_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0030-7000-8000-000000000fa7', :'pp48_pid', :'pp48_lease', 'other', 'manual', null, '2026-06-23', 19821.00, null),
-       ('01a1a2d2-0030-7000-8000-000000000ecc', :'pp48_pid', :'pp48_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-28', 33333.33, null),
-       ('01a1a2d2-0030-7000-8000-00000000097f', :'pp48_pid', :'pp48_lease', 'late_fee', 'auto_late_fee', '2026-06-01', '2026-07-11', 4747.00, '01a1a2d2-0030-7000-8000-000000000ecc'),
-       ('01a1a2d2-0030-7000-8000-000000000415', :'pp48_pid', :'pp48_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-28', 33333.33, null),
-       ('01a1a2d2-0030-7000-8000-000000000af5', :'pp48_pid', :'pp48_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-08-01', 4420.01, '01a1a2d2-0030-7000-8000-000000000415'),
-       ('01a1a2d2-0030-7000-8000-000000000913', :'pp48_pid', :'pp48_lease', 'maintenance', 'manual', null, '2026-08-19', 13678.00, null),
-       ('01a1a2d2-0030-7000-8000-0000000000ab', :'pp48_pid', :'pp48_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-28', 33333.33, null),
-       ('01a1a2d2-0030-7000-8000-000000000d53', :'pp48_pid', :'pp48_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-01', 3992.01, '01a1a2d2-0030-7000-8000-0000000000ab');
-select tests.authenticate_as(:'pp48_owner');
-select public.waive_charge('01a1a2d2-0030-7000-8000-00000000097f', 'contract', 2567.75) is not null as pp48_waived \gset
-select public.record_payment(:'pp48_lease', 12562.21, '2026-08-31', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0030-7000-8000-000000000415']::uuid[]) is not null as pp48_earlier \gset
-select public.waive_charge('01a1a2d2-0030-7000-8000-000000000af5', 'contract', 3645.82) is not null as pp48_waived \gset
-select public.waive_charge('01a1a2d2-0030-7000-8000-0000000000ab', 'contract', 2431.31) is not null as pp48_waived \gset
-select public.record_payment(:'pp48_lease', 95699.41, '2026-08-31', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp48_payment \gset
+values ('01a1a2d2-0032-7000-8000-000000000fa7', :'pp50_pid', :'pp50_lease', 'other', 'manual', null, '2026-06-23', 19821.00, null),
+       ('01a1a2d2-0032-7000-8000-000000000ecc', :'pp50_pid', :'pp50_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-28', 33333.33, null),
+       ('01a1a2d2-0032-7000-8000-00000000097f', :'pp50_pid', :'pp50_lease', 'late_fee', 'auto_late_fee', '2026-06-01', '2026-07-11', 4747.00, '01a1a2d2-0032-7000-8000-000000000ecc'),
+       ('01a1a2d2-0032-7000-8000-000000000415', :'pp50_pid', :'pp50_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-28', 33333.33, null),
+       ('01a1a2d2-0032-7000-8000-000000000af5', :'pp50_pid', :'pp50_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-08-01', 4420.01, '01a1a2d2-0032-7000-8000-000000000415'),
+       ('01a1a2d2-0032-7000-8000-000000000913', :'pp50_pid', :'pp50_lease', 'maintenance', 'manual', null, '2026-08-19', 13678.00, null),
+       ('01a1a2d2-0032-7000-8000-0000000000ab', :'pp50_pid', :'pp50_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-28', 33333.33, null),
+       ('01a1a2d2-0032-7000-8000-000000000d53', :'pp50_pid', :'pp50_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-01', 3992.01, '01a1a2d2-0032-7000-8000-0000000000ab');
+select tests.authenticate_as(:'pp50_owner');
+select public.waive_charge('01a1a2d2-0032-7000-8000-00000000097f', 'contract', 2567.75) is not null as pp50_waived \gset
+select public.record_payment(:'pp50_lease', 12562.21, '2026-08-31', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0032-7000-8000-000000000415']::uuid[]) is not null as pp50_earlier \gset
+select public.waive_charge('01a1a2d2-0032-7000-8000-000000000af5', 'contract', 3645.82) is not null as pp50_waived \gset
+select public.waive_charge('01a1a2d2-0032-7000-8000-0000000000ab', 'contract', 2431.31) is not null as pp50_waived \gset
+select public.record_payment(:'pp50_lease', 95699.41, '2026-08-31', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp50_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp48_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp50_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0030-7000-8000-0000000000ab 5142.52', '01a1a2d2-0030-7000-8000-000000000415 20771.12', '01a1a2d2-0030-7000-8000-000000000913 13678.00', '01a1a2d2-0030-7000-8000-00000000097f 2179.25', '01a1a2d2-0030-7000-8000-000000000af5 774.19', '01a1a2d2-0030-7000-8000-000000000ecc 33333.33', '01a1a2d2-0030-7000-8000-000000000fa7 19821.00']::text[],
+  array['01a1a2d2-0032-7000-8000-0000000000ab 5142.52', '01a1a2d2-0032-7000-8000-000000000415 20771.12', '01a1a2d2-0032-7000-8000-000000000913 13678.00', '01a1a2d2-0032-7000-8000-00000000097f 2179.25', '01a1a2d2-0032-7000-8000-000000000af5 774.19', '01a1a2d2-0032-7000-8000-000000000ecc 33333.33', '01a1a2d2-0032-7000-8000-000000000fa7 19821.00']::text[],
   'payment preview allocations: arbitrary ledger 12 (seed 155): 3 rents, 3 fees'
 );
 select is(
-  ((:'pp48_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp50_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 12 (seed 155): 3 rents, 3 fees'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp48_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp50_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 12 (seed 155): 3 rents, 3 fees'
 );
 
 -- payment preview: arbitrary ledger 13 (seed 155): 2 rents, 1 fee, 1 cancelled
 select tests.clear_authentication();
-select tests.create_user('payment-preview-49@example.com') as pp49_owner \gset
-select tests.create_portfolio(:'pp49_owner') as pp49_pid \gset
-select tests.create_rental(:'pp49_pid') as pp49_rental \gset
-select tests.create_lease(:'pp49_pid', :'pp49_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp49_lease \gset
+select tests.create_user('payment-preview-51@example.com') as pp51_owner \gset
+select tests.create_portfolio(:'pp51_owner') as pp51_pid \gset
+select tests.create_rental(:'pp51_pid') as pp51_rental \gset
+select tests.create_lease(:'pp51_pid', :'pp51_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp51_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0031-7000-8000-0000000003ae', :'pp49_pid', :'pp49_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-10', 85000.00, null),
-       ('01a1a2d2-0031-7000-8000-000000000e7f', :'pp49_pid', :'pp49_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 10000.00, null),
-       ('01a1a2d2-0031-7000-8000-0000000006c5', :'pp49_pid', :'pp49_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-08-16', 2952.01, '01a1a2d2-0031-7000-8000-000000000e7f'),
-       ('01a1a2d2-0031-7000-8000-000000000b31', :'pp49_pid', :'pp49_lease', 'maintenance', 'manual', null, '2026-09-18', 12368.00, null);
-select tests.authenticate_as(:'pp49_owner');
-select public.waive_charge('01a1a2d2-0031-7000-8000-000000000e7f', 'contract', 3567.27) is not null as pp49_waived \gset
-select public.record_payment(:'pp49_lease', 91432.73, '2026-08-09', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp49_payment \gset
+values ('01a1a2d2-0033-7000-8000-0000000003ae', :'pp51_pid', :'pp51_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-10', 85000.00, null),
+       ('01a1a2d2-0033-7000-8000-000000000e7f', :'pp51_pid', :'pp51_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 10000.00, null),
+       ('01a1a2d2-0033-7000-8000-0000000006c5', :'pp51_pid', :'pp51_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-08-16', 2952.01, '01a1a2d2-0033-7000-8000-000000000e7f'),
+       ('01a1a2d2-0033-7000-8000-000000000b31', :'pp51_pid', :'pp51_lease', 'maintenance', 'manual', null, '2026-09-18', 12368.00, null);
+select tests.authenticate_as(:'pp51_owner');
+select public.waive_charge('01a1a2d2-0033-7000-8000-000000000e7f', 'contract', 3567.27) is not null as pp51_waived \gset
+select public.record_payment(:'pp51_lease', 91432.73, '2026-08-09', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp51_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp49_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp51_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0031-7000-8000-0000000003ae 85000.00', '01a1a2d2-0031-7000-8000-000000000e7f 6432.73']::text[],
+  array['01a1a2d2-0033-7000-8000-0000000003ae 85000.00', '01a1a2d2-0033-7000-8000-000000000e7f 6432.73']::text[],
   'payment preview allocations: arbitrary ledger 13 (seed 155): 2 rents, 1 fee, 1 cancelled'
 );
 select is(
-  ((:'pp49_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp51_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 13 (seed 155): 2 rents, 1 fee, 1 cancelled'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp49_pid'), '{}'),
-  array['01a1a2d2-0031-7000-8000-0000000006c5']::text[],
+            from public.charges where portfolio_id = :'pp51_pid'), '{}'),
+  array['01a1a2d2-0033-7000-8000-0000000006c5']::text[],
   'payment preview fees voided: arbitrary ledger 13 (seed 155): 2 rents, 1 fee, 1 cancelled'
 );
 
 -- payment preview: arbitrary ledger 14 (seed 155): 2 rents, 2 fees
 select tests.clear_authentication();
-select tests.create_user('payment-preview-50@example.com') as pp50_owner \gset
-select tests.create_portfolio(:'pp50_owner') as pp50_pid \gset
-select tests.create_rental(:'pp50_pid') as pp50_rental \gset
-select tests.create_lease(:'pp50_pid', :'pp50_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp50_lease \gset
+select tests.create_user('payment-preview-52@example.com') as pp52_owner \gset
+select tests.create_portfolio(:'pp52_owner') as pp52_pid \gset
+select tests.create_rental(:'pp52_pid') as pp52_rental \gset
+select tests.create_lease(:'pp52_pid', :'pp52_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp52_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0032-7000-8000-000000000c63', :'pp50_pid', :'pp50_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 33333.33, null),
-       ('01a1a2d2-0032-7000-8000-000000000ce7', :'pp50_pid', :'pp50_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 33333.33, null),
-       ('01a1a2d2-0032-7000-8000-000000000f57', :'pp50_pid', :'pp50_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-16', 1635.01, '01a1a2d2-0032-7000-8000-000000000c63'),
-       ('01a1a2d2-0032-7000-8000-000000000228', :'pp50_pid', :'pp50_lease', 'late_fee', 'manual', '2026-09-01', '2026-10-20', 4253.01, '01a1a2d2-0032-7000-8000-000000000ce7'),
-       ('01a1a2d2-0032-7000-8000-000000000da8', :'pp50_pid', :'pp50_lease', 'maintenance', 'manual', null, '2026-10-29', 16997.00, null);
-select tests.authenticate_as(:'pp50_owner');
-select public.waive_charge('01a1a2d2-0032-7000-8000-000000000f57', 'contract', 1327.43) is not null as pp50_waived \gset
-select public.waive_charge('01a1a2d2-0032-7000-8000-000000000228', 'contract', 4253.01) is not null as pp50_waived \gset
-select public.record_payment(:'pp50_lease', 33333.33, '2026-09-10', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp50_payment \gset
+values ('01a1a2d2-0034-7000-8000-000000000c63', :'pp52_pid', :'pp52_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 33333.33, null),
+       ('01a1a2d2-0034-7000-8000-000000000ce7', :'pp52_pid', :'pp52_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 33333.33, null),
+       ('01a1a2d2-0034-7000-8000-000000000f57', :'pp52_pid', :'pp52_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-16', 1635.01, '01a1a2d2-0034-7000-8000-000000000c63'),
+       ('01a1a2d2-0034-7000-8000-000000000228', :'pp52_pid', :'pp52_lease', 'late_fee', 'manual', '2026-09-01', '2026-10-20', 4253.01, '01a1a2d2-0034-7000-8000-000000000ce7'),
+       ('01a1a2d2-0034-7000-8000-000000000da8', :'pp52_pid', :'pp52_lease', 'maintenance', 'manual', null, '2026-10-29', 16997.00, null);
+select tests.authenticate_as(:'pp52_owner');
+select public.waive_charge('01a1a2d2-0034-7000-8000-000000000f57', 'contract', 1327.43) is not null as pp52_waived \gset
+select public.waive_charge('01a1a2d2-0034-7000-8000-000000000228', 'contract', 4253.01) is not null as pp52_waived \gset
+select public.record_payment(:'pp52_lease', 33333.33, '2026-09-10', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp52_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp50_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp52_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0032-7000-8000-000000000c63 33333.33']::text[],
+  array['01a1a2d2-0034-7000-8000-000000000c63 33333.33']::text[],
   'payment preview allocations: arbitrary ledger 14 (seed 155): 2 rents, 2 fees'
 );
 select is(
-  ((:'pp50_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp52_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 14 (seed 155): 2 rents, 2 fees'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp50_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp52_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 14 (seed 155): 2 rents, 2 fees'
 );
 
 -- payment preview: arbitrary ledger 15 (seed 155): 1 rent, 1 fee, 1 cancelled, tax, credit
 select tests.clear_authentication();
-select tests.create_user('payment-preview-51@example.com') as pp51_owner \gset
-select tests.create_portfolio(:'pp51_owner') as pp51_pid \gset
-select tests.create_rental(:'pp51_pid') as pp51_rental \gset
-select tests.create_lease(:'pp51_pid', :'pp51_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp51_lease \gset
+select tests.create_user('payment-preview-53@example.com') as pp53_owner \gset
+select tests.create_portfolio(:'pp53_owner') as pp53_pid \gset
+select tests.create_rental(:'pp53_pid') as pp53_rental \gset
+select tests.create_lease(:'pp53_pid', :'pp53_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp53_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0033-7000-8000-00000000096b', :'pp51_pid', :'pp51_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-10', 33333.33, null),
-       ('01a1a2d2-0033-7000-8000-0000000007b7', :'pp51_pid', :'pp51_lease', 'late_fee', 'auto_late_fee', '2026-06-01', '2026-06-18', 2329.50, '01a1a2d2-0033-7000-8000-00000000096b'),
-       ('01a1a2d2-0033-7000-8000-000000000b21', :'pp51_pid', :'pp51_lease', 'electricity', 'manual', null, '2026-06-18', 8184.00, null),
-       ('01a1a2d2-0033-7000-8000-000000000c72', :'pp51_pid', :'pp51_lease', 'security_deposit', 'deposit', null, '2026-08-18', 13855.00, null);
-select tests.authenticate_as(:'pp51_owner');
-select public.record_payment(:'pp51_lease', 2568.07, '2026-06-11', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0033-7000-8000-00000000096b']::uuid[]) is not null as pp51_earlier \gset
-select public.record_payment(:'pp51_lease', 38354.84, '2026-06-11', 'cash', gen_random_uuid(), null, null, 16778.92, null, null) as pp51_payment \gset
+values ('01a1a2d2-0035-7000-8000-00000000096b', :'pp53_pid', :'pp53_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-10', 33333.33, null),
+       ('01a1a2d2-0035-7000-8000-0000000007b7', :'pp53_pid', :'pp53_lease', 'late_fee', 'auto_late_fee', '2026-06-01', '2026-06-18', 2329.50, '01a1a2d2-0035-7000-8000-00000000096b'),
+       ('01a1a2d2-0035-7000-8000-000000000b21', :'pp53_pid', :'pp53_lease', 'electricity', 'manual', null, '2026-06-18', 8184.00, null),
+       ('01a1a2d2-0035-7000-8000-000000000c72', :'pp53_pid', :'pp53_lease', 'security_deposit', 'deposit', null, '2026-08-18', 13855.00, null);
+select tests.authenticate_as(:'pp53_owner');
+select public.record_payment(:'pp53_lease', 2568.07, '2026-06-11', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0035-7000-8000-00000000096b']::uuid[]) is not null as pp53_earlier \gset
+select public.record_payment(:'pp53_lease', 38354.84, '2026-06-11', 'cash', gen_random_uuid(), null, null, 16778.92, null, null) as pp53_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp51_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp53_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0033-7000-8000-00000000096b 30765.26', '01a1a2d2-0033-7000-8000-000000000b21 8184.00', '01a1a2d2-0033-7000-8000-000000000c72 13855.00']::text[],
+  array['01a1a2d2-0035-7000-8000-00000000096b 30765.26', '01a1a2d2-0035-7000-8000-000000000b21 8184.00', '01a1a2d2-0035-7000-8000-000000000c72 13855.00']::text[],
   'payment preview allocations: arbitrary ledger 15 (seed 155): 1 rent, 1 fee, 1 cancelled, tax, credit'
 );
 select is(
-  ((:'pp51_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp53_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   2329.50::numeric,
   'payment preview credit kept: arbitrary ledger 15 (seed 155): 1 rent, 1 fee, 1 cancelled, tax, credit'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp51_pid'), '{}'),
-  array['01a1a2d2-0033-7000-8000-0000000007b7']::text[],
+            from public.charges where portfolio_id = :'pp53_pid'), '{}'),
+  array['01a1a2d2-0035-7000-8000-0000000007b7']::text[],
   'payment preview fees voided: arbitrary ledger 15 (seed 155): 1 rent, 1 fee, 1 cancelled, tax, credit'
 );
 
 -- payment preview: arbitrary ledger 16 (seed 155): 3 rents, 1 fee
 select tests.clear_authentication();
-select tests.create_user('payment-preview-52@example.com') as pp52_owner \gset
-select tests.create_portfolio(:'pp52_owner') as pp52_pid \gset
-select tests.create_rental(:'pp52_pid') as pp52_rental \gset
-select tests.create_lease(:'pp52_pid', :'pp52_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp52_lease \gset
+select tests.create_user('payment-preview-54@example.com') as pp54_owner \gset
+select tests.create_portfolio(:'pp54_owner') as pp54_pid \gset
+select tests.create_rental(:'pp54_pid') as pp54_rental \gset
+select tests.create_lease(:'pp54_pid', :'pp54_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp54_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0034-7000-8000-000000000150', :'pp52_pid', :'pp52_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-28', 33333.33, null),
-       ('01a1a2d2-0034-7000-8000-000000000920', :'pp52_pid', :'pp52_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-28', 33333.33, null),
-       ('01a1a2d2-0034-7000-8000-000000000514', :'pp52_pid', :'pp52_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-28', 33333.33, null),
-       ('01a1a2d2-0034-7000-8000-000000000369', :'pp52_pid', :'pp52_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-05', 813.50, '01a1a2d2-0034-7000-8000-000000000514');
-select tests.authenticate_as(:'pp52_owner');
-select public.waive_charge('01a1a2d2-0034-7000-8000-000000000150', 'contract', 16140.92) is not null as pp52_waived \gset
-select public.waive_charge('01a1a2d2-0034-7000-8000-000000000920', 'contract', 12860.23) is not null as pp52_waived \gset
-select public.record_payment(:'pp52_lease', 17280.66, '2026-08-31', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0034-7000-8000-000000000920']::uuid[]) is not null as pp52_earlier \gset
-select public.record_payment(:'pp52_lease', 46484.59, '2026-08-31', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp52_payment \gset
+values ('01a1a2d2-0036-7000-8000-000000000150', :'pp54_pid', :'pp54_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-28', 33333.33, null),
+       ('01a1a2d2-0036-7000-8000-000000000920', :'pp54_pid', :'pp54_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-28', 33333.33, null),
+       ('01a1a2d2-0036-7000-8000-000000000514', :'pp54_pid', :'pp54_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-28', 33333.33, null),
+       ('01a1a2d2-0036-7000-8000-000000000369', :'pp54_pid', :'pp54_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-05', 813.50, '01a1a2d2-0036-7000-8000-000000000514');
+select tests.authenticate_as(:'pp54_owner');
+select public.waive_charge('01a1a2d2-0036-7000-8000-000000000150', 'contract', 16140.92) is not null as pp54_waived \gset
+select public.waive_charge('01a1a2d2-0036-7000-8000-000000000920', 'contract', 12860.23) is not null as pp54_waived \gset
+select public.record_payment(:'pp54_lease', 17280.66, '2026-08-31', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0036-7000-8000-000000000920']::uuid[]) is not null as pp54_earlier \gset
+select public.record_payment(:'pp54_lease', 46484.59, '2026-08-31', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp54_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp52_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp54_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0034-7000-8000-000000000150 17192.41', '01a1a2d2-0034-7000-8000-000000000514 26099.74', '01a1a2d2-0034-7000-8000-000000000920 3192.44']::text[],
+  array['01a1a2d2-0036-7000-8000-000000000150 17192.41', '01a1a2d2-0036-7000-8000-000000000514 26099.74', '01a1a2d2-0036-7000-8000-000000000920 3192.44']::text[],
   'payment preview allocations: arbitrary ledger 16 (seed 155): 3 rents, 1 fee'
 );
 select is(
-  ((:'pp52_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp54_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 16 (seed 155): 3 rents, 1 fee'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp52_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp54_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 16 (seed 155): 3 rents, 1 fee'
 );
 
 -- payment preview: arbitrary ledger 17 (seed 155): 3 rents, 2 fees, tax
 select tests.clear_authentication();
-select tests.create_user('payment-preview-53@example.com') as pp53_owner \gset
-select tests.create_portfolio(:'pp53_owner') as pp53_pid \gset
-select tests.create_rental(:'pp53_pid') as pp53_rental \gset
-select tests.create_lease(:'pp53_pid', :'pp53_rental', '2027-01-01', 1000, '{"grace_days": 10}') as pp53_lease \gset
+select tests.create_user('payment-preview-55@example.com') as pp55_owner \gset
+select tests.create_portfolio(:'pp55_owner') as pp55_pid \gset
+select tests.create_rental(:'pp55_pid') as pp55_rental \gset
+select tests.create_lease(:'pp55_pid', :'pp55_rental', '2027-01-01', 1000, '{"grace_days": 10}') as pp55_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0035-7000-8000-0000000001be', :'pp53_pid', :'pp53_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-01', 10000.00, null),
-       ('01a1a2d2-0035-7000-8000-0000000000da', :'pp53_pid', :'pp53_lease', 'electricity', 'manual', null, '2026-08-01', 17378.00, null),
-       ('01a1a2d2-0035-7000-8000-00000000027e', :'pp53_pid', :'pp53_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-01', 33333.33, null),
-       ('01a1a2d2-0035-7000-8000-000000000498', :'pp53_pid', :'pp53_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-08-16', 3285.01, '01a1a2d2-0035-7000-8000-00000000027e'),
-       ('01a1a2d2-0035-7000-8000-0000000004f5', :'pp53_pid', :'pp53_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-01', 33333.33, null),
-       ('01a1a2d2-0035-7000-8000-000000000481', :'pp53_pid', :'pp53_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-26', 2655.01, '01a1a2d2-0035-7000-8000-0000000004f5');
-select tests.authenticate_as(:'pp53_owner');
-select public.waive_charge('01a1a2d2-0035-7000-8000-0000000001be', 'contract', 946.71) is not null as pp53_waived \gset
-select public.record_payment(:'pp53_lease', 963.87, '2026-09-11', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0035-7000-8000-000000000481']::uuid[]) is not null as pp53_earlier \gset
-select public.record_payment(:'pp53_lease', 23155.20, '2026-09-11', 'cash', gen_random_uuid(), null, null, 20094.69, null, null) as pp53_payment \gset
+values ('01a1a2d2-0037-7000-8000-0000000001be', :'pp55_pid', :'pp55_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-01', 10000.00, null),
+       ('01a1a2d2-0037-7000-8000-0000000000da', :'pp55_pid', :'pp55_lease', 'electricity', 'manual', null, '2026-08-01', 17378.00, null),
+       ('01a1a2d2-0037-7000-8000-00000000027e', :'pp55_pid', :'pp55_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-01', 33333.33, null),
+       ('01a1a2d2-0037-7000-8000-000000000498', :'pp55_pid', :'pp55_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-08-16', 3285.01, '01a1a2d2-0037-7000-8000-00000000027e'),
+       ('01a1a2d2-0037-7000-8000-0000000004f5', :'pp55_pid', :'pp55_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-01', 33333.33, null),
+       ('01a1a2d2-0037-7000-8000-000000000481', :'pp55_pid', :'pp55_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-26', 2655.01, '01a1a2d2-0037-7000-8000-0000000004f5');
+select tests.authenticate_as(:'pp55_owner');
+select public.waive_charge('01a1a2d2-0037-7000-8000-0000000001be', 'contract', 946.71) is not null as pp55_waived \gset
+select public.record_payment(:'pp55_lease', 963.87, '2026-09-11', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0037-7000-8000-000000000481']::uuid[]) is not null as pp55_earlier \gset
+select public.record_payment(:'pp55_lease', 23155.20, '2026-09-11', 'cash', gen_random_uuid(), null, null, 20094.69, null, null) as pp55_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp53_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp55_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0035-7000-8000-0000000000da 17378.00', '01a1a2d2-0035-7000-8000-0000000001be 9053.29', '01a1a2d2-0035-7000-8000-00000000027e 16818.60']::text[],
+  array['01a1a2d2-0037-7000-8000-0000000000da 17378.00', '01a1a2d2-0037-7000-8000-0000000001be 9053.29', '01a1a2d2-0037-7000-8000-00000000027e 16818.60']::text[],
   'payment preview allocations: arbitrary ledger 17 (seed 155): 3 rents, 2 fees, tax'
 );
 select is(
-  ((:'pp53_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp55_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 17 (seed 155): 3 rents, 2 fees, tax'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp53_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp55_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 17 (seed 155): 3 rents, 2 fees, tax'
 );
 
 -- payment preview: arbitrary ledger 18 (seed 155): 3 rents, 2 fees, 2 cancelled, chosen, credit
 select tests.clear_authentication();
-select tests.create_user('payment-preview-54@example.com') as pp54_owner \gset
-select tests.create_portfolio(:'pp54_owner') as pp54_pid \gset
-select tests.create_rental(:'pp54_pid') as pp54_rental \gset
-select tests.create_lease(:'pp54_pid', :'pp54_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp54_lease \gset
-insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0036-7000-8000-000000000849', :'pp54_pid', :'pp54_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 85000.00, null),
-       ('01a1a2d2-0036-7000-8000-00000000007f', :'pp54_pid', :'pp54_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-29', 1807.01, '01a1a2d2-0036-7000-8000-000000000849'),
-       ('01a1a2d2-0036-7000-8000-000000000528', :'pp54_pid', :'pp54_lease', 'security_deposit', 'deposit', null, '2026-09-29', 17662.00, null),
-       ('01a1a2d2-0036-7000-8000-000000000aa2', :'pp54_pid', :'pp54_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-10', 33333.33, null),
-       ('01a1a2d2-0036-7000-8000-00000000030f', :'pp54_pid', :'pp54_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-10', 85000.00, null),
-       ('01a1a2d2-0036-7000-8000-0000000005e0', :'pp54_pid', :'pp54_lease', 'late_fee', 'auto_late_fee', '2026-11-01', '2026-11-21', 2755.00, '01a1a2d2-0036-7000-8000-00000000030f');
-select tests.authenticate_as(:'pp54_owner');
-select public.waive_charge('01a1a2d2-0036-7000-8000-00000000007f', 'contract', 120.39) is not null as pp54_waived \gset
-select public.record_payment(:'pp54_lease', 5502.90, '2026-09-15', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0036-7000-8000-000000000528']::uuid[]) is not null as pp54_earlier \gset
-select public.waive_charge('01a1a2d2-0036-7000-8000-00000000030f', 'contract', 9334.60) is not null as pp54_waived \gset
-select public.waive_charge('01a1a2d2-0036-7000-8000-0000000005e0', 'contract', 1028.14) is not null as pp54_waived \gset
-select public.record_payment(:'pp54_lease', 215456.45, '2026-09-15', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0036-7000-8000-0000000005e0', '01a1a2d2-0036-7000-8000-00000000007f']::uuid[]) as pp54_payment \gset
-select tests.clear_authentication();
-select is(
-  array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp54_payment')::jsonb -> 'payment' ->> 'id')::uuid
-        order by a.charge_id),
-  array['01a1a2d2-0036-7000-8000-00000000030f 75665.40', '01a1a2d2-0036-7000-8000-000000000528 12159.10', '01a1a2d2-0036-7000-8000-000000000849 85000.00', '01a1a2d2-0036-7000-8000-000000000aa2 33333.33']::text[],
-  'payment preview allocations: arbitrary ledger 18 (seed 155): 3 rents, 2 fees, 2 cancelled, chosen, credit'
-);
-select is(
-  ((:'pp54_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
-  9298.62::numeric,
-  'payment preview credit kept: arbitrary ledger 18 (seed 155): 3 rents, 2 fees, 2 cancelled, chosen, credit'
-);
-select is(
-  coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp54_pid'), '{}'),
-  array['01a1a2d2-0036-7000-8000-00000000007f', '01a1a2d2-0036-7000-8000-0000000005e0']::text[],
-  'payment preview fees voided: arbitrary ledger 18 (seed 155): 3 rents, 2 fees, 2 cancelled, chosen, credit'
-);
-
--- payment preview: arbitrary ledger 19 (seed 155): 2 rents, 2 fees, chosen
-select tests.clear_authentication();
-select tests.create_user('payment-preview-55@example.com') as pp55_owner \gset
-select tests.create_portfolio(:'pp55_owner') as pp55_pid \gset
-select tests.create_rental(:'pp55_pid') as pp55_rental \gset
-select tests.create_lease(:'pp55_pid', :'pp55_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp55_lease \gset
-insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0037-7000-8000-00000000040b', :'pp55_pid', :'pp55_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-28', 10000.00, null),
-       ('01a1a2d2-0037-7000-8000-000000000d5c', :'pp55_pid', :'pp55_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-08-04', 2178.01, '01a1a2d2-0037-7000-8000-00000000040b'),
-       ('01a1a2d2-0037-7000-8000-0000000004ca', :'pp55_pid', :'pp55_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-28', 85000.00, null),
-       ('01a1a2d2-0037-7000-8000-000000000f0b', :'pp55_pid', :'pp55_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-06', 3191.00, '01a1a2d2-0037-7000-8000-0000000004ca');
-select tests.authenticate_as(:'pp55_owner');
-select public.waive_charge('01a1a2d2-0037-7000-8000-000000000d5c', 'contract', 1064.87) is not null as pp55_waived \gset
-select public.waive_charge('01a1a2d2-0037-7000-8000-0000000004ca', 'contract', 15804.15) is not null as pp55_waived \gset
-select public.record_payment(:'pp55_lease', 10000.00, '2026-07-28', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0037-7000-8000-000000000d5c', '01a1a2d2-0037-7000-8000-000000000d5c']::uuid[]) as pp55_payment \gset
-select tests.clear_authentication();
-select is(
-  array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp55_payment')::jsonb -> 'payment' ->> 'id')::uuid
-        order by a.charge_id),
-  array['01a1a2d2-0037-7000-8000-00000000040b 8886.86', '01a1a2d2-0037-7000-8000-000000000d5c 1113.14']::text[],
-  'payment preview allocations: arbitrary ledger 19 (seed 155): 2 rents, 2 fees, chosen'
-);
-select is(
-  ((:'pp55_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
-  0.00::numeric,
-  'payment preview credit kept: arbitrary ledger 19 (seed 155): 2 rents, 2 fees, chosen'
-);
-select is(
-  coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp55_pid'), '{}'),
-  '{}'::text[],
-  'payment preview fees voided: arbitrary ledger 19 (seed 155): 2 rents, 2 fees, chosen'
-);
-
--- payment preview: arbitrary ledger 20 (seed 155): 2 rents, 1 fee, 1 cancelled, credit
-select tests.clear_authentication();
 select tests.create_user('payment-preview-56@example.com') as pp56_owner \gset
 select tests.create_portfolio(:'pp56_owner') as pp56_pid \gset
 select tests.create_rental(:'pp56_pid') as pp56_rental \gset
-select tests.create_lease(:'pp56_pid', :'pp56_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp56_lease \gset
+select tests.create_lease(:'pp56_pid', :'pp56_rental', '2027-01-01', 1000, '{"grace_days": 5}') as pp56_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0038-7000-8000-00000000048c', :'pp56_pid', :'pp56_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-10', 33333.33, null),
-       ('01a1a2d2-0038-7000-8000-000000000062', :'pp56_pid', :'pp56_lease', 'late_fee', 'auto_late_fee', '2026-06-01', '2026-06-13', 3132.00, '01a1a2d2-0038-7000-8000-00000000048c'),
-       ('01a1a2d2-0038-7000-8000-000000000026', :'pp56_pid', :'pp56_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-10', 33333.33, null),
-       ('01a1a2d2-0038-7000-8000-000000000406', :'pp56_pid', :'pp56_lease', 'gas', 'manual', null, '2026-07-10', 17193.00, null);
+values ('01a1a2d2-0038-7000-8000-000000000849', :'pp56_pid', :'pp56_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 85000.00, null),
+       ('01a1a2d2-0038-7000-8000-00000000007f', :'pp56_pid', :'pp56_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-29', 1807.01, '01a1a2d2-0038-7000-8000-000000000849'),
+       ('01a1a2d2-0038-7000-8000-000000000528', :'pp56_pid', :'pp56_lease', 'security_deposit', 'deposit', null, '2026-09-29', 17662.00, null),
+       ('01a1a2d2-0038-7000-8000-000000000aa2', :'pp56_pid', :'pp56_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-10', 33333.33, null),
+       ('01a1a2d2-0038-7000-8000-00000000030f', :'pp56_pid', :'pp56_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-10', 85000.00, null),
+       ('01a1a2d2-0038-7000-8000-0000000005e0', :'pp56_pid', :'pp56_lease', 'late_fee', 'auto_late_fee', '2026-11-01', '2026-11-21', 2755.00, '01a1a2d2-0038-7000-8000-00000000030f');
 select tests.authenticate_as(:'pp56_owner');
-select public.record_payment(:'pp56_lease', 17193.00, '2026-05-21', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0038-7000-8000-000000000406']::uuid[]) is not null as pp56_earlier \gset
-select public.record_payment(:'pp56_lease', 69798.66, '2026-05-21', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp56_payment \gset
+select public.waive_charge('01a1a2d2-0038-7000-8000-00000000007f', 'contract', 120.39) is not null as pp56_waived \gset
+select public.record_payment(:'pp56_lease', 5502.90, '2026-09-15', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0038-7000-8000-000000000528']::uuid[]) is not null as pp56_earlier \gset
+select public.waive_charge('01a1a2d2-0038-7000-8000-00000000030f', 'contract', 9334.60) is not null as pp56_waived \gset
+select public.waive_charge('01a1a2d2-0038-7000-8000-0000000005e0', 'contract', 1028.14) is not null as pp56_waived \gset
+select public.record_payment(:'pp56_lease', 215456.45, '2026-09-15', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0038-7000-8000-0000000005e0', '01a1a2d2-0038-7000-8000-00000000007f']::uuid[]) as pp56_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp56_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0038-7000-8000-000000000026 33333.33', '01a1a2d2-0038-7000-8000-00000000048c 33333.33']::text[],
-  'payment preview allocations: arbitrary ledger 20 (seed 155): 2 rents, 1 fee, 1 cancelled, credit'
+  array['01a1a2d2-0038-7000-8000-00000000030f 75665.40', '01a1a2d2-0038-7000-8000-000000000528 12159.10', '01a1a2d2-0038-7000-8000-000000000849 85000.00', '01a1a2d2-0038-7000-8000-000000000aa2 33333.33']::text[],
+  'payment preview allocations: arbitrary ledger 18 (seed 155): 3 rents, 2 fees, 2 cancelled, chosen, credit'
 );
 select is(
   ((:'pp56_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
-  3132.00::numeric,
-  'payment preview credit kept: arbitrary ledger 20 (seed 155): 2 rents, 1 fee, 1 cancelled, credit'
+  9298.62::numeric,
+  'payment preview credit kept: arbitrary ledger 18 (seed 155): 3 rents, 2 fees, 2 cancelled, chosen, credit'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
             from public.charges where portfolio_id = :'pp56_pid'), '{}'),
-  array['01a1a2d2-0038-7000-8000-000000000062']::text[],
-  'payment preview fees voided: arbitrary ledger 20 (seed 155): 2 rents, 1 fee, 1 cancelled, credit'
+  array['01a1a2d2-0038-7000-8000-00000000007f', '01a1a2d2-0038-7000-8000-0000000005e0']::text[],
+  'payment preview fees voided: arbitrary ledger 18 (seed 155): 3 rents, 2 fees, 2 cancelled, chosen, credit'
 );
 
--- payment preview: arbitrary ledger 21 (seed 155): 1 rent, 1 fee, chosen
+-- payment preview: arbitrary ledger 19 (seed 155): 2 rents, 2 fees, chosen
 select tests.clear_authentication();
 select tests.create_user('payment-preview-57@example.com') as pp57_owner \gset
 select tests.create_portfolio(:'pp57_owner') as pp57_pid \gset
 select tests.create_rental(:'pp57_pid') as pp57_rental \gset
 select tests.create_lease(:'pp57_pid', :'pp57_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp57_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0039-7000-8000-000000000cb4', :'pp57_pid', :'pp57_lease', 'gas', 'manual', null, '2026-08-24', 11514.00, null),
-       ('01a1a2d2-0039-7000-8000-0000000002d6', :'pp57_pid', :'pp57_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-28', 85000.00, null),
-       ('01a1a2d2-0039-7000-8000-000000000865', :'pp57_pid', :'pp57_lease', 'electricity', 'manual', null, '2026-08-28', 1987.00, null),
-       ('01a1a2d2-0039-7000-8000-00000000062c', :'pp57_pid', :'pp57_lease', 'late_fee', 'manual', '2026-08-01', '2026-09-04', 3571.50, '01a1a2d2-0039-7000-8000-0000000002d6');
+values ('01a1a2d2-0039-7000-8000-00000000040b', :'pp57_pid', :'pp57_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-28', 10000.00, null),
+       ('01a1a2d2-0039-7000-8000-000000000d5c', :'pp57_pid', :'pp57_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-08-04', 2178.01, '01a1a2d2-0039-7000-8000-00000000040b'),
+       ('01a1a2d2-0039-7000-8000-0000000004ca', :'pp57_pid', :'pp57_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-28', 85000.00, null),
+       ('01a1a2d2-0039-7000-8000-000000000f0b', :'pp57_pid', :'pp57_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-06', 3191.00, '01a1a2d2-0039-7000-8000-0000000004ca');
 select tests.authenticate_as(:'pp57_owner');
-select public.record_payment(:'pp57_lease', 6316.92, '2026-08-29', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0039-7000-8000-000000000cb4']::uuid[]) is not null as pp57_earlier \gset
-select public.waive_charge('01a1a2d2-0039-7000-8000-0000000002d6', 'contract', 17075.88) is not null as pp57_waived \gset
-select public.waive_charge('01a1a2d2-0039-7000-8000-00000000062c', 'contract', 57.70) is not null as pp57_waived \gset
-select public.record_payment(:'pp57_lease', 5197.08, '2026-08-29', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0039-7000-8000-000000000cb4', '01a1a2d2-0039-7000-8000-0000000002d6']::uuid[]) as pp57_payment \gset
+select public.waive_charge('01a1a2d2-0039-7000-8000-000000000d5c', 'contract', 1064.87) is not null as pp57_waived \gset
+select public.waive_charge('01a1a2d2-0039-7000-8000-0000000004ca', 'contract', 15804.15) is not null as pp57_waived \gset
+select public.record_payment(:'pp57_lease', 10000.00, '2026-07-28', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0039-7000-8000-000000000d5c', '01a1a2d2-0039-7000-8000-000000000d5c']::uuid[]) as pp57_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp57_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0039-7000-8000-000000000cb4 5197.08']::text[],
-  'payment preview allocations: arbitrary ledger 21 (seed 155): 1 rent, 1 fee, chosen'
+  array['01a1a2d2-0039-7000-8000-00000000040b 8886.86', '01a1a2d2-0039-7000-8000-000000000d5c 1113.14']::text[],
+  'payment preview allocations: arbitrary ledger 19 (seed 155): 2 rents, 2 fees, chosen'
 );
 select is(
   ((:'pp57_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  0.00::numeric,
+  'payment preview credit kept: arbitrary ledger 19 (seed 155): 2 rents, 2 fees, chosen'
+);
+select is(
+  coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
+            from public.charges where portfolio_id = :'pp57_pid'), '{}'),
+  '{}'::text[],
+  'payment preview fees voided: arbitrary ledger 19 (seed 155): 2 rents, 2 fees, chosen'
+);
+
+-- payment preview: arbitrary ledger 20 (seed 155): 2 rents, 1 fee, 1 cancelled, credit
+select tests.clear_authentication();
+select tests.create_user('payment-preview-58@example.com') as pp58_owner \gset
+select tests.create_portfolio(:'pp58_owner') as pp58_pid \gset
+select tests.create_rental(:'pp58_pid') as pp58_rental \gset
+select tests.create_lease(:'pp58_pid', :'pp58_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp58_lease \gset
+insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
+values ('01a1a2d2-003a-7000-8000-00000000048c', :'pp58_pid', :'pp58_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-10', 33333.33, null),
+       ('01a1a2d2-003a-7000-8000-000000000062', :'pp58_pid', :'pp58_lease', 'late_fee', 'auto_late_fee', '2026-06-01', '2026-06-13', 3132.00, '01a1a2d2-003a-7000-8000-00000000048c'),
+       ('01a1a2d2-003a-7000-8000-000000000026', :'pp58_pid', :'pp58_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-10', 33333.33, null),
+       ('01a1a2d2-003a-7000-8000-000000000406', :'pp58_pid', :'pp58_lease', 'gas', 'manual', null, '2026-07-10', 17193.00, null);
+select tests.authenticate_as(:'pp58_owner');
+select public.record_payment(:'pp58_lease', 17193.00, '2026-05-21', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-003a-7000-8000-000000000406']::uuid[]) is not null as pp58_earlier \gset
+select public.record_payment(:'pp58_lease', 69798.66, '2026-05-21', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp58_payment \gset
+select tests.clear_authentication();
+select is(
+  array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
+        where a.payment_id = ((:'pp58_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        order by a.charge_id),
+  array['01a1a2d2-003a-7000-8000-000000000026 33333.33', '01a1a2d2-003a-7000-8000-00000000048c 33333.33']::text[],
+  'payment preview allocations: arbitrary ledger 20 (seed 155): 2 rents, 1 fee, 1 cancelled, credit'
+);
+select is(
+  ((:'pp58_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  3132.00::numeric,
+  'payment preview credit kept: arbitrary ledger 20 (seed 155): 2 rents, 1 fee, 1 cancelled, credit'
+);
+select is(
+  coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
+            from public.charges where portfolio_id = :'pp58_pid'), '{}'),
+  array['01a1a2d2-003a-7000-8000-000000000062']::text[],
+  'payment preview fees voided: arbitrary ledger 20 (seed 155): 2 rents, 1 fee, 1 cancelled, credit'
+);
+
+-- payment preview: arbitrary ledger 21 (seed 155): 1 rent, 1 fee, chosen
+select tests.clear_authentication();
+select tests.create_user('payment-preview-59@example.com') as pp59_owner \gset
+select tests.create_portfolio(:'pp59_owner') as pp59_pid \gset
+select tests.create_rental(:'pp59_pid') as pp59_rental \gset
+select tests.create_lease(:'pp59_pid', :'pp59_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp59_lease \gset
+insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
+values ('01a1a2d2-003b-7000-8000-000000000cb4', :'pp59_pid', :'pp59_lease', 'gas', 'manual', null, '2026-08-24', 11514.00, null),
+       ('01a1a2d2-003b-7000-8000-0000000002d6', :'pp59_pid', :'pp59_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-28', 85000.00, null),
+       ('01a1a2d2-003b-7000-8000-000000000865', :'pp59_pid', :'pp59_lease', 'electricity', 'manual', null, '2026-08-28', 1987.00, null),
+       ('01a1a2d2-003b-7000-8000-00000000062c', :'pp59_pid', :'pp59_lease', 'late_fee', 'manual', '2026-08-01', '2026-09-04', 3571.50, '01a1a2d2-003b-7000-8000-0000000002d6');
+select tests.authenticate_as(:'pp59_owner');
+select public.record_payment(:'pp59_lease', 6316.92, '2026-08-29', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-003b-7000-8000-000000000cb4']::uuid[]) is not null as pp59_earlier \gset
+select public.waive_charge('01a1a2d2-003b-7000-8000-0000000002d6', 'contract', 17075.88) is not null as pp59_waived \gset
+select public.waive_charge('01a1a2d2-003b-7000-8000-00000000062c', 'contract', 57.70) is not null as pp59_waived \gset
+select public.record_payment(:'pp59_lease', 5197.08, '2026-08-29', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-003b-7000-8000-000000000cb4', '01a1a2d2-003b-7000-8000-0000000002d6']::uuid[]) as pp59_payment \gset
+select tests.clear_authentication();
+select is(
+  array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
+        where a.payment_id = ((:'pp59_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        order by a.charge_id),
+  array['01a1a2d2-003b-7000-8000-000000000cb4 5197.08']::text[],
+  'payment preview allocations: arbitrary ledger 21 (seed 155): 1 rent, 1 fee, chosen'
+);
+select is(
+  ((:'pp59_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 21 (seed 155): 1 rent, 1 fee, chosen'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp57_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp59_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 21 (seed 155): 1 rent, 1 fee, chosen'
 );
 
 -- payment preview: arbitrary ledger 22 (seed 155): 3 rents, 3 fees
 select tests.clear_authentication();
-select tests.create_user('payment-preview-58@example.com') as pp58_owner \gset
-select tests.create_portfolio(:'pp58_owner') as pp58_pid \gset
-select tests.create_rental(:'pp58_pid') as pp58_rental \gset
-select tests.create_lease(:'pp58_pid', :'pp58_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp58_lease \gset
+select tests.create_user('payment-preview-60@example.com') as pp60_owner \gset
+select tests.create_portfolio(:'pp60_owner') as pp60_pid \gset
+select tests.create_rental(:'pp60_pid') as pp60_rental \gset
+select tests.create_lease(:'pp60_pid', :'pp60_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp60_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-003a-7000-8000-0000000001d8', :'pp58_pid', :'pp58_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-28', 85000.00, null),
-       ('01a1a2d2-003a-7000-8000-0000000003d1', :'pp58_pid', :'pp58_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-10-13', 2769.00, '01a1a2d2-003a-7000-8000-0000000001d8'),
-       ('01a1a2d2-003a-7000-8000-000000000369', :'pp58_pid', :'pp58_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-28', 33333.33, null),
-       ('01a1a2d2-003a-7000-8000-000000000bdf', :'pp58_pid', :'pp58_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-11-10', 3133.50, '01a1a2d2-003a-7000-8000-000000000369'),
-       ('01a1a2d2-003a-7000-8000-000000000617', :'pp58_pid', :'pp58_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-28', 33333.33, null),
-       ('01a1a2d2-003a-7000-8000-00000000092e', :'pp58_pid', :'pp58_lease', 'late_fee', 'manual', '2026-11-01', '2026-12-01', 651.00, '01a1a2d2-003a-7000-8000-000000000617');
-select tests.authenticate_as(:'pp58_owner');
-select public.waive_charge('01a1a2d2-003a-7000-8000-0000000001d8', 'contract', 42347.78) is not null as pp58_waived \gset
-select public.record_payment(:'pp58_lease', 35891.13, '2026-11-29', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-003a-7000-8000-0000000001d8']::uuid[]) is not null as pp58_earlier \gset
-select public.waive_charge('01a1a2d2-003a-7000-8000-000000000617', 'contract', 15110.66) is not null as pp58_waived \gset
-select public.record_payment(:'pp58_lease', 52097.57, '2026-11-29', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp58_payment \gset
+values ('01a1a2d2-003c-7000-8000-0000000001d8', :'pp60_pid', :'pp60_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-28', 85000.00, null),
+       ('01a1a2d2-003c-7000-8000-0000000003d1', :'pp60_pid', :'pp60_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-10-13', 2769.00, '01a1a2d2-003c-7000-8000-0000000001d8'),
+       ('01a1a2d2-003c-7000-8000-000000000369', :'pp60_pid', :'pp60_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-28', 33333.33, null),
+       ('01a1a2d2-003c-7000-8000-000000000bdf', :'pp60_pid', :'pp60_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-11-10', 3133.50, '01a1a2d2-003c-7000-8000-000000000369'),
+       ('01a1a2d2-003c-7000-8000-000000000617', :'pp60_pid', :'pp60_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-28', 33333.33, null),
+       ('01a1a2d2-003c-7000-8000-00000000092e', :'pp60_pid', :'pp60_lease', 'late_fee', 'manual', '2026-11-01', '2026-12-01', 651.00, '01a1a2d2-003c-7000-8000-000000000617');
+select tests.authenticate_as(:'pp60_owner');
+select public.waive_charge('01a1a2d2-003c-7000-8000-0000000001d8', 'contract', 42347.78) is not null as pp60_waived \gset
+select public.record_payment(:'pp60_lease', 35891.13, '2026-11-29', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-003c-7000-8000-0000000001d8']::uuid[]) is not null as pp60_earlier \gset
+select public.waive_charge('01a1a2d2-003c-7000-8000-000000000617', 'contract', 15110.66) is not null as pp60_waived \gset
+select public.record_payment(:'pp60_lease', 52097.57, '2026-11-29', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp60_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp58_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp60_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-003a-7000-8000-0000000001d8 6761.09', '01a1a2d2-003a-7000-8000-000000000369 33333.33', '01a1a2d2-003a-7000-8000-0000000003d1 2769.00', '01a1a2d2-003a-7000-8000-000000000617 6100.65', '01a1a2d2-003a-7000-8000-000000000bdf 3133.50']::text[],
+  array['01a1a2d2-003c-7000-8000-0000000001d8 6761.09', '01a1a2d2-003c-7000-8000-000000000369 33333.33', '01a1a2d2-003c-7000-8000-0000000003d1 2769.00', '01a1a2d2-003c-7000-8000-000000000617 6100.65', '01a1a2d2-003c-7000-8000-000000000bdf 3133.50']::text[],
   'payment preview allocations: arbitrary ledger 22 (seed 155): 3 rents, 3 fees'
 );
 select is(
-  ((:'pp58_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp60_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 22 (seed 155): 3 rents, 3 fees'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp58_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp60_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 22 (seed 155): 3 rents, 3 fees'
 );
 
 -- payment preview: arbitrary ledger 23 (seed 155): 2 rents, 1 fee, chosen
 select tests.clear_authentication();
-select tests.create_user('payment-preview-59@example.com') as pp59_owner \gset
-select tests.create_portfolio(:'pp59_owner') as pp59_pid \gset
-select tests.create_rental(:'pp59_pid') as pp59_rental \gset
-select tests.create_lease(:'pp59_pid', :'pp59_rental', '2027-01-01', 1000, '{"grace_days": 10}') as pp59_lease \gset
+select tests.create_user('payment-preview-61@example.com') as pp61_owner \gset
+select tests.create_portfolio(:'pp61_owner') as pp61_pid \gset
+select tests.create_rental(:'pp61_pid') as pp61_rental \gset
+select tests.create_lease(:'pp61_pid', :'pp61_rental', '2027-01-01', 1000, '{"grace_days": 10}') as pp61_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-003b-7000-8000-000000000507', :'pp59_pid', :'pp59_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-05', 10000.00, null),
-       ('01a1a2d2-003b-7000-8000-000000000391', :'pp59_pid', :'pp59_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-05', 10000.00, null),
-       ('01a1a2d2-003b-7000-8000-0000000003af', :'pp59_pid', :'pp59_lease', 'security_deposit', 'deposit', null, '2026-08-05', 17313.00, null),
-       ('01a1a2d2-003b-7000-8000-000000000ff4', :'pp59_pid', :'pp59_lease', 'late_fee', 'manual', '2026-08-01', '2026-08-21', 879.01, '01a1a2d2-003b-7000-8000-000000000391');
-select tests.authenticate_as(:'pp59_owner');
-select public.record_payment(:'pp59_lease', 8344.42, '2026-08-17', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-003b-7000-8000-000000000507']::uuid[]) is not null as pp59_earlier \gset
-select public.record_payment(:'pp59_lease', 3275.12, '2026-08-17', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-003b-7000-8000-000000000ff4', '01a1a2d2-003b-7000-8000-000000000ff4']::uuid[]) as pp59_payment \gset
+values ('01a1a2d2-003d-7000-8000-000000000507', :'pp61_pid', :'pp61_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-05', 10000.00, null),
+       ('01a1a2d2-003d-7000-8000-000000000391', :'pp61_pid', :'pp61_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-05', 10000.00, null),
+       ('01a1a2d2-003d-7000-8000-0000000003af', :'pp61_pid', :'pp61_lease', 'security_deposit', 'deposit', null, '2026-08-05', 17313.00, null),
+       ('01a1a2d2-003d-7000-8000-000000000ff4', :'pp61_pid', :'pp61_lease', 'late_fee', 'manual', '2026-08-01', '2026-08-21', 879.01, '01a1a2d2-003d-7000-8000-000000000391');
+select tests.authenticate_as(:'pp61_owner');
+select public.record_payment(:'pp61_lease', 8344.42, '2026-08-17', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-003d-7000-8000-000000000507']::uuid[]) is not null as pp61_earlier \gset
+select public.record_payment(:'pp61_lease', 3275.12, '2026-08-17', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-003d-7000-8000-000000000ff4', '01a1a2d2-003d-7000-8000-000000000ff4']::uuid[]) as pp61_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp59_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp61_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-003b-7000-8000-000000000391 740.53', '01a1a2d2-003b-7000-8000-000000000507 1655.58', '01a1a2d2-003b-7000-8000-000000000ff4 879.01']::text[],
+  array['01a1a2d2-003d-7000-8000-000000000391 740.53', '01a1a2d2-003d-7000-8000-000000000507 1655.58', '01a1a2d2-003d-7000-8000-000000000ff4 879.01']::text[],
   'payment preview allocations: arbitrary ledger 23 (seed 155): 2 rents, 1 fee, chosen'
 );
 select is(
-  ((:'pp59_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp61_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 23 (seed 155): 2 rents, 1 fee, chosen'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp59_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp61_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 23 (seed 155): 2 rents, 1 fee, chosen'
 );
 
 -- payment preview: arbitrary ledger 24 (seed 155): 2 rents, 2 fees, 1 cancelled, tax
 select tests.clear_authentication();
-select tests.create_user('payment-preview-60@example.com') as pp60_owner \gset
-select tests.create_portfolio(:'pp60_owner') as pp60_pid \gset
-select tests.create_rental(:'pp60_pid') as pp60_rental \gset
-select tests.create_lease(:'pp60_pid', :'pp60_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp60_lease \gset
+select tests.create_user('payment-preview-62@example.com') as pp62_owner \gset
+select tests.create_portfolio(:'pp62_owner') as pp62_pid \gset
+select tests.create_rental(:'pp62_pid') as pp62_rental \gset
+select tests.create_lease(:'pp62_pid', :'pp62_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp62_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-003c-7000-8000-00000000087d', :'pp60_pid', :'pp60_lease', 'electricity', 'manual', null, '2026-08-02', 7202.00, null),
-       ('01a1a2d2-003c-7000-8000-0000000002e0', :'pp60_pid', :'pp60_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 33333.33, null),
-       ('01a1a2d2-003c-7000-8000-0000000007a1', :'pp60_pid', :'pp60_lease', 'gas', 'manual', null, '2026-08-16', 2349.00, null),
-       ('01a1a2d2-003c-7000-8000-000000000c14', :'pp60_pid', :'pp60_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-08-17', 3354.00, '01a1a2d2-003c-7000-8000-0000000002e0'),
-       ('01a1a2d2-003c-7000-8000-0000000008b1', :'pp60_pid', :'pp60_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 85000.00, null),
-       ('01a1a2d2-003c-7000-8000-000000000f25', :'pp60_pid', :'pp60_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-20', 610.01, '01a1a2d2-003c-7000-8000-0000000008b1');
-select tests.authenticate_as(:'pp60_owner');
-select public.record_payment(:'pp60_lease', 21.37, '2026-08-10', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-003c-7000-8000-000000000f25']::uuid[]) is not null as pp60_earlier \gset
-select public.record_payment(:'pp60_lease', 45589.21, '2026-08-10', 'cash', gen_random_uuid(), null, null, 14342.29, null, null) as pp60_payment \gset
+values ('01a1a2d2-003e-7000-8000-00000000087d', :'pp62_pid', :'pp62_lease', 'electricity', 'manual', null, '2026-08-02', 7202.00, null),
+       ('01a1a2d2-003e-7000-8000-0000000002e0', :'pp62_pid', :'pp62_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 33333.33, null),
+       ('01a1a2d2-003e-7000-8000-0000000007a1', :'pp62_pid', :'pp62_lease', 'gas', 'manual', null, '2026-08-16', 2349.00, null),
+       ('01a1a2d2-003e-7000-8000-000000000c14', :'pp62_pid', :'pp62_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-08-17', 3354.00, '01a1a2d2-003e-7000-8000-0000000002e0'),
+       ('01a1a2d2-003e-7000-8000-0000000008b1', :'pp62_pid', :'pp62_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 85000.00, null),
+       ('01a1a2d2-003e-7000-8000-000000000f25', :'pp62_pid', :'pp62_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-20', 610.01, '01a1a2d2-003e-7000-8000-0000000008b1');
+select tests.authenticate_as(:'pp62_owner');
+select public.record_payment(:'pp62_lease', 21.37, '2026-08-10', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-003e-7000-8000-000000000f25']::uuid[]) is not null as pp62_earlier \gset
+select public.record_payment(:'pp62_lease', 45589.21, '2026-08-10', 'cash', gen_random_uuid(), null, null, 14342.29, null, null) as pp62_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp60_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp62_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-003c-7000-8000-0000000002e0 33333.33', '01a1a2d2-003c-7000-8000-0000000007a1 2349.00', '01a1a2d2-003c-7000-8000-00000000087d 7202.00', '01a1a2d2-003c-7000-8000-0000000008b1 17047.17']::text[],
+  array['01a1a2d2-003e-7000-8000-0000000002e0 33333.33', '01a1a2d2-003e-7000-8000-0000000007a1 2349.00', '01a1a2d2-003e-7000-8000-00000000087d 7202.00', '01a1a2d2-003e-7000-8000-0000000008b1 17047.17']::text[],
   'payment preview allocations: arbitrary ledger 24 (seed 155): 2 rents, 2 fees, 1 cancelled, tax'
 );
 select is(
-  ((:'pp60_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp62_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 24 (seed 155): 2 rents, 2 fees, 1 cancelled, tax'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp60_pid'), '{}'),
-  array['01a1a2d2-003c-7000-8000-000000000c14']::text[],
+            from public.charges where portfolio_id = :'pp62_pid'), '{}'),
+  array['01a1a2d2-003e-7000-8000-000000000c14']::text[],
   'payment preview fees voided: arbitrary ledger 24 (seed 155): 2 rents, 2 fees, 1 cancelled, tax'
 );
 
 -- payment preview: arbitrary ledger 25 (seed 155): 1 rent, 0 fees, tax
 select tests.clear_authentication();
-select tests.create_user('payment-preview-61@example.com') as pp61_owner \gset
-select tests.create_portfolio(:'pp61_owner') as pp61_pid \gset
-select tests.create_rental(:'pp61_pid') as pp61_rental \gset
-select tests.create_lease(:'pp61_pid', :'pp61_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp61_lease \gset
+select tests.create_user('payment-preview-63@example.com') as pp63_owner \gset
+select tests.create_portfolio(:'pp63_owner') as pp63_pid \gset
+select tests.create_rental(:'pp63_pid') as pp63_rental \gset
+select tests.create_lease(:'pp63_pid', :'pp63_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp63_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-003d-7000-8000-0000000005ec', :'pp61_pid', :'pp61_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-28', 10000.00, null),
-       ('01a1a2d2-003d-7000-8000-000000000af0', :'pp61_pid', :'pp61_lease', 'maintenance', 'manual', null, '2026-09-28', 2320.00, null);
-select tests.authenticate_as(:'pp61_owner');
-select public.record_payment(:'pp61_lease', 3958.09, '2026-09-28', 'cash', gen_random_uuid(), null, null, 1067.54, null, null) as pp61_payment \gset
+values ('01a1a2d2-003f-7000-8000-0000000005ec', :'pp63_pid', :'pp63_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-28', 10000.00, null),
+       ('01a1a2d2-003f-7000-8000-000000000af0', :'pp63_pid', :'pp63_lease', 'maintenance', 'manual', null, '2026-09-28', 2320.00, null);
+select tests.authenticate_as(:'pp63_owner');
+select public.record_payment(:'pp63_lease', 3958.09, '2026-09-28', 'cash', gen_random_uuid(), null, null, 1067.54, null, null) as pp63_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp61_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp63_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-003d-7000-8000-0000000005ec 5025.63']::text[],
+  array['01a1a2d2-003f-7000-8000-0000000005ec 5025.63']::text[],
   'payment preview allocations: arbitrary ledger 25 (seed 155): 1 rent, 0 fees, tax'
 );
 select is(
-  ((:'pp61_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp63_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 25 (seed 155): 1 rent, 0 fees, tax'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp61_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp63_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 25 (seed 155): 1 rent, 0 fees, tax'
 );
 
 -- payment preview: arbitrary ledger 26 (seed 155): 2 rents, 2 fees, 1 cancelled, credit
 select tests.clear_authentication();
-select tests.create_user('payment-preview-62@example.com') as pp62_owner \gset
-select tests.create_portfolio(:'pp62_owner') as pp62_pid \gset
-select tests.create_rental(:'pp62_pid') as pp62_rental \gset
-select tests.create_lease(:'pp62_pid', :'pp62_rental', '2027-01-01', 1000, '{"grace_days": 10}') as pp62_lease \gset
+select tests.create_user('payment-preview-64@example.com') as pp64_owner \gset
+select tests.create_portfolio(:'pp64_owner') as pp64_pid \gset
+select tests.create_rental(:'pp64_pid') as pp64_rental \gset
+select tests.create_lease(:'pp64_pid', :'pp64_rental', '2027-01-01', 1000, '{"grace_days": 10}') as pp64_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-003e-7000-8000-0000000009be', :'pp62_pid', :'pp62_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-01', 85000.00, null),
-       ('01a1a2d2-003e-7000-8000-000000000233', :'pp62_pid', :'pp62_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-17', 723.01, '01a1a2d2-003e-7000-8000-0000000009be'),
-       ('01a1a2d2-003e-7000-8000-000000000a5e', :'pp62_pid', :'pp62_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-01', 85000.00, null),
-       ('01a1a2d2-003e-7000-8000-00000000032d', :'pp62_pid', :'pp62_lease', 'other', 'manual', null, '2026-10-14', 15869.00, null),
-       ('01a1a2d2-003e-7000-8000-000000000f44', :'pp62_pid', :'pp62_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-14', 1605.00, '01a1a2d2-003e-7000-8000-000000000a5e');
-select tests.authenticate_as(:'pp62_owner');
-select public.waive_charge('01a1a2d2-003e-7000-8000-000000000233', 'contract', 587.09) is not null as pp62_waived \gset
-select public.record_payment(:'pp62_lease', 6420.55, '2026-09-11', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-003e-7000-8000-00000000032d']::uuid[]) is not null as pp62_earlier \gset
-select public.record_payment(:'pp62_lease', 512.41, '2026-09-11', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-003e-7000-8000-000000000f44']::uuid[]) is not null as pp62_earlier \gset
-select public.record_payment(:'pp62_lease', 182269.08, '2026-09-11', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp62_payment \gset
+values ('01a1a2d2-0040-7000-8000-0000000009be', :'pp64_pid', :'pp64_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-01', 85000.00, null),
+       ('01a1a2d2-0040-7000-8000-000000000233', :'pp64_pid', :'pp64_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-17', 723.01, '01a1a2d2-0040-7000-8000-0000000009be'),
+       ('01a1a2d2-0040-7000-8000-000000000a5e', :'pp64_pid', :'pp64_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-01', 85000.00, null),
+       ('01a1a2d2-0040-7000-8000-00000000032d', :'pp64_pid', :'pp64_lease', 'other', 'manual', null, '2026-10-14', 15869.00, null),
+       ('01a1a2d2-0040-7000-8000-000000000f44', :'pp64_pid', :'pp64_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-14', 1605.00, '01a1a2d2-0040-7000-8000-000000000a5e');
+select tests.authenticate_as(:'pp64_owner');
+select public.waive_charge('01a1a2d2-0040-7000-8000-000000000233', 'contract', 587.09) is not null as pp64_waived \gset
+select public.record_payment(:'pp64_lease', 6420.55, '2026-09-11', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0040-7000-8000-00000000032d']::uuid[]) is not null as pp64_earlier \gset
+select public.record_payment(:'pp64_lease', 512.41, '2026-09-11', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0040-7000-8000-000000000f44']::uuid[]) is not null as pp64_earlier \gset
+select public.record_payment(:'pp64_lease', 182269.08, '2026-09-11', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp64_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp62_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp64_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-003e-7000-8000-00000000032d 9448.45', '01a1a2d2-003e-7000-8000-0000000009be 85000.00', '01a1a2d2-003e-7000-8000-000000000a5e 85000.00', '01a1a2d2-003e-7000-8000-000000000f44 1092.59']::text[],
+  array['01a1a2d2-0040-7000-8000-00000000032d 9448.45', '01a1a2d2-0040-7000-8000-0000000009be 85000.00', '01a1a2d2-0040-7000-8000-000000000a5e 85000.00', '01a1a2d2-0040-7000-8000-000000000f44 1092.59']::text[],
   'payment preview allocations: arbitrary ledger 26 (seed 155): 2 rents, 2 fees, 1 cancelled, credit'
 );
 select is(
-  ((:'pp62_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp64_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   1728.04::numeric,
   'payment preview credit kept: arbitrary ledger 26 (seed 155): 2 rents, 2 fees, 1 cancelled, credit'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp62_pid'), '{}'),
-  array['01a1a2d2-003e-7000-8000-000000000233']::text[],
+            from public.charges where portfolio_id = :'pp64_pid'), '{}'),
+  array['01a1a2d2-0040-7000-8000-000000000233']::text[],
   'payment preview fees voided: arbitrary ledger 26 (seed 155): 2 rents, 2 fees, 1 cancelled, credit'
 );
 
 -- payment preview: arbitrary ledger 27 (seed 155): 2 rents, 0 fees, tax
 select tests.clear_authentication();
-select tests.create_user('payment-preview-63@example.com') as pp63_owner \gset
-select tests.create_portfolio(:'pp63_owner') as pp63_pid \gset
-select tests.create_rental(:'pp63_pid') as pp63_rental \gset
-select tests.create_lease(:'pp63_pid', :'pp63_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp63_lease \gset
+select tests.create_user('payment-preview-65@example.com') as pp65_owner \gset
+select tests.create_portfolio(:'pp65_owner') as pp65_pid \gset
+select tests.create_rental(:'pp65_pid') as pp65_rental \gset
+select tests.create_lease(:'pp65_pid', :'pp65_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp65_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-003f-7000-8000-0000000009f6', :'pp63_pid', :'pp63_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-01', 85000.00, null),
-       ('01a1a2d2-003f-7000-8000-00000000061f', :'pp63_pid', :'pp63_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-01', 33333.33, null);
-select tests.authenticate_as(:'pp63_owner');
-select public.record_payment(:'pp63_lease', 33382.78, '2026-06-04', 'cash', gen_random_uuid(), null, null, 27086.29, null, null) as pp63_payment \gset
+values ('01a1a2d2-0041-7000-8000-0000000009f6', :'pp65_pid', :'pp65_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-01', 85000.00, null),
+       ('01a1a2d2-0041-7000-8000-00000000061f', :'pp65_pid', :'pp65_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-01', 33333.33, null);
+select tests.authenticate_as(:'pp65_owner');
+select public.record_payment(:'pp65_lease', 33382.78, '2026-06-04', 'cash', gen_random_uuid(), null, null, 27086.29, null, null) as pp65_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp63_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp65_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-003f-7000-8000-0000000009f6 60469.07']::text[],
+  array['01a1a2d2-0041-7000-8000-0000000009f6 60469.07']::text[],
   'payment preview allocations: arbitrary ledger 27 (seed 155): 2 rents, 0 fees, tax'
 );
 select is(
-  ((:'pp63_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp65_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 27 (seed 155): 2 rents, 0 fees, tax'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp63_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp65_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 27 (seed 155): 2 rents, 0 fees, tax'
 );
 
 -- payment preview: arbitrary ledger 28 (seed 155): 3 rents, 2 fees, tax
 select tests.clear_authentication();
-select tests.create_user('payment-preview-64@example.com') as pp64_owner \gset
-select tests.create_portfolio(:'pp64_owner') as pp64_pid \gset
-select tests.create_rental(:'pp64_pid') as pp64_rental \gset
-select tests.create_lease(:'pp64_pid', :'pp64_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp64_lease \gset
+select tests.create_user('payment-preview-66@example.com') as pp66_owner \gset
+select tests.create_portfolio(:'pp66_owner') as pp66_pid \gset
+select tests.create_rental(:'pp66_pid') as pp66_rental \gset
+select tests.create_lease(:'pp66_pid', :'pp66_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp66_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0040-7000-8000-00000000048e', :'pp64_pid', :'pp64_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-01', 85000.00, null),
-       ('01a1a2d2-0040-7000-8000-000000000be0', :'pp64_pid', :'pp64_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-01', 33333.33, null),
-       ('01a1a2d2-0040-7000-8000-0000000002af', :'pp64_pid', :'pp64_lease', 'late_fee', 'manual', '2026-09-01', '2026-09-03', 3494.01, '01a1a2d2-0040-7000-8000-000000000be0'),
-       ('01a1a2d2-0040-7000-8000-000000000bc1', :'pp64_pid', :'pp64_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-01', 10000.00, null),
-       ('01a1a2d2-0040-7000-8000-0000000003d2', :'pp64_pid', :'pp64_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-04', 4699.50, '01a1a2d2-0040-7000-8000-000000000bc1');
-select tests.authenticate_as(:'pp64_owner');
-select public.waive_charge('01a1a2d2-0040-7000-8000-00000000048e', 'contract', 36929.13) is not null as pp64_waived \gset
-select public.record_payment(:'pp64_lease', 8767.65, '2026-10-02', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0040-7000-8000-000000000be0']::uuid[]) is not null as pp64_earlier \gset
-select public.waive_charge('01a1a2d2-0040-7000-8000-000000000bc1', 'contract', 4878.93) is not null as pp64_waived \gset
-select public.record_payment(:'pp64_lease', 1360.49, '2026-10-02', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0040-7000-8000-000000000bc1']::uuid[]) is not null as pp64_earlier \gset
-select public.waive_charge('01a1a2d2-0040-7000-8000-0000000003d2', 'contract', 3462.05) is not null as pp64_waived \gset
-select public.record_payment(:'pp64_lease', 42571.17, '2026-10-02', 'cash', gen_random_uuid(), null, null, 28554.42, null, null) as pp64_payment \gset
+values ('01a1a2d2-0042-7000-8000-00000000048e', :'pp66_pid', :'pp66_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-01', 85000.00, null),
+       ('01a1a2d2-0042-7000-8000-000000000be0', :'pp66_pid', :'pp66_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-01', 33333.33, null),
+       ('01a1a2d2-0042-7000-8000-0000000002af', :'pp66_pid', :'pp66_lease', 'late_fee', 'manual', '2026-09-01', '2026-09-03', 3494.01, '01a1a2d2-0042-7000-8000-000000000be0'),
+       ('01a1a2d2-0042-7000-8000-000000000bc1', :'pp66_pid', :'pp66_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-01', 10000.00, null),
+       ('01a1a2d2-0042-7000-8000-0000000003d2', :'pp66_pid', :'pp66_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-04', 4699.50, '01a1a2d2-0042-7000-8000-000000000bc1');
+select tests.authenticate_as(:'pp66_owner');
+select public.waive_charge('01a1a2d2-0042-7000-8000-00000000048e', 'contract', 36929.13) is not null as pp66_waived \gset
+select public.record_payment(:'pp66_lease', 8767.65, '2026-10-02', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0042-7000-8000-000000000be0']::uuid[]) is not null as pp66_earlier \gset
+select public.waive_charge('01a1a2d2-0042-7000-8000-000000000bc1', 'contract', 4878.93) is not null as pp66_waived \gset
+select public.record_payment(:'pp66_lease', 1360.49, '2026-10-02', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0042-7000-8000-000000000bc1']::uuid[]) is not null as pp66_earlier \gset
+select public.waive_charge('01a1a2d2-0042-7000-8000-0000000003d2', 'contract', 3462.05) is not null as pp66_waived \gset
+select public.record_payment(:'pp66_lease', 42571.17, '2026-10-02', 'cash', gen_random_uuid(), null, null, 28554.42, null, null) as pp66_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp64_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp66_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0040-7000-8000-00000000048e 48070.87', '01a1a2d2-0040-7000-8000-000000000be0 23054.72']::text[],
+  array['01a1a2d2-0042-7000-8000-00000000048e 48070.87', '01a1a2d2-0042-7000-8000-000000000be0 23054.72']::text[],
   'payment preview allocations: arbitrary ledger 28 (seed 155): 3 rents, 2 fees, tax'
 );
 select is(
-  ((:'pp64_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp66_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 28 (seed 155): 3 rents, 2 fees, tax'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp64_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp66_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 28 (seed 155): 3 rents, 2 fees, tax'
 );
 
 -- payment preview: arbitrary ledger 29 (seed 155): 2 rents, 2 fees, 2 cancelled, credit
 select tests.clear_authentication();
-select tests.create_user('payment-preview-65@example.com') as pp65_owner \gset
-select tests.create_portfolio(:'pp65_owner') as pp65_pid \gset
-select tests.create_rental(:'pp65_pid') as pp65_rental \gset
-select tests.create_lease(:'pp65_pid', :'pp65_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp65_lease \gset
-insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0041-7000-8000-0000000008f4', :'pp65_pid', :'pp65_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-01', 85000.00, null),
-       ('01a1a2d2-0041-7000-8000-0000000003a2', :'pp65_pid', :'pp65_lease', 'late_fee', 'auto_late_fee', '2026-06-01', '2026-06-04', 1102.01, '01a1a2d2-0041-7000-8000-0000000008f4'),
-       ('01a1a2d2-0041-7000-8000-000000000fdc', :'pp65_pid', :'pp65_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-01', 10000.00, null),
-       ('01a1a2d2-0041-7000-8000-000000000de6', :'pp65_pid', :'pp65_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-07-04', 2154.00, '01a1a2d2-0041-7000-8000-000000000fdc');
-select tests.authenticate_as(:'pp65_owner');
-select public.waive_charge('01a1a2d2-0041-7000-8000-000000000de6', 'contract', 1031.10) is not null as pp65_waived \gset
-select public.record_payment(:'pp65_lease', 96102.01, '2026-06-01', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp65_payment \gset
-select tests.clear_authentication();
-select is(
-  array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp65_payment')::jsonb -> 'payment' ->> 'id')::uuid
-        order by a.charge_id),
-  array['01a1a2d2-0041-7000-8000-0000000008f4 85000.00', '01a1a2d2-0041-7000-8000-000000000fdc 10000.00']::text[],
-  'payment preview allocations: arbitrary ledger 29 (seed 155): 2 rents, 2 fees, 2 cancelled, credit'
-);
-select is(
-  ((:'pp65_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
-  1102.01::numeric,
-  'payment preview credit kept: arbitrary ledger 29 (seed 155): 2 rents, 2 fees, 2 cancelled, credit'
-);
-select is(
-  coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp65_pid'), '{}'),
-  array['01a1a2d2-0041-7000-8000-0000000003a2', '01a1a2d2-0041-7000-8000-000000000de6']::text[],
-  'payment preview fees voided: arbitrary ledger 29 (seed 155): 2 rents, 2 fees, 2 cancelled, credit'
-);
-
--- payment preview: arbitrary ledger 30 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen, credit
-select tests.clear_authentication();
-select tests.create_user('payment-preview-66@example.com') as pp66_owner \gset
-select tests.create_portfolio(:'pp66_owner') as pp66_pid \gset
-select tests.create_rental(:'pp66_pid') as pp66_rental \gset
-select tests.create_lease(:'pp66_pid', :'pp66_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp66_lease \gset
-insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0042-7000-8000-000000000ef3', :'pp66_pid', :'pp66_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-05', 85000.00, null),
-       ('01a1a2d2-0042-7000-8000-0000000002c6', :'pp66_pid', :'pp66_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-07-09', 2848.00, '01a1a2d2-0042-7000-8000-000000000ef3'),
-       ('01a1a2d2-0042-7000-8000-000000000dae', :'pp66_pid', :'pp66_lease', 'security_deposit', 'deposit', null, '2026-07-09', 3142.00, null),
-       ('01a1a2d2-0042-7000-8000-000000000a7c', :'pp66_pid', :'pp66_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-05', 10000.00, null),
-       ('01a1a2d2-0042-7000-8000-000000000d05', :'pp66_pid', :'pp66_lease', 'other', 'manual', null, '2026-08-05', 3680.00, null),
-       ('01a1a2d2-0042-7000-8000-000000000ebc', :'pp66_pid', :'pp66_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-05', 10000.00, null),
-       ('01a1a2d2-0042-7000-8000-0000000008d8', :'pp66_pid', :'pp66_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-18', 4915.01, '01a1a2d2-0042-7000-8000-000000000ebc');
-select tests.authenticate_as(:'pp66_owner');
-select public.waive_charge('01a1a2d2-0042-7000-8000-000000000ef3', 'contract', 26619.53) is not null as pp66_waived \gset
-select public.record_payment(:'pp66_lease', 892.66, '2026-08-07', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0042-7000-8000-000000000dae']::uuid[]) is not null as pp66_earlier \gset
-select public.record_payment(:'pp66_lease', 9611.52, '2026-08-07', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0042-7000-8000-000000000ebc']::uuid[]) is not null as pp66_earlier \gset
-select public.record_payment(:'pp66_lease', 99851.75, '2026-08-07', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0042-7000-8000-000000000ebc']::uuid[]) as pp66_payment \gset
-select tests.clear_authentication();
-select is(
-  array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp66_payment')::jsonb -> 'payment' ->> 'id')::uuid
-        order by a.charge_id),
-  array['01a1a2d2-0042-7000-8000-0000000002c6 2848.00', '01a1a2d2-0042-7000-8000-000000000a7c 10000.00', '01a1a2d2-0042-7000-8000-000000000d05 3680.00', '01a1a2d2-0042-7000-8000-000000000dae 2249.34', '01a1a2d2-0042-7000-8000-000000000ebc 388.48', '01a1a2d2-0042-7000-8000-000000000ef3 58380.47']::text[],
-  'payment preview allocations: arbitrary ledger 30 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen, credit'
-);
-select is(
-  ((:'pp66_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
-  22305.46::numeric,
-  'payment preview credit kept: arbitrary ledger 30 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen, credit'
-);
-select is(
-  coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp66_pid'), '{}'),
-  array['01a1a2d2-0042-7000-8000-0000000008d8']::text[],
-  'payment preview fees voided: arbitrary ledger 30 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen, credit'
-);
-
--- payment preview: arbitrary ledger 31 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen
-select tests.clear_authentication();
 select tests.create_user('payment-preview-67@example.com') as pp67_owner \gset
 select tests.create_portfolio(:'pp67_owner') as pp67_pid \gset
 select tests.create_rental(:'pp67_pid') as pp67_rental \gset
-select tests.create_lease(:'pp67_pid', :'pp67_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp67_lease \gset
+select tests.create_lease(:'pp67_pid', :'pp67_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp67_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0043-7000-8000-000000000747', :'pp67_pid', :'pp67_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-10', 33333.33, null),
-       ('01a1a2d2-0043-7000-8000-0000000008a4', :'pp67_pid', :'pp67_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-10', 85000.00, null),
-       ('01a1a2d2-0043-7000-8000-00000000021b', :'pp67_pid', :'pp67_lease', 'late_fee', 'manual', '2026-06-01', '2026-07-19', 3293.50, '01a1a2d2-0043-7000-8000-000000000747'),
-       ('01a1a2d2-0043-7000-8000-000000000f09', :'pp67_pid', :'pp67_lease', 'security_deposit', 'deposit', null, '2026-07-19', 6502.00, null),
-       ('01a1a2d2-0043-7000-8000-000000000997', :'pp67_pid', :'pp67_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 33333.33, null),
-       ('01a1a2d2-0043-7000-8000-000000000067', :'pp67_pid', :'pp67_lease', 'gas', 'manual', null, '2026-09-21', 12122.00, null),
-       ('01a1a2d2-0043-7000-8000-00000000035c', :'pp67_pid', :'pp67_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-21', 3987.00, '01a1a2d2-0043-7000-8000-000000000997');
+values ('01a1a2d2-0043-7000-8000-0000000008f4', :'pp67_pid', :'pp67_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-01', 85000.00, null),
+       ('01a1a2d2-0043-7000-8000-0000000003a2', :'pp67_pid', :'pp67_lease', 'late_fee', 'auto_late_fee', '2026-06-01', '2026-06-04', 1102.01, '01a1a2d2-0043-7000-8000-0000000008f4'),
+       ('01a1a2d2-0043-7000-8000-000000000fdc', :'pp67_pid', :'pp67_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-01', 10000.00, null),
+       ('01a1a2d2-0043-7000-8000-000000000de6', :'pp67_pid', :'pp67_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-07-04', 2154.00, '01a1a2d2-0043-7000-8000-000000000fdc');
 select tests.authenticate_as(:'pp67_owner');
-select public.record_payment(:'pp67_lease', 1756.36, '2026-09-08', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0043-7000-8000-000000000747']::uuid[]) is not null as pp67_earlier \gset
-select public.record_payment(:'pp67_lease', 509.33, '2026-09-08', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0043-7000-8000-00000000021b']::uuid[]) is not null as pp67_earlier \gset
-select public.record_payment(:'pp67_lease', 159196.47, '2026-09-08', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0043-7000-8000-000000000997', '01a1a2d2-0043-7000-8000-00000000035c', '01a1a2d2-0043-7000-8000-000000000997']::uuid[]) as pp67_payment \gset
+select public.waive_charge('01a1a2d2-0043-7000-8000-000000000de6', 'contract', 1031.10) is not null as pp67_waived \gset
+select public.record_payment(:'pp67_lease', 96102.01, '2026-06-01', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp67_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp67_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0043-7000-8000-00000000021b 2784.17', '01a1a2d2-0043-7000-8000-000000000747 31576.97', '01a1a2d2-0043-7000-8000-0000000008a4 85000.00', '01a1a2d2-0043-7000-8000-000000000997 33333.33', '01a1a2d2-0043-7000-8000-000000000f09 6502.00']::text[],
-  'payment preview allocations: arbitrary ledger 31 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen'
+  array['01a1a2d2-0043-7000-8000-0000000008f4 85000.00', '01a1a2d2-0043-7000-8000-000000000fdc 10000.00']::text[],
+  'payment preview allocations: arbitrary ledger 29 (seed 155): 2 rents, 2 fees, 2 cancelled, credit'
 );
 select is(
   ((:'pp67_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
-  0.00::numeric,
-  'payment preview credit kept: arbitrary ledger 31 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen'
+  1102.01::numeric,
+  'payment preview credit kept: arbitrary ledger 29 (seed 155): 2 rents, 2 fees, 2 cancelled, credit'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
             from public.charges where portfolio_id = :'pp67_pid'), '{}'),
-  array['01a1a2d2-0043-7000-8000-00000000035c']::text[],
-  'payment preview fees voided: arbitrary ledger 31 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen'
+  array['01a1a2d2-0043-7000-8000-0000000003a2', '01a1a2d2-0043-7000-8000-000000000de6']::text[],
+  'payment preview fees voided: arbitrary ledger 29 (seed 155): 2 rents, 2 fees, 2 cancelled, credit'
 );
 
--- payment preview: arbitrary ledger 32 (seed 155): 1 rent, 0 fees, tax
+-- payment preview: arbitrary ledger 30 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen, credit
 select tests.clear_authentication();
 select tests.create_user('payment-preview-68@example.com') as pp68_owner \gset
 select tests.create_portfolio(:'pp68_owner') as pp68_pid \gset
 select tests.create_rental(:'pp68_pid') as pp68_rental \gset
-select tests.create_lease(:'pp68_pid', :'pp68_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp68_lease \gset
+select tests.create_lease(:'pp68_pid', :'pp68_rental', '2027-01-01', 1000, '{"grace_days": 1}') as pp68_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0044-7000-8000-00000000025b', :'pp68_pid', :'pp68_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 33333.33, null);
+values ('01a1a2d2-0044-7000-8000-000000000ef3', :'pp68_pid', :'pp68_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-05', 85000.00, null),
+       ('01a1a2d2-0044-7000-8000-0000000002c6', :'pp68_pid', :'pp68_lease', 'late_fee', 'auto_late_fee', '2026-07-01', '2026-07-09', 2848.00, '01a1a2d2-0044-7000-8000-000000000ef3'),
+       ('01a1a2d2-0044-7000-8000-000000000dae', :'pp68_pid', :'pp68_lease', 'security_deposit', 'deposit', null, '2026-07-09', 3142.00, null),
+       ('01a1a2d2-0044-7000-8000-000000000a7c', :'pp68_pid', :'pp68_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-05', 10000.00, null),
+       ('01a1a2d2-0044-7000-8000-000000000d05', :'pp68_pid', :'pp68_lease', 'other', 'manual', null, '2026-08-05', 3680.00, null),
+       ('01a1a2d2-0044-7000-8000-000000000ebc', :'pp68_pid', :'pp68_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-05', 10000.00, null),
+       ('01a1a2d2-0044-7000-8000-0000000008d8', :'pp68_pid', :'pp68_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-18', 4915.01, '01a1a2d2-0044-7000-8000-000000000ebc');
 select tests.authenticate_as(:'pp68_owner');
-select public.waive_charge('01a1a2d2-0044-7000-8000-00000000025b', 'contract', 7507.39) is not null as pp68_waived \gset
-select public.record_payment(:'pp68_lease', 24108.96, '2026-08-21', 'cash', gen_random_uuid(), null, null, 1716.98, null, null) as pp68_payment \gset
+select public.waive_charge('01a1a2d2-0044-7000-8000-000000000ef3', 'contract', 26619.53) is not null as pp68_waived \gset
+select public.record_payment(:'pp68_lease', 892.66, '2026-08-07', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0044-7000-8000-000000000dae']::uuid[]) is not null as pp68_earlier \gset
+select public.record_payment(:'pp68_lease', 9611.52, '2026-08-07', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0044-7000-8000-000000000ebc']::uuid[]) is not null as pp68_earlier \gset
+select public.record_payment(:'pp68_lease', 99851.75, '2026-08-07', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0044-7000-8000-000000000ebc']::uuid[]) as pp68_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp68_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0044-7000-8000-00000000025b 25825.94']::text[],
-  'payment preview allocations: arbitrary ledger 32 (seed 155): 1 rent, 0 fees, tax'
+  array['01a1a2d2-0044-7000-8000-0000000002c6 2848.00', '01a1a2d2-0044-7000-8000-000000000a7c 10000.00', '01a1a2d2-0044-7000-8000-000000000d05 3680.00', '01a1a2d2-0044-7000-8000-000000000dae 2249.34', '01a1a2d2-0044-7000-8000-000000000ebc 388.48', '01a1a2d2-0044-7000-8000-000000000ef3 58380.47']::text[],
+  'payment preview allocations: arbitrary ledger 30 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen, credit'
 );
 select is(
   ((:'pp68_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  22305.46::numeric,
+  'payment preview credit kept: arbitrary ledger 30 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen, credit'
+);
+select is(
+  coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
+            from public.charges where portfolio_id = :'pp68_pid'), '{}'),
+  array['01a1a2d2-0044-7000-8000-0000000008d8']::text[],
+  'payment preview fees voided: arbitrary ledger 30 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen, credit'
+);
+
+-- payment preview: arbitrary ledger 31 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen
+select tests.clear_authentication();
+select tests.create_user('payment-preview-69@example.com') as pp69_owner \gset
+select tests.create_portfolio(:'pp69_owner') as pp69_pid \gset
+select tests.create_rental(:'pp69_pid') as pp69_rental \gset
+select tests.create_lease(:'pp69_pid', :'pp69_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp69_lease \gset
+insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
+values ('01a1a2d2-0045-7000-8000-000000000747', :'pp69_pid', :'pp69_lease', 'rent', 'auto_rent', '2026-06-01', '2026-06-10', 33333.33, null),
+       ('01a1a2d2-0045-7000-8000-0000000008a4', :'pp69_pid', :'pp69_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-10', 85000.00, null),
+       ('01a1a2d2-0045-7000-8000-00000000021b', :'pp69_pid', :'pp69_lease', 'late_fee', 'manual', '2026-06-01', '2026-07-19', 3293.50, '01a1a2d2-0045-7000-8000-000000000747'),
+       ('01a1a2d2-0045-7000-8000-000000000f09', :'pp69_pid', :'pp69_lease', 'security_deposit', 'deposit', null, '2026-07-19', 6502.00, null),
+       ('01a1a2d2-0045-7000-8000-000000000997', :'pp69_pid', :'pp69_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 33333.33, null),
+       ('01a1a2d2-0045-7000-8000-000000000067', :'pp69_pid', :'pp69_lease', 'gas', 'manual', null, '2026-09-21', 12122.00, null),
+       ('01a1a2d2-0045-7000-8000-00000000035c', :'pp69_pid', :'pp69_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-21', 3987.00, '01a1a2d2-0045-7000-8000-000000000997');
+select tests.authenticate_as(:'pp69_owner');
+select public.record_payment(:'pp69_lease', 1756.36, '2026-09-08', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0045-7000-8000-000000000747']::uuid[]) is not null as pp69_earlier \gset
+select public.record_payment(:'pp69_lease', 509.33, '2026-09-08', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0045-7000-8000-00000000021b']::uuid[]) is not null as pp69_earlier \gset
+select public.record_payment(:'pp69_lease', 159196.47, '2026-09-08', 'cash', gen_random_uuid(), null, null, 0.00, null, array['01a1a2d2-0045-7000-8000-000000000997', '01a1a2d2-0045-7000-8000-00000000035c', '01a1a2d2-0045-7000-8000-000000000997']::uuid[]) as pp69_payment \gset
+select tests.clear_authentication();
+select is(
+  array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
+        where a.payment_id = ((:'pp69_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        order by a.charge_id),
+  array['01a1a2d2-0045-7000-8000-00000000021b 2784.17', '01a1a2d2-0045-7000-8000-000000000747 31576.97', '01a1a2d2-0045-7000-8000-0000000008a4 85000.00', '01a1a2d2-0045-7000-8000-000000000997 33333.33', '01a1a2d2-0045-7000-8000-000000000f09 6502.00']::text[],
+  'payment preview allocations: arbitrary ledger 31 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen'
+);
+select is(
+  ((:'pp69_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  0.00::numeric,
+  'payment preview credit kept: arbitrary ledger 31 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen'
+);
+select is(
+  coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
+            from public.charges where portfolio_id = :'pp69_pid'), '{}'),
+  array['01a1a2d2-0045-7000-8000-00000000035c']::text[],
+  'payment preview fees voided: arbitrary ledger 31 (seed 155): 3 rents, 2 fees, 1 cancelled, chosen'
+);
+
+-- payment preview: arbitrary ledger 32 (seed 155): 1 rent, 0 fees, tax
+select tests.clear_authentication();
+select tests.create_user('payment-preview-70@example.com') as pp70_owner \gset
+select tests.create_portfolio(:'pp70_owner') as pp70_pid \gset
+select tests.create_rental(:'pp70_pid') as pp70_rental \gset
+select tests.create_lease(:'pp70_pid', :'pp70_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp70_lease \gset
+insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
+values ('01a1a2d2-0046-7000-8000-00000000025b', :'pp70_pid', :'pp70_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 33333.33, null);
+select tests.authenticate_as(:'pp70_owner');
+select public.waive_charge('01a1a2d2-0046-7000-8000-00000000025b', 'contract', 7507.39) is not null as pp70_waived \gset
+select public.record_payment(:'pp70_lease', 24108.96, '2026-08-21', 'cash', gen_random_uuid(), null, null, 1716.98, null, null) as pp70_payment \gset
+select tests.clear_authentication();
+select is(
+  array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
+        where a.payment_id = ((:'pp70_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        order by a.charge_id),
+  array['01a1a2d2-0046-7000-8000-00000000025b 25825.94']::text[],
+  'payment preview allocations: arbitrary ledger 32 (seed 155): 1 rent, 0 fees, tax'
+);
+select is(
+  ((:'pp70_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 32 (seed 155): 1 rent, 0 fees, tax'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp68_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp70_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 32 (seed 155): 1 rent, 0 fees, tax'
 );
 
 -- payment preview: arbitrary ledger 33 (seed 155): 3 rents, 3 fees
 select tests.clear_authentication();
-select tests.create_user('payment-preview-69@example.com') as pp69_owner \gset
-select tests.create_portfolio(:'pp69_owner') as pp69_pid \gset
-select tests.create_rental(:'pp69_pid') as pp69_rental \gset
-select tests.create_lease(:'pp69_pid', :'pp69_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp69_lease \gset
+select tests.create_user('payment-preview-71@example.com') as pp71_owner \gset
+select tests.create_portfolio(:'pp71_owner') as pp71_pid \gset
+select tests.create_rental(:'pp71_pid') as pp71_rental \gset
+select tests.create_lease(:'pp71_pid', :'pp71_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp71_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0045-7000-8000-0000000007e6', :'pp69_pid', :'pp69_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 33333.33, null),
-       ('01a1a2d2-0045-7000-8000-00000000088f', :'pp69_pid', :'pp69_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-14', 697.01, '01a1a2d2-0045-7000-8000-0000000007e6'),
-       ('01a1a2d2-0045-7000-8000-0000000009fd', :'pp69_pid', :'pp69_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-10', 33333.33, null),
-       ('01a1a2d2-0045-7000-8000-0000000004ac', :'pp69_pid', :'pp69_lease', 'late_fee', 'manual', '2026-10-01', '2026-10-22', 470.01, '01a1a2d2-0045-7000-8000-0000000009fd'),
-       ('01a1a2d2-0045-7000-8000-0000000002c3', :'pp69_pid', :'pp69_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-10', 85000.00, null),
-       ('01a1a2d2-0045-7000-8000-000000000bea', :'pp69_pid', :'pp69_lease', 'late_fee', 'auto_late_fee', '2026-11-01', '2026-11-24', 720.00, '01a1a2d2-0045-7000-8000-0000000002c3');
-select tests.authenticate_as(:'pp69_owner');
-select public.waive_charge('01a1a2d2-0045-7000-8000-0000000009fd', 'contract', 14884.04) is not null as pp69_waived \gset
-select public.record_payment(:'pp69_lease', 5846.07, '2026-12-10', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0045-7000-8000-0000000009fd']::uuid[]) is not null as pp69_earlier \gset
-select public.record_payment(:'pp69_lease', 460.43, '2026-12-10', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0045-7000-8000-0000000004ac']::uuid[]) is not null as pp69_earlier \gset
-select public.record_payment(:'pp69_lease', 47046.99, '2026-12-10', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0045-7000-8000-0000000002c3']::uuid[]) is not null as pp69_earlier \gset
-select public.waive_charge('01a1a2d2-0045-7000-8000-000000000bea', 'contract', 31.56) is not null as pp69_waived \gset
-select public.record_payment(:'pp69_lease', 71226.32, '2026-12-10', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp69_payment \gset
+values ('01a1a2d2-0047-7000-8000-0000000007e6', :'pp71_pid', :'pp71_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 33333.33, null),
+       ('01a1a2d2-0047-7000-8000-00000000088f', :'pp71_pid', :'pp71_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-14', 697.01, '01a1a2d2-0047-7000-8000-0000000007e6'),
+       ('01a1a2d2-0047-7000-8000-0000000009fd', :'pp71_pid', :'pp71_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-10', 33333.33, null),
+       ('01a1a2d2-0047-7000-8000-0000000004ac', :'pp71_pid', :'pp71_lease', 'late_fee', 'manual', '2026-10-01', '2026-10-22', 470.01, '01a1a2d2-0047-7000-8000-0000000009fd'),
+       ('01a1a2d2-0047-7000-8000-0000000002c3', :'pp71_pid', :'pp71_lease', 'rent', 'auto_rent', '2026-11-01', '2026-11-10', 85000.00, null),
+       ('01a1a2d2-0047-7000-8000-000000000bea', :'pp71_pid', :'pp71_lease', 'late_fee', 'auto_late_fee', '2026-11-01', '2026-11-24', 720.00, '01a1a2d2-0047-7000-8000-0000000002c3');
+select tests.authenticate_as(:'pp71_owner');
+select public.waive_charge('01a1a2d2-0047-7000-8000-0000000009fd', 'contract', 14884.04) is not null as pp71_waived \gset
+select public.record_payment(:'pp71_lease', 5846.07, '2026-12-10', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0047-7000-8000-0000000009fd']::uuid[]) is not null as pp71_earlier \gset
+select public.record_payment(:'pp71_lease', 460.43, '2026-12-10', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0047-7000-8000-0000000004ac']::uuid[]) is not null as pp71_earlier \gset
+select public.record_payment(:'pp71_lease', 47046.99, '2026-12-10', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0047-7000-8000-0000000002c3']::uuid[]) is not null as pp71_earlier \gset
+select public.waive_charge('01a1a2d2-0047-7000-8000-000000000bea', 'contract', 31.56) is not null as pp71_waived \gset
+select public.record_payment(:'pp71_lease', 71226.32, '2026-12-10', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp71_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp69_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp71_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0045-7000-8000-0000000002c3 24583.18', '01a1a2d2-0045-7000-8000-0000000004ac 9.58', '01a1a2d2-0045-7000-8000-0000000007e6 33333.33', '01a1a2d2-0045-7000-8000-00000000088f 697.01', '01a1a2d2-0045-7000-8000-0000000009fd 12603.22']::text[],
+  array['01a1a2d2-0047-7000-8000-0000000002c3 24583.18', '01a1a2d2-0047-7000-8000-0000000004ac 9.58', '01a1a2d2-0047-7000-8000-0000000007e6 33333.33', '01a1a2d2-0047-7000-8000-00000000088f 697.01', '01a1a2d2-0047-7000-8000-0000000009fd 12603.22']::text[],
   'payment preview allocations: arbitrary ledger 33 (seed 155): 3 rents, 3 fees'
 );
 select is(
-  ((:'pp69_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp71_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 33 (seed 155): 3 rents, 3 fees'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp69_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp71_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 33 (seed 155): 3 rents, 3 fees'
 );
 
 -- payment preview: arbitrary ledger 34 (seed 155): 2 rents, 2 fees, chosen, tax, credit
 select tests.clear_authentication();
-select tests.create_user('payment-preview-70@example.com') as pp70_owner \gset
-select tests.create_portfolio(:'pp70_owner') as pp70_pid \gset
-select tests.create_rental(:'pp70_pid') as pp70_rental \gset
-select tests.create_lease(:'pp70_pid', :'pp70_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp70_lease \gset
+select tests.create_user('payment-preview-72@example.com') as pp72_owner \gset
+select tests.create_portfolio(:'pp72_owner') as pp72_pid \gset
+select tests.create_rental(:'pp72_pid') as pp72_rental \gset
+select tests.create_lease(:'pp72_pid', :'pp72_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp72_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0046-7000-8000-000000000691', :'pp70_pid', :'pp70_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 33333.33, null),
-       ('01a1a2d2-0046-7000-8000-000000000bb9', :'pp70_pid', :'pp70_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 33333.33, null),
-       ('01a1a2d2-0046-7000-8000-000000000bce', :'pp70_pid', :'pp70_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-20', 447.00, '01a1a2d2-0046-7000-8000-000000000691'),
-       ('01a1a2d2-0046-7000-8000-00000000079b', :'pp70_pid', :'pp70_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-10-13', 3748.01, '01a1a2d2-0046-7000-8000-000000000bb9');
-select tests.authenticate_as(:'pp70_owner');
-select public.record_payment(:'pp70_lease', 128.09, '2026-10-12', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0046-7000-8000-000000000bb9']::uuid[]) is not null as pp70_earlier \gset
-select public.record_payment(:'pp70_lease', 138.28, '2026-10-12', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0046-7000-8000-000000000bce']::uuid[]) is not null as pp70_earlier \gset
-select public.record_payment(:'pp70_lease', 52184.53, '2026-10-12', 'cash', gen_random_uuid(), null, null, 25902.44, null, array['01a1a2d2-0046-7000-8000-000000000bce', '01a1a2d2-0046-7000-8000-000000000691']::uuid[]) as pp70_payment \gset
+values ('01a1a2d2-0048-7000-8000-000000000691', :'pp72_pid', :'pp72_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 33333.33, null),
+       ('01a1a2d2-0048-7000-8000-000000000bb9', :'pp72_pid', :'pp72_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 33333.33, null),
+       ('01a1a2d2-0048-7000-8000-000000000bce', :'pp72_pid', :'pp72_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-20', 447.00, '01a1a2d2-0048-7000-8000-000000000691'),
+       ('01a1a2d2-0048-7000-8000-00000000079b', :'pp72_pid', :'pp72_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-10-13', 3748.01, '01a1a2d2-0048-7000-8000-000000000bb9');
+select tests.authenticate_as(:'pp72_owner');
+select public.record_payment(:'pp72_lease', 128.09, '2026-10-12', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0048-7000-8000-000000000bb9']::uuid[]) is not null as pp72_earlier \gset
+select public.record_payment(:'pp72_lease', 138.28, '2026-10-12', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0048-7000-8000-000000000bce']::uuid[]) is not null as pp72_earlier \gset
+select public.record_payment(:'pp72_lease', 52184.53, '2026-10-12', 'cash', gen_random_uuid(), null, null, 25902.44, null, array['01a1a2d2-0048-7000-8000-000000000bce', '01a1a2d2-0048-7000-8000-000000000691']::uuid[]) as pp72_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp70_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp72_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0046-7000-8000-000000000691 33333.33', '01a1a2d2-0046-7000-8000-00000000079b 3748.01', '01a1a2d2-0046-7000-8000-000000000bb9 33205.24', '01a1a2d2-0046-7000-8000-000000000bce 308.72']::text[],
+  array['01a1a2d2-0048-7000-8000-000000000691 33333.33', '01a1a2d2-0048-7000-8000-00000000079b 3748.01', '01a1a2d2-0048-7000-8000-000000000bb9 33205.24', '01a1a2d2-0048-7000-8000-000000000bce 308.72']::text[],
   'payment preview allocations: arbitrary ledger 34 (seed 155): 2 rents, 2 fees, chosen, tax, credit'
 );
 select is(
-  ((:'pp70_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp72_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   7491.67::numeric,
   'payment preview credit kept: arbitrary ledger 34 (seed 155): 2 rents, 2 fees, chosen, tax, credit'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp70_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp72_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 34 (seed 155): 2 rents, 2 fees, chosen, tax, credit'
 );
 
 -- payment preview: arbitrary ledger 35 (seed 155): 2 rents, 1 fee, credit
 select tests.clear_authentication();
-select tests.create_user('payment-preview-71@example.com') as pp71_owner \gset
-select tests.create_portfolio(:'pp71_owner') as pp71_pid \gset
-select tests.create_rental(:'pp71_pid') as pp71_rental \gset
-select tests.create_lease(:'pp71_pid', :'pp71_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp71_lease \gset
+select tests.create_user('payment-preview-73@example.com') as pp73_owner \gset
+select tests.create_portfolio(:'pp73_owner') as pp73_pid \gset
+select tests.create_rental(:'pp73_pid') as pp73_rental \gset
+select tests.create_lease(:'pp73_pid', :'pp73_rental', '2027-01-01', 1000, '{"grace_days": 0}') as pp73_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0047-7000-8000-000000000132', :'pp71_pid', :'pp71_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 10000.00, null),
-       ('01a1a2d2-0047-7000-8000-000000000c91', :'pp71_pid', :'pp71_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-19', 2517.00, '01a1a2d2-0047-7000-8000-000000000132'),
-       ('01a1a2d2-0047-7000-8000-000000000dad', :'pp71_pid', :'pp71_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-10', 10000.00, null);
-select tests.authenticate_as(:'pp71_owner');
-select public.record_payment(:'pp71_lease', 8151.61, '2026-09-12', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0047-7000-8000-000000000132']::uuid[]) is not null as pp71_earlier \gset
-select public.record_payment(:'pp71_lease', 16998.83, '2026-09-12', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp71_payment \gset
+values ('01a1a2d2-0049-7000-8000-000000000132', :'pp73_pid', :'pp73_lease', 'rent', 'auto_rent', '2026-09-01', '2026-09-10', 10000.00, null),
+       ('01a1a2d2-0049-7000-8000-000000000c91', :'pp73_pid', :'pp73_lease', 'late_fee', 'auto_late_fee', '2026-09-01', '2026-09-19', 2517.00, '01a1a2d2-0049-7000-8000-000000000132'),
+       ('01a1a2d2-0049-7000-8000-000000000dad', :'pp73_pid', :'pp73_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-10', 10000.00, null);
+select tests.authenticate_as(:'pp73_owner');
+select public.record_payment(:'pp73_lease', 8151.61, '2026-09-12', 'cash', gen_random_uuid(), null, null, 0, null, array['01a1a2d2-0049-7000-8000-000000000132']::uuid[]) is not null as pp73_earlier \gset
+select public.record_payment(:'pp73_lease', 16998.83, '2026-09-12', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp73_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp71_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp73_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0047-7000-8000-000000000132 1848.39', '01a1a2d2-0047-7000-8000-000000000c91 2517.00', '01a1a2d2-0047-7000-8000-000000000dad 10000.00']::text[],
+  array['01a1a2d2-0049-7000-8000-000000000132 1848.39', '01a1a2d2-0049-7000-8000-000000000c91 2517.00', '01a1a2d2-0049-7000-8000-000000000dad 10000.00']::text[],
   'payment preview allocations: arbitrary ledger 35 (seed 155): 2 rents, 1 fee, credit'
 );
 select is(
-  ((:'pp71_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp73_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   2633.44::numeric,
   'payment preview credit kept: arbitrary ledger 35 (seed 155): 2 rents, 1 fee, credit'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp71_pid'), '{}'),
+            from public.charges where portfolio_id = :'pp73_pid'), '{}'),
   '{}'::text[],
   'payment preview fees voided: arbitrary ledger 35 (seed 155): 2 rents, 1 fee, credit'
 );
 
 -- payment preview: arbitrary ledger 36 (seed 155): 2 rents, 1 fee, 1 cancelled
 select tests.clear_authentication();
-select tests.create_user('payment-preview-72@example.com') as pp72_owner \gset
-select tests.create_portfolio(:'pp72_owner') as pp72_pid \gset
-select tests.create_rental(:'pp72_pid') as pp72_rental \gset
-select tests.create_lease(:'pp72_pid', :'pp72_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp72_lease \gset
+select tests.create_user('payment-preview-74@example.com') as pp74_owner \gset
+select tests.create_portfolio(:'pp74_owner') as pp74_pid \gset
+select tests.create_rental(:'pp74_pid') as pp74_rental \gset
+select tests.create_lease(:'pp74_pid', :'pp74_rental', '2027-01-01', 1000, '{"grace_days": 30}') as pp74_lease \gset
 insert into public.charges (id, portfolio_id, lease_id, kind, source, period_month, due_date, amount, related_charge_id)
-values ('01a1a2d2-0048-7000-8000-000000000260', :'pp72_pid', :'pp72_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-10', 10000.00, null),
-       ('01a1a2d2-0048-7000-8000-000000000157', :'pp72_pid', :'pp72_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 33333.33, null),
-       ('01a1a2d2-0048-7000-8000-0000000002c1', :'pp72_pid', :'pp72_lease', 'other', 'manual', null, '2026-09-13', 9618.00, null),
-       ('01a1a2d2-0048-7000-8000-0000000004d7', :'pp72_pid', :'pp72_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-13', 1464.01, '01a1a2d2-0048-7000-8000-000000000157');
-select tests.authenticate_as(:'pp72_owner');
-select public.waive_charge('01a1a2d2-0048-7000-8000-000000000260', 'contract', 1510.68) is not null as pp72_waived \gset
-select public.record_payment(:'pp72_lease', 41822.65, '2026-09-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp72_payment \gset
+values ('01a1a2d2-004a-7000-8000-000000000260', :'pp74_pid', :'pp74_lease', 'rent', 'auto_rent', '2026-07-01', '2026-07-10', 10000.00, null),
+       ('01a1a2d2-004a-7000-8000-000000000157', :'pp74_pid', :'pp74_lease', 'rent', 'auto_rent', '2026-08-01', '2026-08-10', 33333.33, null),
+       ('01a1a2d2-004a-7000-8000-0000000002c1', :'pp74_pid', :'pp74_lease', 'other', 'manual', null, '2026-09-13', 9618.00, null),
+       ('01a1a2d2-004a-7000-8000-0000000004d7', :'pp74_pid', :'pp74_lease', 'late_fee', 'auto_late_fee', '2026-08-01', '2026-09-13', 1464.01, '01a1a2d2-004a-7000-8000-000000000157');
+select tests.authenticate_as(:'pp74_owner');
+select public.waive_charge('01a1a2d2-004a-7000-8000-000000000260', 'contract', 1510.68) is not null as pp74_waived \gset
+select public.record_payment(:'pp74_lease', 41822.65, '2026-09-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp74_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
-        where a.payment_id = ((:'pp72_payment')::jsonb -> 'payment' ->> 'id')::uuid
+        where a.payment_id = ((:'pp74_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-0048-7000-8000-000000000157 33333.33', '01a1a2d2-0048-7000-8000-000000000260 8489.32']::text[],
+  array['01a1a2d2-004a-7000-8000-000000000157 33333.33', '01a1a2d2-004a-7000-8000-000000000260 8489.32']::text[],
   'payment preview allocations: arbitrary ledger 36 (seed 155): 2 rents, 1 fee, 1 cancelled'
 );
 select is(
-  ((:'pp72_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
+  ((:'pp74_payment')::jsonb -> 'payment' ->> 'unallocated_amount')::numeric,
   0.00::numeric,
   'payment preview credit kept: arbitrary ledger 36 (seed 155): 2 rents, 1 fee, 1 cancelled'
 );
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
-            from public.charges where portfolio_id = :'pp72_pid'), '{}'),
-  array['01a1a2d2-0048-7000-8000-0000000004d7']::text[],
+            from public.charges where portfolio_id = :'pp74_pid'), '{}'),
+  array['01a1a2d2-004a-7000-8000-0000000004d7']::text[],
   'payment preview fees voided: arbitrary ledger 36 (seed 155): 2 rents, 1 fee, 1 cancelled'
 );
 

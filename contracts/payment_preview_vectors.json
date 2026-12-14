@@ -1572,12 +1572,16 @@
       }
     },
     {
-      "name": "a partly waived rent is settled in full by what is left of it",
+      "name": "a due chosen twice keeps its first place",
       "grace_days": 5,
-      "paid_on": "2026-10-08",
-      "amount": "80000.00",
+      "paid_on": "2026-10-20",
+      "amount": "50000.00",
       "tax_withheld": "0.00",
-      "chosen_charge_ids": [],
+      "chosen_charge_ids": [
+        "01a1a2d2-001a-7000-8000-000000000003",
+        "01a1a2d2-001a-7000-8000-000000000001",
+        "01a1a2d2-001a-7000-8000-000000000003"
+      ],
       "charges": [
         {
           "id": "01a1a2d2-001a-7000-8000-000000000001",
@@ -1587,7 +1591,7 @@
           "due_date": "2026-10-05",
           "amount": "85000.00",
           "paid_before": "0.00",
-          "waived": "5000.00",
+          "waived": "0.00",
           "related_charge_id": null
         },
         {
@@ -1618,35 +1622,22 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-001a-7000-8000-000000000001",
-            "amount": "80000.00"
+            "charge_id": "01a1a2d2-001a-7000-8000-000000000003",
+            "amount": "50000.00"
           }
         ],
         "unallocated": "0.00",
-        "voided_fee_ids": [
-          "01a1a2d2-001a-7000-8000-000000000002"
-        ]
+        "voided_fee_ids": []
       }
     },
     {
-      "name": "a cash payment pays the security deposit due like any other, by due date",
+      "name": "a partly waived rent is settled in full by what is left of it",
       "grace_days": 5,
       "paid_on": "2026-10-08",
-      "amount": "200000.00",
+      "amount": "80000.00",
       "tax_withheld": "0.00",
       "chosen_charge_ids": [],
       "charges": [
-        {
-          "id": "01a1a2d2-001b-7000-8000-000000000009",
-          "kind": "security_deposit",
-          "source": "deposit",
-          "period_month": null,
-          "due_date": "2026-09-25",
-          "amount": "170000.00",
-          "paid_before": "0.00",
-          "waived": "0.00",
-          "related_charge_id": null
-        },
         {
           "id": "01a1a2d2-001b-7000-8000-000000000001",
           "kind": "rent",
@@ -1655,7 +1646,7 @@
           "due_date": "2026-10-05",
           "amount": "85000.00",
           "paid_before": "0.00",
-          "waived": "0.00",
+          "waived": "5000.00",
           "related_charge_id": null
         },
         {
@@ -1668,6 +1659,17 @@
           "paid_before": "0.00",
           "waived": "0.00",
           "related_charge_id": "01a1a2d2-001b-7000-8000-000000000001"
+        },
+        {
+          "id": "01a1a2d2-001b-7000-8000-000000000003",
+          "kind": "rent",
+          "source": "auto_rent",
+          "period_month": "2026-11-01",
+          "due_date": "2026-11-05",
+          "amount": "85000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": null
         }
       ],
       "other_lease_charges": [],
@@ -1675,11 +1677,129 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-001b-7000-8000-000000000009",
+            "charge_id": "01a1a2d2-001b-7000-8000-000000000001",
+            "amount": "80000.00"
+          }
+        ],
+        "unallocated": "0.00",
+        "voided_fee_ids": [
+          "01a1a2d2-001b-7000-8000-000000000002"
+        ]
+      }
+    },
+    {
+      "name": "a rent part paid before is settled in full within grace, and its fee is cancelled",
+      "grace_days": 5,
+      "paid_on": "2026-10-08",
+      "amount": "70000.00",
+      "tax_withheld": "0.00",
+      "chosen_charge_ids": [],
+      "charges": [
+        {
+          "id": "01a1a2d2-001c-7000-8000-000000000001",
+          "kind": "rent",
+          "source": "auto_rent",
+          "period_month": "2026-10-01",
+          "due_date": "2026-10-05",
+          "amount": "85000.00",
+          "paid_before": "20000.00",
+          "waived": "0.00",
+          "related_charge_id": null
+        },
+        {
+          "id": "01a1a2d2-001c-7000-8000-000000000002",
+          "kind": "late_fee",
+          "source": "auto_late_fee",
+          "period_month": "2026-10-01",
+          "due_date": "2026-10-11",
+          "amount": "5000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": "01a1a2d2-001c-7000-8000-000000000001"
+        },
+        {
+          "id": "01a1a2d2-001c-7000-8000-000000000003",
+          "kind": "rent",
+          "source": "auto_rent",
+          "period_month": "2026-11-01",
+          "due_date": "2026-11-05",
+          "amount": "85000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": null
+        }
+      ],
+      "other_lease_charges": [],
+      "expected_error": null,
+      "expected": {
+        "allocations": [
+          {
+            "charge_id": "01a1a2d2-001c-7000-8000-000000000001",
+            "amount": "65000.00"
+          },
+          {
+            "charge_id": "01a1a2d2-001c-7000-8000-000000000003",
+            "amount": "5000.00"
+          }
+        ],
+        "unallocated": "0.00",
+        "voided_fee_ids": [
+          "01a1a2d2-001c-7000-8000-000000000002"
+        ]
+      }
+    },
+    {
+      "name": "a cash payment pays the security deposit due like any other, by due date",
+      "grace_days": 5,
+      "paid_on": "2026-10-08",
+      "amount": "200000.00",
+      "tax_withheld": "0.00",
+      "chosen_charge_ids": [],
+      "charges": [
+        {
+          "id": "01a1a2d2-001d-7000-8000-000000000009",
+          "kind": "security_deposit",
+          "source": "deposit",
+          "period_month": null,
+          "due_date": "2026-09-25",
+          "amount": "170000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": null
+        },
+        {
+          "id": "01a1a2d2-001d-7000-8000-000000000001",
+          "kind": "rent",
+          "source": "auto_rent",
+          "period_month": "2026-10-01",
+          "due_date": "2026-10-05",
+          "amount": "85000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": null
+        },
+        {
+          "id": "01a1a2d2-001d-7000-8000-000000000002",
+          "kind": "late_fee",
+          "source": "auto_late_fee",
+          "period_month": "2026-10-01",
+          "due_date": "2026-10-11",
+          "amount": "5000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": "01a1a2d2-001d-7000-8000-000000000001"
+        }
+      ],
+      "other_lease_charges": [],
+      "expected_error": null,
+      "expected": {
+        "allocations": [
+          {
+            "charge_id": "01a1a2d2-001d-7000-8000-000000000009",
             "amount": "170000.00"
           },
           {
-            "charge_id": "01a1a2d2-001b-7000-8000-000000000001",
+            "charge_id": "01a1a2d2-001d-7000-8000-000000000001",
             "amount": "30000.00"
           }
         ],
@@ -1696,7 +1816,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-001c-7000-8000-000000000001",
+          "id": "01a1a2d2-001e-7000-8000-000000000001",
           "kind": "electricity",
           "source": "manual",
           "period_month": null,
@@ -1707,7 +1827,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-001c-7000-8000-000000000002",
+          "id": "01a1a2d2-001e-7000-8000-000000000002",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-10-01",
@@ -1718,7 +1838,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-001c-7000-8000-000000000003",
+          "id": "01a1a2d2-001e-7000-8000-000000000003",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-10-01",
@@ -1726,7 +1846,7 @@
           "amount": "5000.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-001c-7000-8000-000000000002"
+          "related_charge_id": "01a1a2d2-001e-7000-8000-000000000002"
         }
       ],
       "other_lease_charges": [],
@@ -1734,11 +1854,11 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-001c-7000-8000-000000000001",
+            "charge_id": "01a1a2d2-001e-7000-8000-000000000001",
             "amount": "4000.00"
           },
           {
-            "charge_id": "01a1a2d2-001c-7000-8000-000000000002",
+            "charge_id": "01a1a2d2-001e-7000-8000-000000000002",
             "amount": "50000.00"
           }
         ],
@@ -1771,7 +1891,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-001e-7000-8000-000000000001",
+          "id": "01a1a2d2-0020-7000-8000-000000000001",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-10-01",
@@ -1782,7 +1902,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-001e-7000-8000-000000000002",
+          "id": "01a1a2d2-0020-7000-8000-000000000002",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-10-01",
@@ -1790,10 +1910,10 @@
           "amount": "5000.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-001e-7000-8000-000000000001"
+          "related_charge_id": "01a1a2d2-0020-7000-8000-000000000001"
         },
         {
-          "id": "01a1a2d2-001e-7000-8000-000000000003",
+          "id": "01a1a2d2-0020-7000-8000-000000000003",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-11-01",
@@ -1809,7 +1929,7 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-001e-7000-8000-000000000001",
+            "charge_id": "01a1a2d2-0020-7000-8000-000000000001",
             "amount": "0.01"
           }
         ],
@@ -1826,7 +1946,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-001f-7000-8000-000000000001",
+          "id": "01a1a2d2-0021-7000-8000-000000000001",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-10-01",
@@ -1837,7 +1957,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-001f-7000-8000-000000000002",
+          "id": "01a1a2d2-0021-7000-8000-000000000002",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-10-01",
@@ -1845,7 +1965,7 @@
           "amount": "1666.67",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-001f-7000-8000-000000000001"
+          "related_charge_id": "01a1a2d2-0021-7000-8000-000000000001"
         }
       ],
       "other_lease_charges": [],
@@ -1853,13 +1973,13 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-001f-7000-8000-000000000001",
+            "charge_id": "01a1a2d2-0021-7000-8000-000000000001",
             "amount": "33333.33"
           }
         ],
         "unallocated": "1666.67",
         "voided_fee_ids": [
-          "01a1a2d2-001f-7000-8000-000000000002"
+          "01a1a2d2-0021-7000-8000-000000000002"
         ]
       }
     },
@@ -1872,144 +1992,12 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0020-7000-8000-000000000001",
-          "kind": "rent",
-          "source": "auto_rent",
-          "period_month": "2026-10-01",
-          "due_date": "2026-10-05",
-          "amount": "999999999999.99",
-          "paid_before": "0.00",
-          "waived": "0.00",
-          "related_charge_id": null
-        },
-        {
-          "id": "01a1a2d2-0020-7000-8000-000000000002",
-          "kind": "late_fee",
-          "source": "auto_late_fee",
-          "period_month": "2026-10-01",
-          "due_date": "2026-10-11",
-          "amount": "5000.00",
-          "paid_before": "0.00",
-          "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0020-7000-8000-000000000001"
-        }
-      ],
-      "other_lease_charges": [],
-      "expected_error": null,
-      "expected": {
-        "allocations": [
-          {
-            "charge_id": "01a1a2d2-0020-7000-8000-000000000001",
-            "amount": "999999999999.99"
-          }
-        ],
-        "unallocated": "0.00",
-        "voided_fee_ids": [
-          "01a1a2d2-0020-7000-8000-000000000002"
-        ]
-      }
-    },
-    {
-      "name": "another tenancy's older dues are never paid",
-      "grace_days": 5,
-      "paid_on": "2026-10-08",
-      "amount": "100000.00",
-      "tax_withheld": "0.00",
-      "chosen_charge_ids": [],
-      "charges": [
-        {
-          "id": "01a1a2d2-0021-7000-8000-000000000001",
-          "kind": "rent",
-          "source": "auto_rent",
-          "period_month": "2026-10-01",
-          "due_date": "2026-10-05",
-          "amount": "85000.00",
-          "paid_before": "0.00",
-          "waived": "0.00",
-          "related_charge_id": null
-        },
-        {
-          "id": "01a1a2d2-0021-7000-8000-000000000002",
-          "kind": "late_fee",
-          "source": "auto_late_fee",
-          "period_month": "2026-10-01",
-          "due_date": "2026-10-11",
-          "amount": "5000.00",
-          "paid_before": "0.00",
-          "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0021-7000-8000-000000000001"
-        },
-        {
-          "id": "01a1a2d2-0021-7000-8000-000000000003",
-          "kind": "rent",
-          "source": "auto_rent",
-          "period_month": "2026-11-01",
-          "due_date": "2026-11-05",
-          "amount": "85000.00",
-          "paid_before": "0.00",
-          "waived": "0.00",
-          "related_charge_id": null
-        }
-      ],
-      "other_lease_charges": [
-        {
-          "id": "01a1a2d2-0021-7000-8000-000000000004",
-          "kind": "rent",
-          "source": "auto_rent",
-          "period_month": "2026-08-01",
-          "due_date": "2026-08-05",
-          "amount": "50000.00",
-          "paid_before": "0.00",
-          "waived": "0.00",
-          "related_charge_id": null
-        },
-        {
-          "id": "01a1a2d2-0021-7000-8000-000000000005",
-          "kind": "late_fee",
-          "source": "auto_late_fee",
-          "period_month": "2026-08-01",
-          "due_date": "2026-08-11",
-          "amount": "2500.00",
-          "paid_before": "0.00",
-          "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0021-7000-8000-000000000004"
-        }
-      ],
-      "expected_error": null,
-      "expected": {
-        "allocations": [
-          {
-            "charge_id": "01a1a2d2-0021-7000-8000-000000000001",
-            "amount": "85000.00"
-          },
-          {
-            "charge_id": "01a1a2d2-0021-7000-8000-000000000003",
-            "amount": "15000.00"
-          }
-        ],
-        "unallocated": "0.00",
-        "voided_fee_ids": [
-          "01a1a2d2-0021-7000-8000-000000000002"
-        ]
-      }
-    },
-    {
-      "name": "another tenancy's due cannot be chosen",
-      "grace_days": 5,
-      "paid_on": "2026-10-08",
-      "amount": "100000.00",
-      "tax_withheld": "0.00",
-      "chosen_charge_ids": [
-        "01a1a2d2-0022-7000-8000-000000000004"
-      ],
-      "charges": [
-        {
           "id": "01a1a2d2-0022-7000-8000-000000000001",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-10-01",
           "due_date": "2026-10-05",
-          "amount": "85000.00",
+          "amount": "999999999999.99",
           "paid_before": "0.00",
           "waived": "0.00",
           "related_charge_id": null
@@ -2024,56 +2012,31 @@
           "paid_before": "0.00",
           "waived": "0.00",
           "related_charge_id": "01a1a2d2-0022-7000-8000-000000000001"
-        },
-        {
-          "id": "01a1a2d2-0022-7000-8000-000000000003",
-          "kind": "rent",
-          "source": "auto_rent",
-          "period_month": "2026-11-01",
-          "due_date": "2026-11-05",
-          "amount": "85000.00",
-          "paid_before": "0.00",
-          "waived": "0.00",
-          "related_charge_id": null
         }
       ],
-      "other_lease_charges": [
-        {
-          "id": "01a1a2d2-0022-7000-8000-000000000004",
-          "kind": "rent",
-          "source": "auto_rent",
-          "period_month": "2026-08-01",
-          "due_date": "2026-08-05",
-          "amount": "50000.00",
-          "paid_before": "0.00",
-          "waived": "0.00",
-          "related_charge_id": null
-        }
-      ],
-      "expected_error": "invalid_charge_selection",
-      "expected": null
+      "other_lease_charges": [],
+      "expected_error": null,
+      "expected": {
+        "allocations": [
+          {
+            "charge_id": "01a1a2d2-0022-7000-8000-000000000001",
+            "amount": "999999999999.99"
+          }
+        ],
+        "unallocated": "0.00",
+        "voided_fee_ids": [
+          "01a1a2d2-0022-7000-8000-000000000002"
+        ]
+      }
     },
     {
-      "name": "a due with nothing left owing cannot be chosen",
+      "name": "another tenancy's older dues are never paid",
       "grace_days": 5,
       "paid_on": "2026-10-08",
       "amount": "100000.00",
       "tax_withheld": "0.00",
-      "chosen_charge_ids": [
-        "01a1a2d2-0023-7000-8000-000000000009"
-      ],
+      "chosen_charge_ids": [],
       "charges": [
-        {
-          "id": "01a1a2d2-0023-7000-8000-000000000009",
-          "kind": "other",
-          "source": "manual",
-          "period_month": null,
-          "due_date": "2026-09-01",
-          "amount": "1000.00",
-          "paid_before": "1000.00",
-          "waived": "0.00",
-          "related_charge_id": null
-        },
         {
           "id": "01a1a2d2-0023-7000-8000-000000000001",
           "kind": "rent",
@@ -2095,19 +2058,70 @@
           "paid_before": "0.00",
           "waived": "0.00",
           "related_charge_id": "01a1a2d2-0023-7000-8000-000000000001"
+        },
+        {
+          "id": "01a1a2d2-0023-7000-8000-000000000003",
+          "kind": "rent",
+          "source": "auto_rent",
+          "period_month": "2026-11-01",
+          "due_date": "2026-11-05",
+          "amount": "85000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": null
         }
       ],
-      "other_lease_charges": [],
-      "expected_error": "invalid_charge_selection",
-      "expected": null
+      "other_lease_charges": [
+        {
+          "id": "01a1a2d2-0023-7000-8000-000000000004",
+          "kind": "rent",
+          "source": "auto_rent",
+          "period_month": "2026-08-01",
+          "due_date": "2026-08-05",
+          "amount": "50000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": null
+        },
+        {
+          "id": "01a1a2d2-0023-7000-8000-000000000005",
+          "kind": "late_fee",
+          "source": "auto_late_fee",
+          "period_month": "2026-08-01",
+          "due_date": "2026-08-11",
+          "amount": "2500.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": "01a1a2d2-0023-7000-8000-000000000004"
+        }
+      ],
+      "expected_error": null,
+      "expected": {
+        "allocations": [
+          {
+            "charge_id": "01a1a2d2-0023-7000-8000-000000000001",
+            "amount": "85000.00"
+          },
+          {
+            "charge_id": "01a1a2d2-0023-7000-8000-000000000003",
+            "amount": "15000.00"
+          }
+        ],
+        "unallocated": "0.00",
+        "voided_fee_ids": [
+          "01a1a2d2-0023-7000-8000-000000000002"
+        ]
+      }
     },
     {
-      "name": "a zero payment settles nothing, and is refused",
+      "name": "another tenancy's due cannot be chosen",
       "grace_days": 5,
       "paid_on": "2026-10-08",
-      "amount": "0.00",
+      "amount": "100000.00",
       "tax_withheld": "0.00",
-      "chosen_charge_ids": [],
+      "chosen_charge_ids": [
+        "01a1a2d2-0024-7000-8000-000000000004"
+      ],
       "charges": [
         {
           "id": "01a1a2d2-0024-7000-8000-000000000001",
@@ -2143,6 +2157,112 @@
           "related_charge_id": null
         }
       ],
+      "other_lease_charges": [
+        {
+          "id": "01a1a2d2-0024-7000-8000-000000000004",
+          "kind": "rent",
+          "source": "auto_rent",
+          "period_month": "2026-08-01",
+          "due_date": "2026-08-05",
+          "amount": "50000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": null
+        }
+      ],
+      "expected_error": "invalid_charge_selection",
+      "expected": null
+    },
+    {
+      "name": "a due with nothing left owing cannot be chosen",
+      "grace_days": 5,
+      "paid_on": "2026-10-08",
+      "amount": "100000.00",
+      "tax_withheld": "0.00",
+      "chosen_charge_ids": [
+        "01a1a2d2-0025-7000-8000-000000000009"
+      ],
+      "charges": [
+        {
+          "id": "01a1a2d2-0025-7000-8000-000000000009",
+          "kind": "other",
+          "source": "manual",
+          "period_month": null,
+          "due_date": "2026-09-01",
+          "amount": "1000.00",
+          "paid_before": "1000.00",
+          "waived": "0.00",
+          "related_charge_id": null
+        },
+        {
+          "id": "01a1a2d2-0025-7000-8000-000000000001",
+          "kind": "rent",
+          "source": "auto_rent",
+          "period_month": "2026-10-01",
+          "due_date": "2026-10-05",
+          "amount": "85000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": null
+        },
+        {
+          "id": "01a1a2d2-0025-7000-8000-000000000002",
+          "kind": "late_fee",
+          "source": "auto_late_fee",
+          "period_month": "2026-10-01",
+          "due_date": "2026-10-11",
+          "amount": "5000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": "01a1a2d2-0025-7000-8000-000000000001"
+        }
+      ],
+      "other_lease_charges": [],
+      "expected_error": "invalid_charge_selection",
+      "expected": null
+    },
+    {
+      "name": "a zero payment settles nothing, and is refused",
+      "grace_days": 5,
+      "paid_on": "2026-10-08",
+      "amount": "0.00",
+      "tax_withheld": "0.00",
+      "chosen_charge_ids": [],
+      "charges": [
+        {
+          "id": "01a1a2d2-0026-7000-8000-000000000001",
+          "kind": "rent",
+          "source": "auto_rent",
+          "period_month": "2026-10-01",
+          "due_date": "2026-10-05",
+          "amount": "85000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": null
+        },
+        {
+          "id": "01a1a2d2-0026-7000-8000-000000000002",
+          "kind": "late_fee",
+          "source": "auto_late_fee",
+          "period_month": "2026-10-01",
+          "due_date": "2026-10-11",
+          "amount": "5000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": "01a1a2d2-0026-7000-8000-000000000001"
+        },
+        {
+          "id": "01a1a2d2-0026-7000-8000-000000000003",
+          "kind": "rent",
+          "source": "auto_rent",
+          "period_month": "2026-11-01",
+          "due_date": "2026-11-05",
+          "amount": "85000.00",
+          "paid_before": "0.00",
+          "waived": "0.00",
+          "related_charge_id": null
+        }
+      ],
       "other_lease_charges": [],
       "expected_error": "invalid_amount",
       "expected": {
@@ -2160,7 +2280,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0025-7000-8000-0000000008a3",
+          "id": "01a1a2d2-0027-7000-8000-0000000008a3",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -2176,7 +2296,7 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0025-7000-8000-0000000008a3",
+            "charge_id": "01a1a2d2-0027-7000-8000-0000000008a3",
             "amount": "52014.22"
           }
         ],
@@ -2193,7 +2313,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0026-7000-8000-00000000082c",
+          "id": "01a1a2d2-0028-7000-8000-00000000082c",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-06-01",
@@ -2204,7 +2324,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0026-7000-8000-0000000001e2",
+          "id": "01a1a2d2-0028-7000-8000-0000000001e2",
           "kind": "security_deposit",
           "source": "deposit",
           "period_month": null,
@@ -2215,7 +2335,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0026-7000-8000-00000000095d",
+          "id": "01a1a2d2-0028-7000-8000-00000000095d",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -2226,7 +2346,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0026-7000-8000-000000000a32",
+          "id": "01a1a2d2-0028-7000-8000-000000000a32",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-07-01",
@@ -2234,10 +2354,10 @@
           "amount": "4151.01",
           "paid_before": "1731.19",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0026-7000-8000-00000000095d"
+          "related_charge_id": "01a1a2d2-0028-7000-8000-00000000095d"
         },
         {
-          "id": "01a1a2d2-0026-7000-8000-00000000037b",
+          "id": "01a1a2d2-0028-7000-8000-00000000037b",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -2253,23 +2373,23 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0026-7000-8000-00000000082c",
+            "charge_id": "01a1a2d2-0028-7000-8000-00000000082c",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-0026-7000-8000-0000000001e2",
+            "charge_id": "01a1a2d2-0028-7000-8000-0000000001e2",
             "amount": "7793.00"
           },
           {
-            "charge_id": "01a1a2d2-0026-7000-8000-00000000095d",
+            "charge_id": "01a1a2d2-0028-7000-8000-00000000095d",
             "amount": "10000.00"
           },
           {
-            "charge_id": "01a1a2d2-0026-7000-8000-000000000a32",
+            "charge_id": "01a1a2d2-0028-7000-8000-000000000a32",
             "amount": "2419.82"
           },
           {
-            "charge_id": "01a1a2d2-0026-7000-8000-00000000037b",
+            "charge_id": "01a1a2d2-0028-7000-8000-00000000037b",
             "amount": "10000.00"
           }
         ],
@@ -2286,7 +2406,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0027-7000-8000-000000000da7",
+          "id": "01a1a2d2-0029-7000-8000-000000000da7",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-06-01",
@@ -2297,7 +2417,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0027-7000-8000-000000000216",
+          "id": "01a1a2d2-0029-7000-8000-000000000216",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -2308,7 +2428,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0027-7000-8000-000000000563",
+          "id": "01a1a2d2-0029-7000-8000-000000000563",
           "kind": "late_fee",
           "source": "manual",
           "period_month": "2026-07-01",
@@ -2316,7 +2436,7 @@
           "amount": "581.50",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0027-7000-8000-000000000216"
+          "related_charge_id": "01a1a2d2-0029-7000-8000-000000000216"
         }
       ],
       "other_lease_charges": [],
@@ -2324,15 +2444,15 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0027-7000-8000-000000000da7",
+            "charge_id": "01a1a2d2-0029-7000-8000-000000000da7",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-0027-7000-8000-000000000216",
+            "charge_id": "01a1a2d2-0029-7000-8000-000000000216",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-0027-7000-8000-000000000563",
+            "charge_id": "01a1a2d2-0029-7000-8000-000000000563",
             "amount": "581.50"
           }
         ],
@@ -2349,7 +2469,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0028-7000-8000-00000000091b",
+          "id": "01a1a2d2-002a-7000-8000-00000000091b",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -2360,7 +2480,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0028-7000-8000-000000000be3",
+          "id": "01a1a2d2-002a-7000-8000-000000000be3",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -2371,7 +2491,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0028-7000-8000-00000000008e",
+          "id": "01a1a2d2-002a-7000-8000-00000000008e",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-07-01",
@@ -2379,7 +2499,7 @@
           "amount": "3474.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0028-7000-8000-00000000091b"
+          "related_charge_id": "01a1a2d2-002a-7000-8000-00000000091b"
         }
       ],
       "other_lease_charges": [],
@@ -2387,15 +2507,15 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0028-7000-8000-00000000091b",
+            "charge_id": "01a1a2d2-002a-7000-8000-00000000091b",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-0028-7000-8000-000000000be3",
+            "charge_id": "01a1a2d2-002a-7000-8000-000000000be3",
             "amount": "10000.00"
           },
           {
-            "charge_id": "01a1a2d2-0028-7000-8000-00000000008e",
+            "charge_id": "01a1a2d2-002a-7000-8000-00000000008e",
             "amount": "3474.00"
           }
         ],
@@ -2412,7 +2532,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0029-7000-8000-000000000173",
+          "id": "01a1a2d2-002b-7000-8000-000000000173",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -2423,7 +2543,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0029-7000-8000-000000000efb",
+          "id": "01a1a2d2-002b-7000-8000-000000000efb",
           "kind": "electricity",
           "source": "manual",
           "period_month": null,
@@ -2434,7 +2554,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0029-7000-8000-000000000841",
+          "id": "01a1a2d2-002b-7000-8000-000000000841",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-07-01",
@@ -2442,10 +2562,10 @@
           "amount": "3692.00",
           "paid_before": "1915.16",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0029-7000-8000-000000000173"
+          "related_charge_id": "01a1a2d2-002b-7000-8000-000000000173"
         },
         {
-          "id": "01a1a2d2-0029-7000-8000-000000000d92",
+          "id": "01a1a2d2-002b-7000-8000-000000000d92",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -2461,11 +2581,11 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0029-7000-8000-000000000173",
+            "charge_id": "01a1a2d2-002b-7000-8000-000000000173",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-0029-7000-8000-000000000efb",
+            "charge_id": "01a1a2d2-002b-7000-8000-000000000efb",
             "amount": "9510.00"
           }
         ],
@@ -2480,14 +2600,14 @@
       "amount": "38352.35",
       "tax_withheld": "18180.31",
       "chosen_charge_ids": [
-        "01a1a2d2-002a-7000-8000-000000000718",
-        "01a1a2d2-002a-7000-8000-000000000932",
-        "01a1a2d2-002a-7000-8000-0000000008f4",
-        "01a1a2d2-002a-7000-8000-000000000718"
+        "01a1a2d2-002c-7000-8000-000000000718",
+        "01a1a2d2-002c-7000-8000-000000000932",
+        "01a1a2d2-002c-7000-8000-0000000008f4",
+        "01a1a2d2-002c-7000-8000-000000000718"
       ],
       "charges": [
         {
-          "id": "01a1a2d2-002a-7000-8000-000000000d2f",
+          "id": "01a1a2d2-002c-7000-8000-000000000d2f",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-06-01",
@@ -2498,7 +2618,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-002a-7000-8000-0000000008f4",
+          "id": "01a1a2d2-002c-7000-8000-0000000008f4",
           "kind": "late_fee",
           "source": "manual",
           "period_month": "2026-06-01",
@@ -2506,10 +2626,10 @@
           "amount": "1468.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-002a-7000-8000-000000000d2f"
+          "related_charge_id": "01a1a2d2-002c-7000-8000-000000000d2f"
         },
         {
-          "id": "01a1a2d2-002a-7000-8000-000000000718",
+          "id": "01a1a2d2-002c-7000-8000-000000000718",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -2520,7 +2640,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-002a-7000-8000-000000000932",
+          "id": "01a1a2d2-002c-7000-8000-000000000932",
           "kind": "security_deposit",
           "source": "deposit",
           "period_month": null,
@@ -2531,7 +2651,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-002a-7000-8000-000000000ba2",
+          "id": "01a1a2d2-002c-7000-8000-000000000ba2",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-07-01",
@@ -2539,10 +2659,10 @@
           "amount": "854.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-002a-7000-8000-000000000718"
+          "related_charge_id": "01a1a2d2-002c-7000-8000-000000000718"
         },
         {
-          "id": "01a1a2d2-002a-7000-8000-000000000834",
+          "id": "01a1a2d2-002c-7000-8000-000000000834",
           "kind": "electricity",
           "source": "manual",
           "period_month": null,
@@ -2558,25 +2678,25 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-002a-7000-8000-000000000718",
+            "charge_id": "01a1a2d2-002c-7000-8000-000000000718",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-002a-7000-8000-000000000932",
+            "charge_id": "01a1a2d2-002c-7000-8000-000000000932",
             "amount": "11476.00"
           },
           {
-            "charge_id": "01a1a2d2-002a-7000-8000-0000000008f4",
+            "charge_id": "01a1a2d2-002c-7000-8000-0000000008f4",
             "amount": "1468.00"
           },
           {
-            "charge_id": "01a1a2d2-002a-7000-8000-000000000d2f",
+            "charge_id": "01a1a2d2-002c-7000-8000-000000000d2f",
             "amount": "10255.33"
           }
         ],
         "unallocated": "0.00",
         "voided_fee_ids": [
-          "01a1a2d2-002a-7000-8000-000000000ba2"
+          "01a1a2d2-002c-7000-8000-000000000ba2"
         ]
       }
     },
@@ -2589,7 +2709,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-002b-7000-8000-00000000026e",
+          "id": "01a1a2d2-002d-7000-8000-00000000026e",
           "kind": "gas",
           "source": "manual",
           "period_month": null,
@@ -2600,7 +2720,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-002b-7000-8000-000000000d76",
+          "id": "01a1a2d2-002d-7000-8000-000000000d76",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -2611,7 +2731,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-002b-7000-8000-0000000004ff",
+          "id": "01a1a2d2-002d-7000-8000-0000000004ff",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-10-01",
@@ -2627,11 +2747,11 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-002b-7000-8000-00000000026e",
+            "charge_id": "01a1a2d2-002d-7000-8000-00000000026e",
             "amount": "19483.00"
           },
           {
-            "charge_id": "01a1a2d2-002b-7000-8000-000000000d76",
+            "charge_id": "01a1a2d2-002d-7000-8000-000000000d76",
             "amount": "10612.27"
           }
         ],
@@ -2648,7 +2768,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-002c-7000-8000-0000000005a1",
+          "id": "01a1a2d2-002e-7000-8000-0000000005a1",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -2659,7 +2779,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-002c-7000-8000-000000000a1a",
+          "id": "01a1a2d2-002e-7000-8000-000000000a1a",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-09-01",
@@ -2667,10 +2787,10 @@
           "amount": "1312.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-002c-7000-8000-0000000005a1"
+          "related_charge_id": "01a1a2d2-002e-7000-8000-0000000005a1"
         },
         {
-          "id": "01a1a2d2-002c-7000-8000-000000000bb3",
+          "id": "01a1a2d2-002e-7000-8000-000000000bb3",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-10-01",
@@ -2681,7 +2801,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-002c-7000-8000-000000000ca5",
+          "id": "01a1a2d2-002e-7000-8000-000000000ca5",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-10-01",
@@ -2689,7 +2809,7 @@
           "amount": "3989.01",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-002c-7000-8000-000000000bb3"
+          "related_charge_id": "01a1a2d2-002e-7000-8000-000000000bb3"
         }
       ],
       "other_lease_charges": [],
@@ -2697,17 +2817,17 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-002c-7000-8000-0000000005a1",
+            "charge_id": "01a1a2d2-002e-7000-8000-0000000005a1",
             "amount": "9635.63"
           },
           {
-            "charge_id": "01a1a2d2-002c-7000-8000-000000000bb3",
+            "charge_id": "01a1a2d2-002e-7000-8000-000000000bb3",
             "amount": "16214.88"
           }
         ],
         "unallocated": "0.00",
         "voided_fee_ids": [
-          "01a1a2d2-002c-7000-8000-000000000a1a"
+          "01a1a2d2-002e-7000-8000-000000000a1a"
         ]
       }
     },
@@ -2720,7 +2840,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-002d-7000-8000-000000000da0",
+          "id": "01a1a2d2-002f-7000-8000-000000000da0",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -2731,7 +2851,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-002d-7000-8000-000000000fed",
+          "id": "01a1a2d2-002f-7000-8000-000000000fed",
           "kind": "gas",
           "source": "manual",
           "period_month": null,
@@ -2742,7 +2862,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-002d-7000-8000-000000000143",
+          "id": "01a1a2d2-002f-7000-8000-000000000143",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-09-01",
@@ -2750,7 +2870,7 @@
           "amount": "4034.01",
           "paid_before": "3153.53",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-002d-7000-8000-000000000da0"
+          "related_charge_id": "01a1a2d2-002f-7000-8000-000000000da0"
         }
       ],
       "other_lease_charges": [],
@@ -2758,7 +2878,7 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-002d-7000-8000-000000000da0",
+            "charge_id": "01a1a2d2-002f-7000-8000-000000000da0",
             "amount": "7110.45"
           }
         ],
@@ -2773,11 +2893,11 @@
       "amount": "7420.44",
       "tax_withheld": "2579.56",
       "chosen_charge_ids": [
-        "01a1a2d2-002e-7000-8000-000000000505"
+        "01a1a2d2-0030-7000-8000-000000000505"
       ],
       "charges": [
         {
-          "id": "01a1a2d2-002e-7000-8000-000000000505",
+          "id": "01a1a2d2-0030-7000-8000-000000000505",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -2788,7 +2908,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-002e-7000-8000-00000000097c",
+          "id": "01a1a2d2-0030-7000-8000-00000000097c",
           "kind": "electricity",
           "source": "manual",
           "period_month": null,
@@ -2804,7 +2924,7 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-002e-7000-8000-000000000505",
+            "charge_id": "01a1a2d2-0030-7000-8000-000000000505",
             "amount": "10000.00"
           }
         ],
@@ -2821,7 +2941,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-002f-7000-8000-000000000870",
+          "id": "01a1a2d2-0031-7000-8000-000000000870",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -2832,7 +2952,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-002f-7000-8000-000000000d63",
+          "id": "01a1a2d2-0031-7000-8000-000000000d63",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-08-01",
@@ -2840,10 +2960,10 @@
           "amount": "1537.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-002f-7000-8000-000000000870"
+          "related_charge_id": "01a1a2d2-0031-7000-8000-000000000870"
         },
         {
-          "id": "01a1a2d2-002f-7000-8000-000000000151",
+          "id": "01a1a2d2-0031-7000-8000-000000000151",
           "kind": "other",
           "source": "manual",
           "period_month": null,
@@ -2854,7 +2974,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-002f-7000-8000-000000000633",
+          "id": "01a1a2d2-0031-7000-8000-000000000633",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -2870,15 +2990,15 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-002f-7000-8000-000000000870",
+            "charge_id": "01a1a2d2-0031-7000-8000-000000000870",
             "amount": "23167.23"
           },
           {
-            "charge_id": "01a1a2d2-002f-7000-8000-000000000d63",
+            "charge_id": "01a1a2d2-0031-7000-8000-000000000d63",
             "amount": "1537.00"
           },
           {
-            "charge_id": "01a1a2d2-002f-7000-8000-000000000151",
+            "charge_id": "01a1a2d2-0031-7000-8000-000000000151",
             "amount": "2073.18"
           }
         ],
@@ -2895,7 +3015,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0030-7000-8000-000000000fa7",
+          "id": "01a1a2d2-0032-7000-8000-000000000fa7",
           "kind": "other",
           "source": "manual",
           "period_month": null,
@@ -2906,7 +3026,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0030-7000-8000-000000000ecc",
+          "id": "01a1a2d2-0032-7000-8000-000000000ecc",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-06-01",
@@ -2917,7 +3037,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0030-7000-8000-00000000097f",
+          "id": "01a1a2d2-0032-7000-8000-00000000097f",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-06-01",
@@ -2925,10 +3045,10 @@
           "amount": "4747.00",
           "paid_before": "0.00",
           "waived": "2567.75",
-          "related_charge_id": "01a1a2d2-0030-7000-8000-000000000ecc"
+          "related_charge_id": "01a1a2d2-0032-7000-8000-000000000ecc"
         },
         {
-          "id": "01a1a2d2-0030-7000-8000-000000000415",
+          "id": "01a1a2d2-0032-7000-8000-000000000415",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -2939,7 +3059,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0030-7000-8000-000000000af5",
+          "id": "01a1a2d2-0032-7000-8000-000000000af5",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-07-01",
@@ -2947,10 +3067,10 @@
           "amount": "4420.01",
           "paid_before": "0.00",
           "waived": "3645.82",
-          "related_charge_id": "01a1a2d2-0030-7000-8000-000000000415"
+          "related_charge_id": "01a1a2d2-0032-7000-8000-000000000415"
         },
         {
-          "id": "01a1a2d2-0030-7000-8000-000000000913",
+          "id": "01a1a2d2-0032-7000-8000-000000000913",
           "kind": "maintenance",
           "source": "manual",
           "period_month": null,
@@ -2961,7 +3081,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0030-7000-8000-0000000000ab",
+          "id": "01a1a2d2-0032-7000-8000-0000000000ab",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -2972,7 +3092,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0030-7000-8000-000000000d53",
+          "id": "01a1a2d2-0032-7000-8000-000000000d53",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-08-01",
@@ -2980,7 +3100,7 @@
           "amount": "3992.01",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0030-7000-8000-0000000000ab"
+          "related_charge_id": "01a1a2d2-0032-7000-8000-0000000000ab"
         }
       ],
       "other_lease_charges": [],
@@ -2988,31 +3108,31 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0030-7000-8000-000000000fa7",
+            "charge_id": "01a1a2d2-0032-7000-8000-000000000fa7",
             "amount": "19821.00"
           },
           {
-            "charge_id": "01a1a2d2-0030-7000-8000-000000000ecc",
+            "charge_id": "01a1a2d2-0032-7000-8000-000000000ecc",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-0030-7000-8000-00000000097f",
+            "charge_id": "01a1a2d2-0032-7000-8000-00000000097f",
             "amount": "2179.25"
           },
           {
-            "charge_id": "01a1a2d2-0030-7000-8000-000000000415",
+            "charge_id": "01a1a2d2-0032-7000-8000-000000000415",
             "amount": "20771.12"
           },
           {
-            "charge_id": "01a1a2d2-0030-7000-8000-000000000af5",
+            "charge_id": "01a1a2d2-0032-7000-8000-000000000af5",
             "amount": "774.19"
           },
           {
-            "charge_id": "01a1a2d2-0030-7000-8000-000000000913",
+            "charge_id": "01a1a2d2-0032-7000-8000-000000000913",
             "amount": "13678.00"
           },
           {
-            "charge_id": "01a1a2d2-0030-7000-8000-0000000000ab",
+            "charge_id": "01a1a2d2-0032-7000-8000-0000000000ab",
             "amount": "5142.52"
           }
         ],
@@ -3029,7 +3149,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0031-7000-8000-0000000003ae",
+          "id": "01a1a2d2-0033-7000-8000-0000000003ae",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -3040,7 +3160,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0031-7000-8000-000000000e7f",
+          "id": "01a1a2d2-0033-7000-8000-000000000e7f",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -3051,7 +3171,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0031-7000-8000-0000000006c5",
+          "id": "01a1a2d2-0033-7000-8000-0000000006c5",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-08-01",
@@ -3059,10 +3179,10 @@
           "amount": "2952.01",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0031-7000-8000-000000000e7f"
+          "related_charge_id": "01a1a2d2-0033-7000-8000-000000000e7f"
         },
         {
-          "id": "01a1a2d2-0031-7000-8000-000000000b31",
+          "id": "01a1a2d2-0033-7000-8000-000000000b31",
           "kind": "maintenance",
           "source": "manual",
           "period_month": null,
@@ -3078,17 +3198,17 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0031-7000-8000-0000000003ae",
+            "charge_id": "01a1a2d2-0033-7000-8000-0000000003ae",
             "amount": "85000.00"
           },
           {
-            "charge_id": "01a1a2d2-0031-7000-8000-000000000e7f",
+            "charge_id": "01a1a2d2-0033-7000-8000-000000000e7f",
             "amount": "6432.73"
           }
         ],
         "unallocated": "0.00",
         "voided_fee_ids": [
-          "01a1a2d2-0031-7000-8000-0000000006c5"
+          "01a1a2d2-0033-7000-8000-0000000006c5"
         ]
       }
     },
@@ -3101,7 +3221,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0032-7000-8000-000000000c63",
+          "id": "01a1a2d2-0034-7000-8000-000000000c63",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -3112,7 +3232,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0032-7000-8000-000000000ce7",
+          "id": "01a1a2d2-0034-7000-8000-000000000ce7",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -3123,7 +3243,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0032-7000-8000-000000000f57",
+          "id": "01a1a2d2-0034-7000-8000-000000000f57",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-08-01",
@@ -3131,10 +3251,10 @@
           "amount": "1635.01",
           "paid_before": "0.00",
           "waived": "1327.43",
-          "related_charge_id": "01a1a2d2-0032-7000-8000-000000000c63"
+          "related_charge_id": "01a1a2d2-0034-7000-8000-000000000c63"
         },
         {
-          "id": "01a1a2d2-0032-7000-8000-000000000228",
+          "id": "01a1a2d2-0034-7000-8000-000000000228",
           "kind": "late_fee",
           "source": "manual",
           "period_month": "2026-09-01",
@@ -3142,10 +3262,10 @@
           "amount": "4253.01",
           "paid_before": "0.00",
           "waived": "4253.01",
-          "related_charge_id": "01a1a2d2-0032-7000-8000-000000000ce7"
+          "related_charge_id": "01a1a2d2-0034-7000-8000-000000000ce7"
         },
         {
-          "id": "01a1a2d2-0032-7000-8000-000000000da8",
+          "id": "01a1a2d2-0034-7000-8000-000000000da8",
           "kind": "maintenance",
           "source": "manual",
           "period_month": null,
@@ -3161,7 +3281,7 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0032-7000-8000-000000000c63",
+            "charge_id": "01a1a2d2-0034-7000-8000-000000000c63",
             "amount": "33333.33"
           }
         ],
@@ -3178,7 +3298,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0033-7000-8000-00000000096b",
+          "id": "01a1a2d2-0035-7000-8000-00000000096b",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-06-01",
@@ -3189,7 +3309,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0033-7000-8000-0000000007b7",
+          "id": "01a1a2d2-0035-7000-8000-0000000007b7",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-06-01",
@@ -3197,10 +3317,10 @@
           "amount": "2329.50",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0033-7000-8000-00000000096b"
+          "related_charge_id": "01a1a2d2-0035-7000-8000-00000000096b"
         },
         {
-          "id": "01a1a2d2-0033-7000-8000-000000000b21",
+          "id": "01a1a2d2-0035-7000-8000-000000000b21",
           "kind": "electricity",
           "source": "manual",
           "period_month": null,
@@ -3211,7 +3331,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0033-7000-8000-000000000c72",
+          "id": "01a1a2d2-0035-7000-8000-000000000c72",
           "kind": "security_deposit",
           "source": "deposit",
           "period_month": null,
@@ -3227,21 +3347,21 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0033-7000-8000-00000000096b",
+            "charge_id": "01a1a2d2-0035-7000-8000-00000000096b",
             "amount": "30765.26"
           },
           {
-            "charge_id": "01a1a2d2-0033-7000-8000-000000000b21",
+            "charge_id": "01a1a2d2-0035-7000-8000-000000000b21",
             "amount": "8184.00"
           },
           {
-            "charge_id": "01a1a2d2-0033-7000-8000-000000000c72",
+            "charge_id": "01a1a2d2-0035-7000-8000-000000000c72",
             "amount": "13855.00"
           }
         ],
         "unallocated": "2329.50",
         "voided_fee_ids": [
-          "01a1a2d2-0033-7000-8000-0000000007b7"
+          "01a1a2d2-0035-7000-8000-0000000007b7"
         ]
       }
     },
@@ -3254,7 +3374,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0034-7000-8000-000000000150",
+          "id": "01a1a2d2-0036-7000-8000-000000000150",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-06-01",
@@ -3265,7 +3385,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0034-7000-8000-000000000920",
+          "id": "01a1a2d2-0036-7000-8000-000000000920",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -3276,7 +3396,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0034-7000-8000-000000000514",
+          "id": "01a1a2d2-0036-7000-8000-000000000514",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -3287,7 +3407,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0034-7000-8000-000000000369",
+          "id": "01a1a2d2-0036-7000-8000-000000000369",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-08-01",
@@ -3295,7 +3415,7 @@
           "amount": "813.50",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0034-7000-8000-000000000514"
+          "related_charge_id": "01a1a2d2-0036-7000-8000-000000000514"
         }
       ],
       "other_lease_charges": [],
@@ -3303,15 +3423,15 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0034-7000-8000-000000000150",
+            "charge_id": "01a1a2d2-0036-7000-8000-000000000150",
             "amount": "17192.41"
           },
           {
-            "charge_id": "01a1a2d2-0034-7000-8000-000000000920",
+            "charge_id": "01a1a2d2-0036-7000-8000-000000000920",
             "amount": "3192.44"
           },
           {
-            "charge_id": "01a1a2d2-0034-7000-8000-000000000514",
+            "charge_id": "01a1a2d2-0036-7000-8000-000000000514",
             "amount": "26099.74"
           }
         ],
@@ -3328,7 +3448,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0035-7000-8000-0000000001be",
+          "id": "01a1a2d2-0037-7000-8000-0000000001be",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -3339,7 +3459,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0035-7000-8000-0000000000da",
+          "id": "01a1a2d2-0037-7000-8000-0000000000da",
           "kind": "electricity",
           "source": "manual",
           "period_month": null,
@@ -3350,7 +3470,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0035-7000-8000-00000000027e",
+          "id": "01a1a2d2-0037-7000-8000-00000000027e",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -3361,7 +3481,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0035-7000-8000-000000000498",
+          "id": "01a1a2d2-0037-7000-8000-000000000498",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-08-01",
@@ -3369,10 +3489,10 @@
           "amount": "3285.01",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0035-7000-8000-00000000027e"
+          "related_charge_id": "01a1a2d2-0037-7000-8000-00000000027e"
         },
         {
-          "id": "01a1a2d2-0035-7000-8000-0000000004f5",
+          "id": "01a1a2d2-0037-7000-8000-0000000004f5",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -3383,7 +3503,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0035-7000-8000-000000000481",
+          "id": "01a1a2d2-0037-7000-8000-000000000481",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-09-01",
@@ -3391,7 +3511,7 @@
           "amount": "2655.01",
           "paid_before": "963.87",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0035-7000-8000-0000000004f5"
+          "related_charge_id": "01a1a2d2-0037-7000-8000-0000000004f5"
         }
       ],
       "other_lease_charges": [],
@@ -3399,15 +3519,15 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0035-7000-8000-0000000001be",
+            "charge_id": "01a1a2d2-0037-7000-8000-0000000001be",
             "amount": "9053.29"
           },
           {
-            "charge_id": "01a1a2d2-0035-7000-8000-0000000000da",
+            "charge_id": "01a1a2d2-0037-7000-8000-0000000000da",
             "amount": "17378.00"
           },
           {
-            "charge_id": "01a1a2d2-0035-7000-8000-00000000027e",
+            "charge_id": "01a1a2d2-0037-7000-8000-00000000027e",
             "amount": "16818.60"
           }
         ],
@@ -3422,12 +3542,12 @@
       "amount": "215456.45",
       "tax_withheld": "0.00",
       "chosen_charge_ids": [
-        "01a1a2d2-0036-7000-8000-0000000005e0",
-        "01a1a2d2-0036-7000-8000-00000000007f"
+        "01a1a2d2-0038-7000-8000-0000000005e0",
+        "01a1a2d2-0038-7000-8000-00000000007f"
       ],
       "charges": [
         {
-          "id": "01a1a2d2-0036-7000-8000-000000000849",
+          "id": "01a1a2d2-0038-7000-8000-000000000849",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -3438,7 +3558,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0036-7000-8000-00000000007f",
+          "id": "01a1a2d2-0038-7000-8000-00000000007f",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-09-01",
@@ -3446,10 +3566,10 @@
           "amount": "1807.01",
           "paid_before": "0.00",
           "waived": "120.39",
-          "related_charge_id": "01a1a2d2-0036-7000-8000-000000000849"
+          "related_charge_id": "01a1a2d2-0038-7000-8000-000000000849"
         },
         {
-          "id": "01a1a2d2-0036-7000-8000-000000000528",
+          "id": "01a1a2d2-0038-7000-8000-000000000528",
           "kind": "security_deposit",
           "source": "deposit",
           "period_month": null,
@@ -3460,7 +3580,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0036-7000-8000-000000000aa2",
+          "id": "01a1a2d2-0038-7000-8000-000000000aa2",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-10-01",
@@ -3471,7 +3591,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0036-7000-8000-00000000030f",
+          "id": "01a1a2d2-0038-7000-8000-00000000030f",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-11-01",
@@ -3482,7 +3602,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0036-7000-8000-0000000005e0",
+          "id": "01a1a2d2-0038-7000-8000-0000000005e0",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-11-01",
@@ -3490,7 +3610,7 @@
           "amount": "2755.00",
           "paid_before": "0.00",
           "waived": "1028.14",
-          "related_charge_id": "01a1a2d2-0036-7000-8000-00000000030f"
+          "related_charge_id": "01a1a2d2-0038-7000-8000-00000000030f"
         }
       ],
       "other_lease_charges": [],
@@ -3498,26 +3618,26 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0036-7000-8000-000000000849",
+            "charge_id": "01a1a2d2-0038-7000-8000-000000000849",
             "amount": "85000.00"
           },
           {
-            "charge_id": "01a1a2d2-0036-7000-8000-000000000528",
+            "charge_id": "01a1a2d2-0038-7000-8000-000000000528",
             "amount": "12159.10"
           },
           {
-            "charge_id": "01a1a2d2-0036-7000-8000-000000000aa2",
+            "charge_id": "01a1a2d2-0038-7000-8000-000000000aa2",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-0036-7000-8000-00000000030f",
+            "charge_id": "01a1a2d2-0038-7000-8000-00000000030f",
             "amount": "75665.40"
           }
         ],
         "unallocated": "9298.62",
         "voided_fee_ids": [
-          "01a1a2d2-0036-7000-8000-00000000007f",
-          "01a1a2d2-0036-7000-8000-0000000005e0"
+          "01a1a2d2-0038-7000-8000-00000000007f",
+          "01a1a2d2-0038-7000-8000-0000000005e0"
         ]
       }
     },
@@ -3528,12 +3648,12 @@
       "amount": "10000.00",
       "tax_withheld": "0.00",
       "chosen_charge_ids": [
-        "01a1a2d2-0037-7000-8000-000000000d5c",
-        "01a1a2d2-0037-7000-8000-000000000d5c"
+        "01a1a2d2-0039-7000-8000-000000000d5c",
+        "01a1a2d2-0039-7000-8000-000000000d5c"
       ],
       "charges": [
         {
-          "id": "01a1a2d2-0037-7000-8000-00000000040b",
+          "id": "01a1a2d2-0039-7000-8000-00000000040b",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -3544,7 +3664,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0037-7000-8000-000000000d5c",
+          "id": "01a1a2d2-0039-7000-8000-000000000d5c",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-07-01",
@@ -3552,10 +3672,10 @@
           "amount": "2178.01",
           "paid_before": "0.00",
           "waived": "1064.87",
-          "related_charge_id": "01a1a2d2-0037-7000-8000-00000000040b"
+          "related_charge_id": "01a1a2d2-0039-7000-8000-00000000040b"
         },
         {
-          "id": "01a1a2d2-0037-7000-8000-0000000004ca",
+          "id": "01a1a2d2-0039-7000-8000-0000000004ca",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -3566,7 +3686,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0037-7000-8000-000000000f0b",
+          "id": "01a1a2d2-0039-7000-8000-000000000f0b",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-08-01",
@@ -3574,7 +3694,7 @@
           "amount": "3191.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0037-7000-8000-0000000004ca"
+          "related_charge_id": "01a1a2d2-0039-7000-8000-0000000004ca"
         }
       ],
       "other_lease_charges": [],
@@ -3582,11 +3702,11 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0037-7000-8000-000000000d5c",
+            "charge_id": "01a1a2d2-0039-7000-8000-000000000d5c",
             "amount": "1113.14"
           },
           {
-            "charge_id": "01a1a2d2-0037-7000-8000-00000000040b",
+            "charge_id": "01a1a2d2-0039-7000-8000-00000000040b",
             "amount": "8886.86"
           }
         ],
@@ -3603,7 +3723,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0038-7000-8000-00000000048c",
+          "id": "01a1a2d2-003a-7000-8000-00000000048c",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-06-01",
@@ -3614,7 +3734,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0038-7000-8000-000000000062",
+          "id": "01a1a2d2-003a-7000-8000-000000000062",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-06-01",
@@ -3622,10 +3742,10 @@
           "amount": "3132.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0038-7000-8000-00000000048c"
+          "related_charge_id": "01a1a2d2-003a-7000-8000-00000000048c"
         },
         {
-          "id": "01a1a2d2-0038-7000-8000-000000000026",
+          "id": "01a1a2d2-003a-7000-8000-000000000026",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -3636,7 +3756,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0038-7000-8000-000000000406",
+          "id": "01a1a2d2-003a-7000-8000-000000000406",
           "kind": "gas",
           "source": "manual",
           "period_month": null,
@@ -3652,17 +3772,17 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0038-7000-8000-00000000048c",
+            "charge_id": "01a1a2d2-003a-7000-8000-00000000048c",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-0038-7000-8000-000000000026",
+            "charge_id": "01a1a2d2-003a-7000-8000-000000000026",
             "amount": "33333.33"
           }
         ],
         "unallocated": "3132.00",
         "voided_fee_ids": [
-          "01a1a2d2-0038-7000-8000-000000000062"
+          "01a1a2d2-003a-7000-8000-000000000062"
         ]
       }
     },
@@ -3673,12 +3793,12 @@
       "amount": "5197.08",
       "tax_withheld": "0.00",
       "chosen_charge_ids": [
-        "01a1a2d2-0039-7000-8000-000000000cb4",
-        "01a1a2d2-0039-7000-8000-0000000002d6"
+        "01a1a2d2-003b-7000-8000-000000000cb4",
+        "01a1a2d2-003b-7000-8000-0000000002d6"
       ],
       "charges": [
         {
-          "id": "01a1a2d2-0039-7000-8000-000000000cb4",
+          "id": "01a1a2d2-003b-7000-8000-000000000cb4",
           "kind": "gas",
           "source": "manual",
           "period_month": null,
@@ -3689,7 +3809,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0039-7000-8000-0000000002d6",
+          "id": "01a1a2d2-003b-7000-8000-0000000002d6",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -3700,7 +3820,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0039-7000-8000-000000000865",
+          "id": "01a1a2d2-003b-7000-8000-000000000865",
           "kind": "electricity",
           "source": "manual",
           "period_month": null,
@@ -3711,7 +3831,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0039-7000-8000-00000000062c",
+          "id": "01a1a2d2-003b-7000-8000-00000000062c",
           "kind": "late_fee",
           "source": "manual",
           "period_month": "2026-08-01",
@@ -3719,7 +3839,7 @@
           "amount": "3571.50",
           "paid_before": "0.00",
           "waived": "57.70",
-          "related_charge_id": "01a1a2d2-0039-7000-8000-0000000002d6"
+          "related_charge_id": "01a1a2d2-003b-7000-8000-0000000002d6"
         }
       ],
       "other_lease_charges": [],
@@ -3727,7 +3847,7 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0039-7000-8000-000000000cb4",
+            "charge_id": "01a1a2d2-003b-7000-8000-000000000cb4",
             "amount": "5197.08"
           }
         ],
@@ -3744,7 +3864,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-003a-7000-8000-0000000001d8",
+          "id": "01a1a2d2-003c-7000-8000-0000000001d8",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -3755,7 +3875,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003a-7000-8000-0000000003d1",
+          "id": "01a1a2d2-003c-7000-8000-0000000003d1",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-09-01",
@@ -3763,10 +3883,10 @@
           "amount": "2769.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-003a-7000-8000-0000000001d8"
+          "related_charge_id": "01a1a2d2-003c-7000-8000-0000000001d8"
         },
         {
-          "id": "01a1a2d2-003a-7000-8000-000000000369",
+          "id": "01a1a2d2-003c-7000-8000-000000000369",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-10-01",
@@ -3777,7 +3897,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003a-7000-8000-000000000bdf",
+          "id": "01a1a2d2-003c-7000-8000-000000000bdf",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-10-01",
@@ -3785,10 +3905,10 @@
           "amount": "3133.50",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-003a-7000-8000-000000000369"
+          "related_charge_id": "01a1a2d2-003c-7000-8000-000000000369"
         },
         {
-          "id": "01a1a2d2-003a-7000-8000-000000000617",
+          "id": "01a1a2d2-003c-7000-8000-000000000617",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-11-01",
@@ -3799,7 +3919,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003a-7000-8000-00000000092e",
+          "id": "01a1a2d2-003c-7000-8000-00000000092e",
           "kind": "late_fee",
           "source": "manual",
           "period_month": "2026-11-01",
@@ -3807,7 +3927,7 @@
           "amount": "651.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-003a-7000-8000-000000000617"
+          "related_charge_id": "01a1a2d2-003c-7000-8000-000000000617"
         }
       ],
       "other_lease_charges": [],
@@ -3815,23 +3935,23 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-003a-7000-8000-0000000001d8",
+            "charge_id": "01a1a2d2-003c-7000-8000-0000000001d8",
             "amount": "6761.09"
           },
           {
-            "charge_id": "01a1a2d2-003a-7000-8000-0000000003d1",
+            "charge_id": "01a1a2d2-003c-7000-8000-0000000003d1",
             "amount": "2769.00"
           },
           {
-            "charge_id": "01a1a2d2-003a-7000-8000-000000000369",
+            "charge_id": "01a1a2d2-003c-7000-8000-000000000369",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-003a-7000-8000-000000000bdf",
+            "charge_id": "01a1a2d2-003c-7000-8000-000000000bdf",
             "amount": "3133.50"
           },
           {
-            "charge_id": "01a1a2d2-003a-7000-8000-000000000617",
+            "charge_id": "01a1a2d2-003c-7000-8000-000000000617",
             "amount": "6100.65"
           }
         ],
@@ -3846,12 +3966,12 @@
       "amount": "3275.12",
       "tax_withheld": "0.00",
       "chosen_charge_ids": [
-        "01a1a2d2-003b-7000-8000-000000000ff4",
-        "01a1a2d2-003b-7000-8000-000000000ff4"
+        "01a1a2d2-003d-7000-8000-000000000ff4",
+        "01a1a2d2-003d-7000-8000-000000000ff4"
       ],
       "charges": [
         {
-          "id": "01a1a2d2-003b-7000-8000-000000000507",
+          "id": "01a1a2d2-003d-7000-8000-000000000507",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -3862,7 +3982,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003b-7000-8000-000000000391",
+          "id": "01a1a2d2-003d-7000-8000-000000000391",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -3873,7 +3993,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003b-7000-8000-0000000003af",
+          "id": "01a1a2d2-003d-7000-8000-0000000003af",
           "kind": "security_deposit",
           "source": "deposit",
           "period_month": null,
@@ -3884,7 +4004,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003b-7000-8000-000000000ff4",
+          "id": "01a1a2d2-003d-7000-8000-000000000ff4",
           "kind": "late_fee",
           "source": "manual",
           "period_month": "2026-08-01",
@@ -3892,7 +4012,7 @@
           "amount": "879.01",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-003b-7000-8000-000000000391"
+          "related_charge_id": "01a1a2d2-003d-7000-8000-000000000391"
         }
       ],
       "other_lease_charges": [],
@@ -3900,15 +4020,15 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-003b-7000-8000-000000000ff4",
+            "charge_id": "01a1a2d2-003d-7000-8000-000000000ff4",
             "amount": "879.01"
           },
           {
-            "charge_id": "01a1a2d2-003b-7000-8000-000000000507",
+            "charge_id": "01a1a2d2-003d-7000-8000-000000000507",
             "amount": "1655.58"
           },
           {
-            "charge_id": "01a1a2d2-003b-7000-8000-000000000391",
+            "charge_id": "01a1a2d2-003d-7000-8000-000000000391",
             "amount": "740.53"
           }
         ],
@@ -3925,7 +4045,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-003c-7000-8000-00000000087d",
+          "id": "01a1a2d2-003e-7000-8000-00000000087d",
           "kind": "electricity",
           "source": "manual",
           "period_month": null,
@@ -3936,7 +4056,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003c-7000-8000-0000000002e0",
+          "id": "01a1a2d2-003e-7000-8000-0000000002e0",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -3947,7 +4067,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003c-7000-8000-0000000007a1",
+          "id": "01a1a2d2-003e-7000-8000-0000000007a1",
           "kind": "gas",
           "source": "manual",
           "period_month": null,
@@ -3958,7 +4078,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003c-7000-8000-000000000c14",
+          "id": "01a1a2d2-003e-7000-8000-000000000c14",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-08-01",
@@ -3966,10 +4086,10 @@
           "amount": "3354.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-003c-7000-8000-0000000002e0"
+          "related_charge_id": "01a1a2d2-003e-7000-8000-0000000002e0"
         },
         {
-          "id": "01a1a2d2-003c-7000-8000-0000000008b1",
+          "id": "01a1a2d2-003e-7000-8000-0000000008b1",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -3980,7 +4100,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003c-7000-8000-000000000f25",
+          "id": "01a1a2d2-003e-7000-8000-000000000f25",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-09-01",
@@ -3988,7 +4108,7 @@
           "amount": "610.01",
           "paid_before": "21.37",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-003c-7000-8000-0000000008b1"
+          "related_charge_id": "01a1a2d2-003e-7000-8000-0000000008b1"
         }
       ],
       "other_lease_charges": [],
@@ -3996,25 +4116,25 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-003c-7000-8000-00000000087d",
+            "charge_id": "01a1a2d2-003e-7000-8000-00000000087d",
             "amount": "7202.00"
           },
           {
-            "charge_id": "01a1a2d2-003c-7000-8000-0000000002e0",
+            "charge_id": "01a1a2d2-003e-7000-8000-0000000002e0",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-003c-7000-8000-0000000007a1",
+            "charge_id": "01a1a2d2-003e-7000-8000-0000000007a1",
             "amount": "2349.00"
           },
           {
-            "charge_id": "01a1a2d2-003c-7000-8000-0000000008b1",
+            "charge_id": "01a1a2d2-003e-7000-8000-0000000008b1",
             "amount": "17047.17"
           }
         ],
         "unallocated": "0.00",
         "voided_fee_ids": [
-          "01a1a2d2-003c-7000-8000-000000000c14"
+          "01a1a2d2-003e-7000-8000-000000000c14"
         ]
       }
     },
@@ -4027,7 +4147,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-003d-7000-8000-0000000005ec",
+          "id": "01a1a2d2-003f-7000-8000-0000000005ec",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -4038,7 +4158,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003d-7000-8000-000000000af0",
+          "id": "01a1a2d2-003f-7000-8000-000000000af0",
           "kind": "maintenance",
           "source": "manual",
           "period_month": null,
@@ -4054,7 +4174,7 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-003d-7000-8000-0000000005ec",
+            "charge_id": "01a1a2d2-003f-7000-8000-0000000005ec",
             "amount": "5025.63"
           }
         ],
@@ -4071,7 +4191,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-003e-7000-8000-0000000009be",
+          "id": "01a1a2d2-0040-7000-8000-0000000009be",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -4082,7 +4202,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003e-7000-8000-000000000233",
+          "id": "01a1a2d2-0040-7000-8000-000000000233",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-09-01",
@@ -4090,10 +4210,10 @@
           "amount": "723.01",
           "paid_before": "0.00",
           "waived": "587.09",
-          "related_charge_id": "01a1a2d2-003e-7000-8000-0000000009be"
+          "related_charge_id": "01a1a2d2-0040-7000-8000-0000000009be"
         },
         {
-          "id": "01a1a2d2-003e-7000-8000-000000000a5e",
+          "id": "01a1a2d2-0040-7000-8000-000000000a5e",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-10-01",
@@ -4104,7 +4224,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003e-7000-8000-00000000032d",
+          "id": "01a1a2d2-0040-7000-8000-00000000032d",
           "kind": "other",
           "source": "manual",
           "period_month": null,
@@ -4115,7 +4235,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003e-7000-8000-000000000f44",
+          "id": "01a1a2d2-0040-7000-8000-000000000f44",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-10-01",
@@ -4123,7 +4243,7 @@
           "amount": "1605.00",
           "paid_before": "512.41",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-003e-7000-8000-000000000a5e"
+          "related_charge_id": "01a1a2d2-0040-7000-8000-000000000a5e"
         }
       ],
       "other_lease_charges": [],
@@ -4131,25 +4251,25 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-003e-7000-8000-0000000009be",
+            "charge_id": "01a1a2d2-0040-7000-8000-0000000009be",
             "amount": "85000.00"
           },
           {
-            "charge_id": "01a1a2d2-003e-7000-8000-000000000a5e",
+            "charge_id": "01a1a2d2-0040-7000-8000-000000000a5e",
             "amount": "85000.00"
           },
           {
-            "charge_id": "01a1a2d2-003e-7000-8000-00000000032d",
+            "charge_id": "01a1a2d2-0040-7000-8000-00000000032d",
             "amount": "9448.45"
           },
           {
-            "charge_id": "01a1a2d2-003e-7000-8000-000000000f44",
+            "charge_id": "01a1a2d2-0040-7000-8000-000000000f44",
             "amount": "1092.59"
           }
         ],
         "unallocated": "1728.04",
         "voided_fee_ids": [
-          "01a1a2d2-003e-7000-8000-000000000233"
+          "01a1a2d2-0040-7000-8000-000000000233"
         ]
       }
     },
@@ -4162,7 +4282,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-003f-7000-8000-0000000009f6",
+          "id": "01a1a2d2-0041-7000-8000-0000000009f6",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-06-01",
@@ -4173,7 +4293,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-003f-7000-8000-00000000061f",
+          "id": "01a1a2d2-0041-7000-8000-00000000061f",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -4189,7 +4309,7 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-003f-7000-8000-0000000009f6",
+            "charge_id": "01a1a2d2-0041-7000-8000-0000000009f6",
             "amount": "60469.07"
           }
         ],
@@ -4206,7 +4326,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0040-7000-8000-00000000048e",
+          "id": "01a1a2d2-0042-7000-8000-00000000048e",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -4217,7 +4337,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0040-7000-8000-000000000be0",
+          "id": "01a1a2d2-0042-7000-8000-000000000be0",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -4228,7 +4348,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0040-7000-8000-0000000002af",
+          "id": "01a1a2d2-0042-7000-8000-0000000002af",
           "kind": "late_fee",
           "source": "manual",
           "period_month": "2026-09-01",
@@ -4236,10 +4356,10 @@
           "amount": "3494.01",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0040-7000-8000-000000000be0"
+          "related_charge_id": "01a1a2d2-0042-7000-8000-000000000be0"
         },
         {
-          "id": "01a1a2d2-0040-7000-8000-000000000bc1",
+          "id": "01a1a2d2-0042-7000-8000-000000000bc1",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-10-01",
@@ -4250,7 +4370,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0040-7000-8000-0000000003d2",
+          "id": "01a1a2d2-0042-7000-8000-0000000003d2",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-10-01",
@@ -4258,7 +4378,7 @@
           "amount": "4699.50",
           "paid_before": "0.00",
           "waived": "3462.05",
-          "related_charge_id": "01a1a2d2-0040-7000-8000-000000000bc1"
+          "related_charge_id": "01a1a2d2-0042-7000-8000-000000000bc1"
         }
       ],
       "other_lease_charges": [],
@@ -4266,11 +4386,11 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0040-7000-8000-00000000048e",
+            "charge_id": "01a1a2d2-0042-7000-8000-00000000048e",
             "amount": "48070.87"
           },
           {
-            "charge_id": "01a1a2d2-0040-7000-8000-000000000be0",
+            "charge_id": "01a1a2d2-0042-7000-8000-000000000be0",
             "amount": "23054.72"
           }
         ],
@@ -4287,7 +4407,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0041-7000-8000-0000000008f4",
+          "id": "01a1a2d2-0043-7000-8000-0000000008f4",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-06-01",
@@ -4298,7 +4418,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0041-7000-8000-0000000003a2",
+          "id": "01a1a2d2-0043-7000-8000-0000000003a2",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-06-01",
@@ -4306,10 +4426,10 @@
           "amount": "1102.01",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0041-7000-8000-0000000008f4"
+          "related_charge_id": "01a1a2d2-0043-7000-8000-0000000008f4"
         },
         {
-          "id": "01a1a2d2-0041-7000-8000-000000000fdc",
+          "id": "01a1a2d2-0043-7000-8000-000000000fdc",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -4320,7 +4440,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0041-7000-8000-000000000de6",
+          "id": "01a1a2d2-0043-7000-8000-000000000de6",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-07-01",
@@ -4328,7 +4448,7 @@
           "amount": "2154.00",
           "paid_before": "0.00",
           "waived": "1031.10",
-          "related_charge_id": "01a1a2d2-0041-7000-8000-000000000fdc"
+          "related_charge_id": "01a1a2d2-0043-7000-8000-000000000fdc"
         }
       ],
       "other_lease_charges": [],
@@ -4336,18 +4456,18 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0041-7000-8000-0000000008f4",
+            "charge_id": "01a1a2d2-0043-7000-8000-0000000008f4",
             "amount": "85000.00"
           },
           {
-            "charge_id": "01a1a2d2-0041-7000-8000-000000000fdc",
+            "charge_id": "01a1a2d2-0043-7000-8000-000000000fdc",
             "amount": "10000.00"
           }
         ],
         "unallocated": "1102.01",
         "voided_fee_ids": [
-          "01a1a2d2-0041-7000-8000-0000000003a2",
-          "01a1a2d2-0041-7000-8000-000000000de6"
+          "01a1a2d2-0043-7000-8000-0000000003a2",
+          "01a1a2d2-0043-7000-8000-000000000de6"
         ]
       }
     },
@@ -4358,11 +4478,11 @@
       "amount": "99851.75",
       "tax_withheld": "0.00",
       "chosen_charge_ids": [
-        "01a1a2d2-0042-7000-8000-000000000ebc"
+        "01a1a2d2-0044-7000-8000-000000000ebc"
       ],
       "charges": [
         {
-          "id": "01a1a2d2-0042-7000-8000-000000000ef3",
+          "id": "01a1a2d2-0044-7000-8000-000000000ef3",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -4373,7 +4493,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0042-7000-8000-0000000002c6",
+          "id": "01a1a2d2-0044-7000-8000-0000000002c6",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-07-01",
@@ -4381,10 +4501,10 @@
           "amount": "2848.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0042-7000-8000-000000000ef3"
+          "related_charge_id": "01a1a2d2-0044-7000-8000-000000000ef3"
         },
         {
-          "id": "01a1a2d2-0042-7000-8000-000000000dae",
+          "id": "01a1a2d2-0044-7000-8000-000000000dae",
           "kind": "security_deposit",
           "source": "deposit",
           "period_month": null,
@@ -4395,7 +4515,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0042-7000-8000-000000000a7c",
+          "id": "01a1a2d2-0044-7000-8000-000000000a7c",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -4406,7 +4526,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0042-7000-8000-000000000d05",
+          "id": "01a1a2d2-0044-7000-8000-000000000d05",
           "kind": "other",
           "source": "manual",
           "period_month": null,
@@ -4417,7 +4537,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0042-7000-8000-000000000ebc",
+          "id": "01a1a2d2-0044-7000-8000-000000000ebc",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -4428,7 +4548,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0042-7000-8000-0000000008d8",
+          "id": "01a1a2d2-0044-7000-8000-0000000008d8",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-09-01",
@@ -4436,7 +4556,7 @@
           "amount": "4915.01",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0042-7000-8000-000000000ebc"
+          "related_charge_id": "01a1a2d2-0044-7000-8000-000000000ebc"
         }
       ],
       "other_lease_charges": [],
@@ -4444,33 +4564,33 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0042-7000-8000-000000000ebc",
+            "charge_id": "01a1a2d2-0044-7000-8000-000000000ebc",
             "amount": "388.48"
           },
           {
-            "charge_id": "01a1a2d2-0042-7000-8000-000000000ef3",
+            "charge_id": "01a1a2d2-0044-7000-8000-000000000ef3",
             "amount": "58380.47"
           },
           {
-            "charge_id": "01a1a2d2-0042-7000-8000-0000000002c6",
+            "charge_id": "01a1a2d2-0044-7000-8000-0000000002c6",
             "amount": "2848.00"
           },
           {
-            "charge_id": "01a1a2d2-0042-7000-8000-000000000dae",
+            "charge_id": "01a1a2d2-0044-7000-8000-000000000dae",
             "amount": "2249.34"
           },
           {
-            "charge_id": "01a1a2d2-0042-7000-8000-000000000a7c",
+            "charge_id": "01a1a2d2-0044-7000-8000-000000000a7c",
             "amount": "10000.00"
           },
           {
-            "charge_id": "01a1a2d2-0042-7000-8000-000000000d05",
+            "charge_id": "01a1a2d2-0044-7000-8000-000000000d05",
             "amount": "3680.00"
           }
         ],
         "unallocated": "22305.46",
         "voided_fee_ids": [
-          "01a1a2d2-0042-7000-8000-0000000008d8"
+          "01a1a2d2-0044-7000-8000-0000000008d8"
         ]
       }
     },
@@ -4481,13 +4601,13 @@
       "amount": "159196.47",
       "tax_withheld": "0.00",
       "chosen_charge_ids": [
-        "01a1a2d2-0043-7000-8000-000000000997",
-        "01a1a2d2-0043-7000-8000-00000000035c",
-        "01a1a2d2-0043-7000-8000-000000000997"
+        "01a1a2d2-0045-7000-8000-000000000997",
+        "01a1a2d2-0045-7000-8000-00000000035c",
+        "01a1a2d2-0045-7000-8000-000000000997"
       ],
       "charges": [
         {
-          "id": "01a1a2d2-0043-7000-8000-000000000747",
+          "id": "01a1a2d2-0045-7000-8000-000000000747",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-06-01",
@@ -4498,7 +4618,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0043-7000-8000-0000000008a4",
+          "id": "01a1a2d2-0045-7000-8000-0000000008a4",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -4509,7 +4629,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0043-7000-8000-00000000021b",
+          "id": "01a1a2d2-0045-7000-8000-00000000021b",
           "kind": "late_fee",
           "source": "manual",
           "period_month": "2026-06-01",
@@ -4517,10 +4637,10 @@
           "amount": "3293.50",
           "paid_before": "509.33",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0043-7000-8000-000000000747"
+          "related_charge_id": "01a1a2d2-0045-7000-8000-000000000747"
         },
         {
-          "id": "01a1a2d2-0043-7000-8000-000000000f09",
+          "id": "01a1a2d2-0045-7000-8000-000000000f09",
           "kind": "security_deposit",
           "source": "deposit",
           "period_month": null,
@@ -4531,7 +4651,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0043-7000-8000-000000000997",
+          "id": "01a1a2d2-0045-7000-8000-000000000997",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -4542,7 +4662,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0043-7000-8000-000000000067",
+          "id": "01a1a2d2-0045-7000-8000-000000000067",
           "kind": "gas",
           "source": "manual",
           "period_month": null,
@@ -4553,7 +4673,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0043-7000-8000-00000000035c",
+          "id": "01a1a2d2-0045-7000-8000-00000000035c",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-08-01",
@@ -4561,7 +4681,7 @@
           "amount": "3987.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0043-7000-8000-000000000997"
+          "related_charge_id": "01a1a2d2-0045-7000-8000-000000000997"
         }
       ],
       "other_lease_charges": [],
@@ -4569,29 +4689,29 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0043-7000-8000-000000000997",
+            "charge_id": "01a1a2d2-0045-7000-8000-000000000997",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-0043-7000-8000-000000000747",
+            "charge_id": "01a1a2d2-0045-7000-8000-000000000747",
             "amount": "31576.97"
           },
           {
-            "charge_id": "01a1a2d2-0043-7000-8000-0000000008a4",
+            "charge_id": "01a1a2d2-0045-7000-8000-0000000008a4",
             "amount": "85000.00"
           },
           {
-            "charge_id": "01a1a2d2-0043-7000-8000-00000000021b",
+            "charge_id": "01a1a2d2-0045-7000-8000-00000000021b",
             "amount": "2784.17"
           },
           {
-            "charge_id": "01a1a2d2-0043-7000-8000-000000000f09",
+            "charge_id": "01a1a2d2-0045-7000-8000-000000000f09",
             "amount": "6502.00"
           }
         ],
         "unallocated": "0.00",
         "voided_fee_ids": [
-          "01a1a2d2-0043-7000-8000-00000000035c"
+          "01a1a2d2-0045-7000-8000-00000000035c"
         ]
       }
     },
@@ -4604,7 +4724,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0044-7000-8000-00000000025b",
+          "id": "01a1a2d2-0046-7000-8000-00000000025b",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -4620,7 +4740,7 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0044-7000-8000-00000000025b",
+            "charge_id": "01a1a2d2-0046-7000-8000-00000000025b",
             "amount": "25825.94"
           }
         ],
@@ -4637,7 +4757,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0045-7000-8000-0000000007e6",
+          "id": "01a1a2d2-0047-7000-8000-0000000007e6",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -4648,7 +4768,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0045-7000-8000-00000000088f",
+          "id": "01a1a2d2-0047-7000-8000-00000000088f",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-09-01",
@@ -4656,10 +4776,10 @@
           "amount": "697.01",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0045-7000-8000-0000000007e6"
+          "related_charge_id": "01a1a2d2-0047-7000-8000-0000000007e6"
         },
         {
-          "id": "01a1a2d2-0045-7000-8000-0000000009fd",
+          "id": "01a1a2d2-0047-7000-8000-0000000009fd",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-10-01",
@@ -4670,7 +4790,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0045-7000-8000-0000000004ac",
+          "id": "01a1a2d2-0047-7000-8000-0000000004ac",
           "kind": "late_fee",
           "source": "manual",
           "period_month": "2026-10-01",
@@ -4678,10 +4798,10 @@
           "amount": "470.01",
           "paid_before": "460.43",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0045-7000-8000-0000000009fd"
+          "related_charge_id": "01a1a2d2-0047-7000-8000-0000000009fd"
         },
         {
-          "id": "01a1a2d2-0045-7000-8000-0000000002c3",
+          "id": "01a1a2d2-0047-7000-8000-0000000002c3",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-11-01",
@@ -4692,7 +4812,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0045-7000-8000-000000000bea",
+          "id": "01a1a2d2-0047-7000-8000-000000000bea",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-11-01",
@@ -4700,7 +4820,7 @@
           "amount": "720.00",
           "paid_before": "0.00",
           "waived": "31.56",
-          "related_charge_id": "01a1a2d2-0045-7000-8000-0000000002c3"
+          "related_charge_id": "01a1a2d2-0047-7000-8000-0000000002c3"
         }
       ],
       "other_lease_charges": [],
@@ -4708,23 +4828,23 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0045-7000-8000-0000000007e6",
+            "charge_id": "01a1a2d2-0047-7000-8000-0000000007e6",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-0045-7000-8000-00000000088f",
+            "charge_id": "01a1a2d2-0047-7000-8000-00000000088f",
             "amount": "697.01"
           },
           {
-            "charge_id": "01a1a2d2-0045-7000-8000-0000000009fd",
+            "charge_id": "01a1a2d2-0047-7000-8000-0000000009fd",
             "amount": "12603.22"
           },
           {
-            "charge_id": "01a1a2d2-0045-7000-8000-0000000004ac",
+            "charge_id": "01a1a2d2-0047-7000-8000-0000000004ac",
             "amount": "9.58"
           },
           {
-            "charge_id": "01a1a2d2-0045-7000-8000-0000000002c3",
+            "charge_id": "01a1a2d2-0047-7000-8000-0000000002c3",
             "amount": "24583.18"
           }
         ],
@@ -4739,12 +4859,12 @@
       "amount": "52184.53",
       "tax_withheld": "25902.44",
       "chosen_charge_ids": [
-        "01a1a2d2-0046-7000-8000-000000000bce",
-        "01a1a2d2-0046-7000-8000-000000000691"
+        "01a1a2d2-0048-7000-8000-000000000bce",
+        "01a1a2d2-0048-7000-8000-000000000691"
       ],
       "charges": [
         {
-          "id": "01a1a2d2-0046-7000-8000-000000000691",
+          "id": "01a1a2d2-0048-7000-8000-000000000691",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -4755,7 +4875,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0046-7000-8000-000000000bb9",
+          "id": "01a1a2d2-0048-7000-8000-000000000bb9",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -4766,7 +4886,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0046-7000-8000-000000000bce",
+          "id": "01a1a2d2-0048-7000-8000-000000000bce",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-08-01",
@@ -4774,10 +4894,10 @@
           "amount": "447.00",
           "paid_before": "138.28",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0046-7000-8000-000000000691"
+          "related_charge_id": "01a1a2d2-0048-7000-8000-000000000691"
         },
         {
-          "id": "01a1a2d2-0046-7000-8000-00000000079b",
+          "id": "01a1a2d2-0048-7000-8000-00000000079b",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-09-01",
@@ -4785,7 +4905,7 @@
           "amount": "3748.01",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0046-7000-8000-000000000bb9"
+          "related_charge_id": "01a1a2d2-0048-7000-8000-000000000bb9"
         }
       ],
       "other_lease_charges": [],
@@ -4793,19 +4913,19 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0046-7000-8000-000000000bce",
+            "charge_id": "01a1a2d2-0048-7000-8000-000000000bce",
             "amount": "308.72"
           },
           {
-            "charge_id": "01a1a2d2-0046-7000-8000-000000000691",
+            "charge_id": "01a1a2d2-0048-7000-8000-000000000691",
             "amount": "33333.33"
           },
           {
-            "charge_id": "01a1a2d2-0046-7000-8000-000000000bb9",
+            "charge_id": "01a1a2d2-0048-7000-8000-000000000bb9",
             "amount": "33205.24"
           },
           {
-            "charge_id": "01a1a2d2-0046-7000-8000-00000000079b",
+            "charge_id": "01a1a2d2-0048-7000-8000-00000000079b",
             "amount": "3748.01"
           }
         ],
@@ -4822,7 +4942,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0047-7000-8000-000000000132",
+          "id": "01a1a2d2-0049-7000-8000-000000000132",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-09-01",
@@ -4833,7 +4953,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0047-7000-8000-000000000c91",
+          "id": "01a1a2d2-0049-7000-8000-000000000c91",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-09-01",
@@ -4841,10 +4961,10 @@
           "amount": "2517.00",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0047-7000-8000-000000000132"
+          "related_charge_id": "01a1a2d2-0049-7000-8000-000000000132"
         },
         {
-          "id": "01a1a2d2-0047-7000-8000-000000000dad",
+          "id": "01a1a2d2-0049-7000-8000-000000000dad",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-10-01",
@@ -4860,15 +4980,15 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0047-7000-8000-000000000132",
+            "charge_id": "01a1a2d2-0049-7000-8000-000000000132",
             "amount": "1848.39"
           },
           {
-            "charge_id": "01a1a2d2-0047-7000-8000-000000000c91",
+            "charge_id": "01a1a2d2-0049-7000-8000-000000000c91",
             "amount": "2517.00"
           },
           {
-            "charge_id": "01a1a2d2-0047-7000-8000-000000000dad",
+            "charge_id": "01a1a2d2-0049-7000-8000-000000000dad",
             "amount": "10000.00"
           }
         ],
@@ -4885,7 +5005,7 @@
       "chosen_charge_ids": [],
       "charges": [
         {
-          "id": "01a1a2d2-0048-7000-8000-000000000260",
+          "id": "01a1a2d2-004a-7000-8000-000000000260",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-07-01",
@@ -4896,7 +5016,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0048-7000-8000-000000000157",
+          "id": "01a1a2d2-004a-7000-8000-000000000157",
           "kind": "rent",
           "source": "auto_rent",
           "period_month": "2026-08-01",
@@ -4907,7 +5027,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0048-7000-8000-0000000002c1",
+          "id": "01a1a2d2-004a-7000-8000-0000000002c1",
           "kind": "other",
           "source": "manual",
           "period_month": null,
@@ -4918,7 +5038,7 @@
           "related_charge_id": null
         },
         {
-          "id": "01a1a2d2-0048-7000-8000-0000000004d7",
+          "id": "01a1a2d2-004a-7000-8000-0000000004d7",
           "kind": "late_fee",
           "source": "auto_late_fee",
           "period_month": "2026-08-01",
@@ -4926,7 +5046,7 @@
           "amount": "1464.01",
           "paid_before": "0.00",
           "waived": "0.00",
-          "related_charge_id": "01a1a2d2-0048-7000-8000-000000000157"
+          "related_charge_id": "01a1a2d2-004a-7000-8000-000000000157"
         }
       ],
       "other_lease_charges": [],
@@ -4934,17 +5054,17 @@
       "expected": {
         "allocations": [
           {
-            "charge_id": "01a1a2d2-0048-7000-8000-000000000260",
+            "charge_id": "01a1a2d2-004a-7000-8000-000000000260",
             "amount": "8489.32"
           },
           {
-            "charge_id": "01a1a2d2-0048-7000-8000-000000000157",
+            "charge_id": "01a1a2d2-004a-7000-8000-000000000157",
             "amount": "33333.33"
           }
         ],
         "unallocated": "0.00",
         "voided_fee_ids": [
-          "01a1a2d2-0048-7000-8000-0000000004d7"
+          "01a1a2d2-004a-7000-8000-0000000004d7"
         ]
       }
     }

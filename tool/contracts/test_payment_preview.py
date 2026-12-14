@@ -420,6 +420,29 @@ class BuildTest(unittest.TestCase):
             [(first["id"], first["amount"]), (second["id"], "50000.00")],
         )
         self.assertLess(pp.paisa(tie["amount"]), pp.paisa(second["amount"]))
+        # A due chosen twice ranks by its first place (array_position): November's rent, chosen
+        # first and last, takes the payment, which is smaller than either rent, before October's.
+        twice = self.by_name["a due chosen twice keeps its first place"]
+        october, _fee, november = twice["charges"]
+        self.assertEqual(
+            twice["chosen_charge_ids"], [november["id"], october["id"], november["id"]]
+        )
+        self.assertEqual(
+            [(a["charge_id"], a["amount"]) for a in twice["expected"]["allocations"]],
+            [(november["id"], twice["amount"])],
+        )
+        self.assertLess(pp.paisa(twice["amount"]), pp.paisa(october["amount"]))
+        # Money paid on a rent before counts towards settling it within grace.
+        before = self.by_name[
+            "a rent part paid before is settled in full within grace, and its fee is cancelled"
+        ]
+        rent, fee, later = before["charges"]
+        self.assertEqual(rent["paid_before"], "20000.00")
+        self.assertEqual(before["expected"]["voided_fee_ids"], [fee["id"]])
+        self.assertEqual(
+            [(a["charge_id"], a["amount"]) for a in before["expected"]["allocations"]],
+            [(rent["id"], "65000.00"), (later["id"], "5000.00")],
+        )
         refused = [v["name"] for v in self.vectors if v["expected_error"]]
         self.assertEqual(
             refused,
