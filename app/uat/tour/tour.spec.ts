@@ -293,11 +293,12 @@ test("the product tour", async ({ browser, baseURL }) => {
   });
 
   // The closing card goes up now: the music's cadence lands on it
-  // (tool/uat/tour_music.py), at its first frame, the first painted after the
-  // mark it notes as it goes up. The caption clears on the page's own timer,
-  // which can paint a moment after say() returns, so the screen settles first:
-  // that frame comes before the mark. The card shows the words its line says
-  // (narration.json), and stays while they are said, never less than four seconds.
+  // (tool/uat/tour_music.py), on its first frame, which card() finds from the
+  // frames and notes as its mark. The caption clears on the page's own timer,
+  // which can paint a moment after say() returns, so the screen settles first
+  // and the card goes up over the screen without it. The card shows the words its
+  // line says (narration.json), and stays while they are said, never less than
+  // four seconds.
   await ahmed.waitForTimeout(250);
   const shown = await card(
     ahmed,

@@ -4,10 +4,11 @@
     python3 tool/uat/tour_video.py app/uat/build/tour
 
 app/uat/tour/tour.spec.ts records each phone as JPEG frames, every one
-stamped with when Chrome painted it, and lists them in tour.json with the
-stretches spent on checks (cuts). Chrome sends a frame only when the screen
-changes, so each frame is held until the next one: every frame's start, less
-any cut, is put on the nearest of the video's frames (shots()), an ffconcat
+stamped with when Chrome swapped it onto the screen, and lists them in
+tour.json with the stretches spent on checks (cuts). Chrome sends a frame
+when the page is painted, which need not change it, and none while nothing
+is, so each frame is held until the next one: every frame's start, less any
+cut, is put on the nearest of the video's frames (shots()), an ffconcat
 list gives each its time on screen, and ffmpeg encodes that at a steady 30
 frames a second in H.264 (High profile at Level 4.0, yuv420p, the index
 first), which phones, browsers and the stores play: Level 4.0 is the highest
@@ -30,8 +31,8 @@ while it downloads.
 
 Then the music (tool/uat/tour_music.py) is made to fit it: the video's
 length, the change of phone (the second segment's start) and the closing
-card (the first frame painted after the tour's closing mark), on the
-video's frames. It is muxed in as AAC-LC, 48 kHz stereo (what the App Store
+card (the first frame painted at or after the tour's closing mark, which
+the recorder sets to the card's own first frame), on the video's frames. It is muxed in as AAC-LC, 48 kHz stereo (what the App Store
 takes for an app preview's sound), with the App Store's 256 kb/s as the
 encoder's target (the stream averages a little less, and no check reads its
 rate: docs/uat.md, App Store preview), with the video stream copied, and
@@ -48,7 +49,7 @@ receipt) beside the frames.
 The same picture and music then carry the narration (docs/uat.md, Narration):
 maalik-e-makaan-tour-en.mp4 in English and maalik-e-makaan-tour-ur.mp4 in
 Urdu, from the clips tool/uat/tour_voice.py made (they must be current). Each
-caption's first frame is the first painted after tour.json's mark for it, and
+caption's first frame is the first painted at or after tour.json's mark for it, and
 is checked in the caption's band of the screen: the caption appears on it and
 holds. Each clip's first word is placed the tour's lead after that frame, to
 the sample; the music is ducked under it by an envelope worked out here from
@@ -668,7 +669,10 @@ def music_marks(tour: dict, change: bool = True) -> tuple[float | None, float]:
     form's music), M is None.
 
     The closing card is the first frame of the closing mark's segment painted
-    at or after the mark (tour.spec.ts sets it just before the card goes up).
+    at or after the mark. In the tour the recorder sets the mark to the stamp of
+    the card's first frame; in the App Store preview, preview() sets it to its end
+    stretch's first frame, which can be painted in the stretch's settle cut, so
+    the video's frame there shows the last frame inside that cut (shots()).
     Without the mark, or with no frame after it, there is nothing to fit the
     cadence to, so that is an error, never a guess.
     """
@@ -688,7 +692,10 @@ def music_marks(tour: dict, change: bool = True) -> tuple[float | None, float]:
 
 def first_painted(tour: dict, mark: dict, name: str) -> int:
     """The video frame that shows the first frame of [mark]'s segment painted at or after its
-    moment (tour.spec.ts sets it just before an overlay goes up, so that frame shows it)."""
+    moment. For a caption or the tour's closing card, the recorder in app/uat/support/tour.ts
+    sets the moment to the stamp of the first frame that shows the overlay
+    (Recording.firstFrameShowing()); the App Store preview's closing mark is preview()'s own,
+    its end stretch's first frame (music_marks())."""
     named = [segment for segment in tour["segments"] if segment["name"] == mark["segment"]]
     if not named:
         raise ValueError(f"{name} names no segment {mark['segment']}")

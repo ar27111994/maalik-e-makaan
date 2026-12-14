@@ -451,7 +451,10 @@ like the app's focus ring round a filled control (the theme's `focus` overlay, a
 painted in `surface`, then a `focusRing` of `focus`). The spec is
 [`app/uat/tour/tour.spec.ts`](../app/uat/tour/tour.spec.ts), its helpers are in
 [`support/tour.ts`](../app/uat/support/tour.ts) and its settings in
-[`tour.config.ts`](../app/uat/tour.config.ts).
+[`tour.config.ts`](../app/uat/tour.config.ts). Beside the spec,
+[`recording.spec.ts`](../app/uat/tour/recording.spec.ts) tests the recorder on a stand-in page,
+with no browser or stack; it runs with the tour, and alone with
+`cd app/uat && npx playwright test --config tour.config.ts recording`.
 
 ```sh
 make tour                      # reset the database, build, record, encode
@@ -465,8 +468,9 @@ It needs what `make test-uat` needs, and <!-- docs:tour-ffmpeg-min from tool/uat
    seed as it is, and runs `tool/uat/run.sh` with `tour.config.ts`.
 2. Each phone is a 443 × 960 page with a pixel ratio of 2, so Flutter draws, and every frame
    is, 886 × 1920: the size the App Store takes for a 6.9-inch app preview. The spec checks the
-   ratio after signing in. Chrome's screencast saves a JPEG
-   whenever the screen changes, stamped with when it was painted. Its first frame or two can be
+   ratio after signing in. Chrome's screencast saves a JPEG each time the page is painted (which
+   need not change it, and none while nothing is), stamped with when Chrome swapped it onto the
+   screen. Its first frame or two can be
    the page without the card that is already up, so the first 0.3 seconds of each phone, and of
    the App Store preview's end card, are cut.
 3. Taps are touch events, with a dot where the finger lands, and scrolling is the mouse wheel,
@@ -516,8 +520,8 @@ release.
 It is fitted to the video, not looped. A short introduction runs under the title card and
 Imran's first scenes; the first section's two phrases end, on a half cadence, as the phone changes
 to Ahmed's, at the start of the second stretch; and the last bar resolves on the closing card,
-from Gm6 to D6/9, at the mark `tour.spec.ts` writes into `tour.json` just before that card goes
-up. Both marks are put on the video frame where their card first shows, the same frame the
+from Gm6 to D6/9, at the mark `tour.spec.ts` writes into `tour.json` for that card's first
+frame. Both marks are put on the video frame where their card first shows, the same frame the
 picture takes. Each half takes its own tempo (64 to 92 beats a minute) so that its bars fit
 exactly, and the last chord rings and fades out over the final 1.5 seconds.
 
@@ -603,13 +607,27 @@ reading time and its voice: the first word `LEAD_MS` (250 ms) after the caption'
 the longer of the line's two clips from its first word, then `TAIL_MS` (450 ms) before the caption
 goes ([`support/tour.ts`](../app/uat/support/tour.ts)). The closing card stays at least four
 seconds, and longer if its line needs it. Before a caption goes up, `say()` waits for the screen to
-stop painting, so the caption's first frame is the first painted after it, and the caption is held
-from that frame as Chrome painted it, so the time Chrome takes to paint it does not come out of the
-tail. `tour.json` records each line's segment, when its caption (or the card) went up and came
-down, and the band of the screen it covered; `tour_video.py` puts each on the video frame where it
-first shows, on the same frame grid as the music's marks. Putting the caption's first frame and its
-end on the video's frames can take up to a frame (1/30 s) off the tail, so in the videos a caption
-stays at least `TAIL_MS` less a frame after its longer clip ends, which `tour_video.py` checks.
+stop painting, so the caption goes up over a still screen and its band holds while it is read. The
+caption is held from its first frame, so the time Chrome takes to paint it does not come out of the
+tail, and the recorder finds that frame from the frames themselves, not from the clock. Chrome
+stamps a frame with when it swapped it onto the screen, which is not when it was drawn: a frame
+drawn just before the caption was in the page can be stamped just after the caption was asked for.
+On the 1.7.0 release's pull request one was, most likely the hover the pointer leaves on the Urdu
+screen's scrollbar after a scroll, and the caption check below failed on it. So
+`Recording.firstFrameShowing()` decodes the caption's box with `ffmpeg`, inside its corners and
+border, on each frame stamped from when the caption was asked for, and takes the first that shows
+what the box shows on a frame sure to show it: the first stamped 250 ms or more after the caption
+was in the page (while an overlay is up, Playwright brings it to the front every 500 ms, and Chrome
+sends a frame each time), or, when none comes within two seconds, the screen's last frame. It fails
+rather than guess when no frame comes after the caption was asked for, or when the box shows what it
+showed before. The closing card's first frame is found the same way, over the whole screen.
+`tour.json` records each line's segment, when its caption (or the card) was asked for, the stamp of
+its first frame and when it came down, and the band of the screen it covered; `tour_video.py` puts
+each on the video frame of the first frame painted at or after that stamp, on the same frame grid as
+the music's marks, and checks the caption there in the video itself (below). Putting the caption's
+first frame and its end on the video's frames can take up to a frame (1/30 s) off the tail, so in
+the videos a caption stays at least `TAIL_MS` less a frame after its longer clip ends, which
+`tour_video.py` checks.
 
 **The mix.** Each clip is brought to -15 LUFS, centred, and placed to the sample with its first
 word the lead after its caption's first frame. Under each clip the music is ducked 11 dB by a volume
