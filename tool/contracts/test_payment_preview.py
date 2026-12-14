@@ -410,6 +410,16 @@ class BuildTest(unittest.TestCase):
         # The bill owes everything and is older than November's rent.
         self.assertEqual((bill["kind"], bill["paid_before"]), ("electricity", "0.00"))
         self.assertLess(bill["due_date"], later["due_date"])
+        # The same for a tie of due dates: the payment covers the due with the lower id and
+        # only part of the other, so the other order gives another set.
+        tie = self.by_name["dues of the same date are settled in id order"]
+        first, second = (c for c in tie["charges"] if c["due_date"] == "2026-10-05")
+        self.assertLess(first["id"], second["id"])
+        self.assertEqual(
+            [(a["charge_id"], a["amount"]) for a in tie["expected"]["allocations"]],
+            [(first["id"], first["amount"]), (second["id"], "50000.00")],
+        )
+        self.assertLess(pp.paisa(tie["amount"]), pp.paisa(second["amount"]))
         refused = [v["name"] for v in self.vectors if v["expected_error"]]
         self.assertEqual(
             refused,

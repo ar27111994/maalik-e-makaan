@@ -1083,13 +1083,13 @@ values ('01a1a2d2-001c-7000-8000-000000000001', :'pp28_pid', :'pp28_lease', 'ele
        ('01a1a2d2-001c-7000-8000-000000000002', :'pp28_pid', :'pp28_lease', 'rent', 'auto_rent', '2026-10-01', '2026-10-05', 85000.00, null),
        ('01a1a2d2-001c-7000-8000-000000000003', :'pp28_pid', :'pp28_lease', 'late_fee', 'auto_late_fee', '2026-10-01', '2026-10-11', 5000.00, '01a1a2d2-001c-7000-8000-000000000002');
 select tests.authenticate_as(:'pp28_owner');
-select public.record_payment(:'pp28_lease', 89000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp28_payment \gset
+select public.record_payment(:'pp28_lease', 54000.00, '2026-10-08', 'cash', gen_random_uuid(), null, null, 0.00, null, null) as pp28_payment \gset
 select tests.clear_authentication();
 select is(
   array(select a.charge_id::text || ' ' || a.amount::text from public.payment_allocations a
         where a.payment_id = ((:'pp28_payment')::jsonb -> 'payment' ->> 'id')::uuid
         order by a.charge_id),
-  array['01a1a2d2-001c-7000-8000-000000000001 4000.00', '01a1a2d2-001c-7000-8000-000000000002 85000.00']::text[],
+  array['01a1a2d2-001c-7000-8000-000000000001 4000.00', '01a1a2d2-001c-7000-8000-000000000002 50000.00']::text[],
   'payment preview allocations: dues of the same date are settled in id order'
 );
 select is(
@@ -1100,7 +1100,7 @@ select is(
 select is(
   coalesce((select array_agg(id::text order by due_date, id) filter (where voided_at is not null)
             from public.charges where portfolio_id = :'pp28_pid'), '{}'),
-  array['01a1a2d2-001c-7000-8000-000000000003']::text[],
+  '{}'::text[],
   'payment preview fees voided: dues of the same date are settled in id order'
 );
 

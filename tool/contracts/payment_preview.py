@@ -560,7 +560,8 @@ def named_cases() -> list[Case]:
                     ids(2),
                 ),
             ],
-            8_900_000,
+            # The bill and part of the rent: the set of allocations shows which came first.
+            5_400_000,
             within,
         ),
     )

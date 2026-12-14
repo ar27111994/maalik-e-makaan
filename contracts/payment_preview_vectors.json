@@ -1691,7 +1691,7 @@
       "name": "dues of the same date are settled in id order",
       "grace_days": 5,
       "paid_on": "2026-10-08",
-      "amount": "89000.00",
+      "amount": "54000.00",
       "tax_withheld": "0.00",
       "chosen_charge_ids": [],
       "charges": [
@@ -1739,13 +1739,11 @@
           },
           {
             "charge_id": "01a1a2d2-001c-7000-8000-000000000002",
-            "amount": "85000.00"
+            "amount": "50000.00"
           }
         ],
         "unallocated": "0.00",
-        "voided_fee_ids": [
-          "01a1a2d2-001c-7000-8000-000000000003"
-        ]
+        "voided_fee_ids": []
       }
     },
     {
