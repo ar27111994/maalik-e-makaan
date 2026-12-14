@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.8.0](https://github.com/ar27111994/maalik-e-makaan/compare/v1.7.0...v1.8.0) (2026-12-14)
+
+
+### Features
+
+* **app:** cut an App Store preview of 15 to 30 seconds from the product tour ([#167](https://github.com/ar27111994/maalik-e-makaan/issues/167)) ([0012d59](https://github.com/ar27111994/maalik-e-makaan/commit/0012d59a62475de53e7197b68592f74a7dbfdbe0))
+
+
+### Bug fixes
+
+* **app:** mark each tour caption on the first frame that shows it ([#172](https://github.com/ar27111994/maalik-e-makaan/issues/172)) ([d6b962c](https://github.com/ar27111994/maalik-e-makaan/commit/d6b962c3cb9a796859e68651c40a2c019fb2d566))
+
 ## [1.7.0](https://github.com/ar27111994/maalik-e-makaan/compare/v1.6.0...v1.7.0) (2026-12-13)
 
 
