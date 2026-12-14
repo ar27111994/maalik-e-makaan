@@ -30,6 +30,11 @@ Who may do what: [`docs/architecture/permissions.md`](../docs/architecture/permi
 - Reads filter by the current portfolio and page by `created_at, id`. Writes are pessimistic and
   safe to retry: client-chosen ids, idempotency keys for payments and deposit applications,
   status-only updates. The rules and their exceptions are in `docs/architecture/app.md`.
+- The payment preview (`previewPayment`) must show what `record_payment` records: its tests run
+  `contracts/payment_preview_vectors.json`, which suite 13 runs through the database. A change to
+  how either side allocates or cancels fees changes `tool/contracts/payment_preview.py` and the
+  vectors (`make contracts`) in the same pull request, and keeps the mutants in
+  `payment_preview_mutants_test.dart` failing.
 - Every visible string is an ARB key in both files, with its `@key` description in
   `app_en.arb` (the template: the generator reads descriptions from it alone, so `app_ur.arb`
   carries none); run `make codegen` after editing them.

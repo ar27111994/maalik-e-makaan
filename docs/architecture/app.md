@@ -135,6 +135,14 @@ retry.
   opens and reuses it for every retry until the payment is recorded, so a
   dropped connection never records a payment twice. (Queuing payments while
   offline is not in v1.) `apply_deposit` takes a key the same way.
+- Before a payment is saved, the form shows what it will do: `previewPayment`
+  (`lib/src/features/ledger/application/payment_preview.dart`) works out on
+  the device, from the open dues on screen, which dues the money settles,
+  the credit left and the automatic late fees it cancels. It is pinned to
+  `record_payment` by `contracts/payment_preview_vectors.json` (see
+  [Testing](#testing)), so what the preview shows is what the ledger
+  records, with one known difference: see
+  [A fee waived in full before a payment within grace](#a-fee-waived-in-full-before-a-payment-within-grace).
 - Refusals show `failureMessage`: inline next to the field when the reason
   belongs to one (`invalid_amount`), otherwise in a snackbar or dialog.
 
@@ -824,6 +832,17 @@ else does then, since a picker may be handing over a copy.
   test asserts the exact REST or RPC request and returns the server's JSON;
   every error path maps to the right `AppFailure`.
 - Notifiers: `ProviderContainer.test` with fake repositories.
+- Contracts: the payment preview runs every vector in
+  `contracts/payment_preview_vectors.json`
+  (`payment_preview_contract_test.dart`), the vectors pgTAP suite 13 runs
+  through the real `record_payment`, each on a new lease. The vectors come
+  from an independent reference in Python (`tool/contracts/payment_preview.py`):
+  one case for each rule (the chosen dues first, then the oldest; credit;
+  tax withheld; each side of the grace period; a fee with money already paid
+  on it; the second allocation; other tenancies' dues; refusals) and
+  arbitrary ledgers. `payment_preview_mutants_test.dart` checks that the
+  vectors reject a preview that does not allocate again and one whose grace
+  check is a day out either way.
 - Screens: widget and golden tests in light, dark, high-contrast, Urdu and
   large-text variants, with the tap-target and contrast guidelines; the design
   lint keeps values on tokens.
@@ -834,6 +853,22 @@ else does then, since a picker may be handing over a copy.
   against the SQL by hand.
 
 ## Open questions
+
+### A fee waived in full before a payment within grace
+
+When a payment settles a rent in full within its grace period,
+`record_payment` voids the rent's automatic late fee, unless other money was
+paid on the fee. That includes a fee already waived in full, which has
+nothing outstanding: it is voided too. `previewPayment` sees only open dues,
+so it does not list that fee among the ones the payment cancels. The money
+is the same either way (the fee owed nothing); only the fee's state differs,
+from waived to voided, without the preview saying so. The contract vectors
+leave this case out; `17_ledger_findings.test.sql` pins what
+`record_payment` does, and `tool/contracts/test_payment_preview.py` checks
+that the reference does the same. The options: the preview also reads the
+rent's fee when it is waived in full and lists it, or `record_payment`
+leaves a fee with nothing outstanding as it is. Either is a change to that
+side, with the vectors and both tests in the same pull request.
 
 ### Ordering long lists by something other than when they were added
 
