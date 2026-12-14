@@ -21,8 +21,9 @@ export const MARK_GLYPH_PATH =
 /**
  * The brand's lockup, the mark beside the name in both scripts, in CSS px: the
  * sizes the link-preview cards (scripts/generate-og.ts) set it in, and the
- * product tour's title and closing cards (app/uat/support/tour.ts, which reads
- * this object as plain number literals) take. The Urdu name is the Nastaliq
+ * product tour's title, closing and App Store preview end cards
+ * (app/uat/support/tour.ts, which reads this object as plain number literals)
+ * take. The Urdu name is the Nastaliq
  * wordmark (D-19) wherever it stands as the brand.
  */
 export const BRAND_LOCKUP = {

@@ -4,7 +4,8 @@ These are the product tour's narration: one Ogg Opus clip for each line of
 [`../narration.json`](../narration.json) (each caption, and the closing card's line), in English
 (`en/`) and in Urdu (`ur/`), listed with their measurements in `manifest.json`. `make tour-voice`
 makes them with Google Cloud Text-to-Speech, in the voices `tool/uat/tour_voice.py` names, and
-`make tour` mixes them into the tour's narrated videos ([`docs/uat.md`](../../../../docs/uat.md#narration)).
+`make tour` mixes them into the tour's narrated videos and its App Store preview's
+([`docs/uat.md`](../../../../docs/uat.md#narration)).
 
 **They are not under the MIT licence.** The repository's [`LICENSE`](../../../../LICENSE) does not
 cover the 22 clips in `en/` and `ur/` (D-28 in

@@ -9,6 +9,39 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
 
 ## Current Position (2026-12-12)
 
+- **The product tour has an App Store preview (13 December 2026).** The owner asked for a 15 to
+  30-second cut for the App Store's app preview. `make tour` now cuts one from the same recording:
+  Imran's lines 02 to 05 (who owes what, Zafar Mobiles paying Rs 90,000 in cash, the numbered
+  receipt, sharing it as a PDF in Urdu or English) from 300 ms before caption 02, then an end card
+  `tour.spec.ts` records after the closing card: the brand's lockup with "An account is needed to
+  use the app" in English and Urdu, the sign-in disclosure Apple asks for, and no web address. Its
+  three videos (music alone, and narrated in each language, from the committed clips) are in
+  `app/uat/build/tour/preview/` and in CI's `product-tour` artifact, with a short form of the music
+  (`tour_music.py L C`: up to four bars of the introduction, then the tour's last phrase into its
+  cadence on the end card). Every tour file is now encoded at H.264 Level 4.0, Apple's highest for
+  a preview (the slow preset had given 4.2), and checked against Apple's specification: the size,
+  progressive scan, square pixels, a constant 30 frames a second, the bit rate, the tracks
+  enabled, the file's suffix, brand and size, stereo AAC; the preview at exactly 886 × 1920 and
+  15.5 to 29.5 seconds, its end card on the title card's cobalt, and the time code of its poster
+  frame printed for App Store Connect, which takes no image (`docs/uat.md`, App Store preview).
+  The five CodeRabbit findings on #164 are fixed with it: whole-frame marks in the music, the last
+  master kept when loudnorm will not stay linear, the CLI writing only the WAV it is asked for,
+  each clip's level fitted where its first word was found, and the music tests' graphs rendered
+  with the option the installed `ffmpeg` takes. The first real recording passed every check: the
+  preview 27.57 seconds and 1.6 MB, High profile at Level 4.0 with four reference frames in its
+  stream headers, square pixels, 30 frames a second, -17.9 LUFS and -3.3 dBTP with the music alone
+  and -16.1 and -16.0 LUFS and -2.5 dBTP narrated, every first word on its place and the voice at
+  least 11.7 dB over the music, caption 02 up 0.30 seconds in, the end card from 24.57 seconds to
+  the last frame, and the poster frame at `00:00:14:21` (the receipt, a second into caption 04);
+  the tour from the same run 87.4 seconds. `CI=1 make test-tools` now takes 7.1 minutes here (3.7
+  before), 6.0 of them the tour tools' tests under coverage (2.7 before); main's CI ran it in 4.3
+  minutes, so about 8 are to be expected there, inside the hygiene job's 15. The owner watched the
+  preview's three files the same day and passed them ("Done"), with the agent's proposals: the one
+  with the music alone under English (U.K.) and none under Urdu (ur-PK) yet, the web capture
+  submitted as it is, "Rs 90,000" and the end card's words kept, the bit rates as they are, and a
+  second preview for Ahmed's side later (`docs/roadmap/app-store.md`, What is true now). The
+  upload with its poster frame is step 5 of the Apple enrolment in `docs/owner-actions.md`.
+
 - **The product tour is narrated in English and Urdu (13 December 2026).** The owner chose Charon, a
   Chirp 3 HD voice of Google Cloud Text-to-Speech, for both languages, from eight voices on a
   listening page. The tour's words have one source, `app/uat/tour/narration.json`, which the spec's
@@ -56,8 +89,7 @@ progress: { total_phases: 12, completed_phases: 9, percent: 75 }
   where the card goes up. It is mastered to -18 LUFS and -1.5 dBTP and muxed as AAC-LC at
   256 kb/s and 48 kHz; `tour_video.py` checks the stream, its loudness, its timing and the
   picture at both marks. The owner listened and passed it on 13 December (with the narration).
-  Still open: a 15 to 30-second cut for the App Store's app preview.
-  The narration (above) followed the same day.
+  The narration followed the same day, and the App Store preview after it (both above).
 
 - **The store screenshots are goldens, so they follow the app.** The owner asked on 12 December
   2026 for the screenshots, a product video and a demo account, without moving to the .tech

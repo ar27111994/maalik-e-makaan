@@ -470,9 +470,9 @@ jobs:
   uat:
     name: UAT (web app on the Supabase stack)
     runs-on: ubuntu-24.04
-    # About 16 minutes: stack 3, Flutter web build 4, Playwright browser 1,
-    # the journeys 2, the product tour 5 (a database reset, the recording, the encoding, its
-    # music and its two narrated mixes).
+    # About 17 minutes: stack 3, Flutter web build 4, Playwright browser 1,
+    # the journeys 2, the product tour 6 (a database reset, the recording, the encoding, its
+    # music and its two narrated mixes, then the same for its App Store preview).
     timeout-minutes: 25
     steps:
       # First, before anything connects out: take the stack's host ports out of the kernel's
@@ -518,8 +518,9 @@ jobs:
       # The product tour (docs/uat.md): the journeys' build, the seed reset, the
       # story recorded, encoded and given its music, then its committed voice
       # clips mixed in, once in English and once in Urdu (no key: make tour-voice
-      # makes the clips). ffmpeg from Ubuntu 24.04's packages (the oldest release
-      # tour_music.py takes) when the image lacks it.
+      # makes the clips), then cut to its App Store preview the same three ways.
+      # ffmpeg from Ubuntu 24.04's packages (the oldest release tour_music.py
+      # takes) when the image lacks it.
       - name: The product tour (make tour)
         env:
           UAT_SKIP_BUILD: "1"
@@ -550,6 +551,9 @@ jobs:
             app/uat/build/tour/maalik-e-makaan-tour-en.mp4
             app/uat/build/tour/maalik-e-makaan-tour-ur.mp4
             app/uat/build/tour/maalik-e-makaan-tour.jpg
+            app/uat/build/tour/preview/maalik-e-makaan-preview.mp4
+            app/uat/build/tour/preview/maalik-e-makaan-preview-en.mp4
+            app/uat/build/tour/preview/maalik-e-makaan-preview-ur.mp4
           if-no-files-found: error
           retention-days: 30
       # A tour that failed: its frames up to the failure, the screen as it was
