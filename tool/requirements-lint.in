@@ -1,7 +1,7 @@
 # Formatters and linters for the repository's Python, shell, SQL migrations and
 # plain-text files. Compile the locked, hashed tool/requirements-lint.txt with:
 #   pip-compile --generate-hashes --allow-unsafe tool/requirements-lint.in
-black==26.10.1
+black==26.12.0
 ruff==0.17.6
 shellcheck-py==0.11.0.1
 shfmt-py==4.2.0
